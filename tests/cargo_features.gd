@@ -6,6 +6,7 @@ static func run(t: Node) -> void:
 	Game.contract["seed"] = 7
 	Game.contract["reward"] = 260
 	Game.start_run()
+	await t.wait_for_load()
 	await t._frames(40)
 	var mine: Node = Game.current
 	var screen: Node = mine.hud.get("cargo_screen")
@@ -75,6 +76,7 @@ static func run(t: Node) -> void:
 	var orders_bonus := int(Game.last_result.get("orders_bonus", 0))
 	t.check(Game.current_name == "results" and Progress.credits == before + ore_value + bonus + orders_bonus and Game.last_result.get("finds_bonus", 0) == bonus, "extraction banks ore, keepsake and order credits exactly once")
 	Game.start_run()
+	await t.wait_for_load()
 	await t._frames(40)
 	t.check(Game.run.get("finds", []).is_empty(), "a fresh run starts with an empty keepsake pouch")
 	Game.run["finds"] = [id]
@@ -83,6 +85,7 @@ static func run(t: Node) -> void:
 	await t._frames(150)
 	t.check(Progress.credits == before and Game.last_result.get("finds_bonus", -1) == 0, "death loses keepsakes without banking their value")
 	Game.start_run()
+	await t.wait_for_load()
 	await t._frames(40)
 	Game.run["finds"] = [id]
 	Game.current.abandon()

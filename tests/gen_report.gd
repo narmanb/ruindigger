@@ -30,8 +30,10 @@ func _ready() -> void:
 			m["contract"] = Balance.CONTRACTS[ci]["id"]
 			m["valid"] = 1 if d["valid"] else 0
 			m["repairs"] = d["repairs"]
+			m["water_leaks"] = d.get("water_leaks", []).size()
+			m["settle_steps"] = d.get("settle_steps", 0)
 			m["keepsakes"] = d.get("finds", []).size()
-			if not d["valid"] or int(d["repairs"]) > 0 or m["keepsakes"] != Balance.ZONE_COUNT:
+			if not d["valid"] or m["traps"] > 0 or int(d["repairs"]) > 0 or m["keepsakes"] != Balance.ZONE_COUNT:
 				invalid.append("%d/%s valid=%s repairs=%d" % [seed_value, m["contract"], d["valid"], d["repairs"]])
 			for k in m.keys():
 				if not keys.has(k):

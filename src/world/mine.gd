@@ -6,6 +6,8 @@ const C := 16
 const AMBIENT := [Color(0.42, 0.36, 0.33), Color(0.27, 0.35, 0.37), Color(0.27, 0.23, 0.36), Color(0.22, 0.31, 0.42), Color(0.36, 0.25, 0.4), Color(0.35, 0.31, 0.31)]
 const MUSIC := ["amb_dust", "amb_spore", "amb_engine", "amb_aqueduct", "amb_crystal", "amb_first"]
 
+var generation_us := 0
+var construction_us := 0
 var data: Dictionary
 var grid: TerrainGrid
 var view: TerrainView
@@ -57,10 +59,10 @@ var valves: Array = []
 
 
 func _ready() -> void:
+	var started := Time.get_ticks_usec()
 	seed_value = int(Game.run.get("seed", 1234))
 	stage = String(Game.run.get("stage", "mine"))
 	depth_offset = int(Game.run.get("depth_offset", 0))
-	data = generate_stage(stage, seed_value, Game.run.get("contract", {}))
 	grid = data["grid"]
 	_build_world()
 	_spawn_entities()
@@ -91,24 +93,11 @@ func _ready() -> void:
 	else:
 		Audio.play("lift_ding")
 		toast("CONTRACT: %s - recover the relic, then ride a lift out" % Game.run.get("contract", {}).get("name", "SURVEY"))
+	construction_us = Time.get_ticks_usec() - started
 
 
-## Stage factory: every stage returns the same data contract (grid, spawn,
-## entities, zones, ...), so the rest of this scene is stage-agnostic.
-static func generate_stage(stage_name: String, seed_in: int, contract: Dictionary) -> Dictionary:
-	if stage_name == "deep":
-		return FirstCivGenerator.new().generate(FirstCivGenerator.deep_seed(seed_in), contract)
-	if stage_name == "mission":
-		# a mission's map is built from its own fixed seed
-		return mission_map(Balance.mission(String(Game.run.get("mission", ""))))
-	return MineGenerator.new().generate(seed_in, contract)
-
-
-## The fixed map for a mission, by its "map" kind.
 static func mission_map(m: Dictionary) -> Dictionary:
-	if String(m.get("map", "lake")) == "dock":
-		return DockGenerator.new().generate(m)
-	return LakeGenerator.new().generate(m)
+	return StageJob.mission_map(m)
 
 
 func _exit_tree() -> void:

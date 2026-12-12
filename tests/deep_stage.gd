@@ -304,6 +304,7 @@ static func live(t: Node) -> void:
 	Game.contract["seed"] = 7
 	Game.contract["reward"] = 260
 	Game.start_run()
+	await t.wait_for_load()
 	await t._frames(40)
 	var mine: Node = Game.current
 	t.check(mine.stage == "mine" and mine.descent != null and mine.gate == null, "the main mine has a descent platform and no transit gate")
@@ -475,6 +476,7 @@ static func live(t: Node) -> void:
 	Game.contract = Balance.CONTRACTS[0].duplicate()
 	Game.contract["seed"] = 123
 	Game.start_run()
+	await t.wait_for_load()
 	await t._frames(30)
 	t.check(Game.run["stage"] == "mine" and int(Game.run["depth_offset"]) == 0 and not Game.run.has("hp"), "a new run starts in the mine with clean stage state")
 	Game.run["cargo"] = {2: 5}

@@ -5,6 +5,7 @@ static func run(t: Node) -> void:
 	Game.contract = Balance.CONTRACTS[0].duplicate()
 	Game.contract["seed"] = 7
 	Game.start_run()
+	await t.wait_for_load()
 	await t._frames(40)
 	var mine: Node = Game.current
 	mine.set_physics_process(false) # keep fixture water still

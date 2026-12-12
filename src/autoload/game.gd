@@ -3,10 +3,12 @@ extends Node
 
 signal run_changed
 
+# Resolve the mine script and its dependencies before any generation thread
+# starts. Only instance creation, never parsing, is part of the handoff.
+const MINE_SCRIPT := preload("res://src/world/mine.gd")
 const SCREENS := {
 	"title": "res://src/ui/title_screen.gd",
 	"outpost": "res://src/world/outpost.gd",
-	"mine": "res://src/world/mine.gd",
 	"results": "res://src/ui/results_screen.gd",
 }
 
@@ -21,6 +23,8 @@ var last_result: Dictionary = {}
 var _fade: ColorRect
 var _fade_layer: CanvasLayer
 var _busy := false
+var _job: StageJob
+var _fade_in: Tween
 
 
 func _ready() -> void:
@@ -93,29 +97,103 @@ func choose_contract(i: int) -> void:
 		run_changed.emit()
 
 
+func _exit_tree() -> void:
+	# Godot requires every started thread to be joined, even at shutdown.
+	if _job:
+		_job.join()
+		_job = null
+
+
+func _show_loading(job: StageJob) -> Control:
+	var caption: String = job.contract.get("name", "STANDARD SURVEY")
+	if job.stage == "deep":
+		caption = "THE FIRST CIVILIZATION"
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.theme = UIKit.theme()
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	center.add_child(box)
+	var title := UIKit.label(caption, 16, UIKit.AMBER, true)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	var scan := UIKit.Scanline.new()
+	scan.custom_minimum_size.x = 190
+	box.add_child(scan)
+	var status := UIKit.label("DESCENDING", 11, UIKit.TEAL, true)
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(status)
+	_fade.add_child(center)
+	_fade.color.a = 1.0
+	return center
+
+
 func goto(screen: String, instant: bool = false) -> void:
 	if _busy:
 		return
+	var requested := Time.get_ticks_usec()
 	_busy = true
 	get_tree().paused = false
+	if _fade_in and _fade_in.is_valid():
+		_fade_in.kill()
 	if not instant and current != null:
 		var tw := create_tween()
 		tw.tween_property(_fade, "color:a", 1.0, 0.25)
 		await tw.finished
 	if current != null:
 		current.queue_free()
+		current = null
+		current_name = ""
 		await get_tree().process_frame
-	var script: GDScript = load(SCREENS[screen])
+	var data := {}
+	var generation_us := 0
+	var loading_frames := 0
+	var failed := false
+	if screen == "mine":
+		_job = StageJob.new(run)
+		var loading := _show_loading(_job)
+		_job.start()
+		while _job.running():
+			loading_frames += 1
+			await get_tree().process_frame
+		loading.queue_free()
+		data = _job.join()
+		generation_us = _job.generation_us
+		failed = data.is_empty() or not _job.matches(run)
+		_job = null
+		if failed:
+			screen = "title"
+	var script: GDScript = MINE_SCRIPT if screen == "mine" else load(SCREENS[screen])
 	current = script.new()
 	current.name = screen.capitalize().replace(" ", "")
 	current_name = screen
+	if screen == "mine":
+		# Only consume the packed supplies once a new dive has a valid map.
+		# An interrupted load costs nothing; descent continues the same run.
+		if run.get("stage") != "deep":
+			for kind: String in run.slots:
+				if kind != "":
+					Progress.explosives[kind] = 0
+			Progress.stats["runs"] = int(Progress.stats.get("runs", 0)) + 1
+			Progress.save_progress()
+		current.data = data
+		current.generation_us = generation_us
 	get_tree().root.add_child(current)
-	var tw2 := create_tween()
-	tw2.tween_property(_fade, "color:a", 0.0, 0.35)
+	if screen == "mine":
+		Perf.record_load(current.generation_us, current.construction_us, Time.get_ticks_usec() - requested, loading_frames)
+	if failed:
+		var dialog := AcceptDialog.new()
+		dialog.dialog_text = "Unable to load this dive. Please try again."
+		current.add_child(dialog)
+		dialog.popup_centered()
+	_fade_in = create_tween()
+	_fade_in.tween_property(_fade, "color:a", 0.0, 0.35)
 	_busy = false
 
 
 func start_run(go: bool = true) -> void:
+	if _busy:
+		return
 	# the two explosive slots: what was bought (plus the main slot's free
 	# units) goes down with you; stock of other types waits at the outpost
 	var slots: Array = Progress.slots.duplicate()
@@ -124,9 +202,6 @@ func start_run(go: bool = true) -> void:
 		var kind: String = slots[i]
 		if kind != "":
 			ammo[i] = Progress.packed(kind)
-			Progress.explosives[kind] = 0
-	Progress.stats["runs"] = int(Progress.stats.get("runs", 0)) + 1
-	Progress.save_progress()
 	run = {
 		"seed": int(contract.get("seed", 1234)),
 		"contract": modded_contract(contract, modifiers),
@@ -162,6 +237,8 @@ func start_run(go: bool = true) -> void:
 ## own goal. It is a dive like any other (explosives, gadgets, hull, cargo),
 ## but it has no contract, no orders besides its goal, and no relic.
 func start_mission(id: String) -> bool:
+	if _busy:
+		return false
 	var m := Balance.mission(id)
 	if m.is_empty() or not Progress.mission_open(id):
 		return false
@@ -194,6 +271,8 @@ func mission_goal_met() -> bool:
 ## One-way descent into The First Civilization. The SAME run continues: cargo,
 ## relic, finds, charges, scaffold, hull and the contract all carry over.
 func descend(hull_now: float, from_depth_cells: int) -> void:
+	if _busy:
+		return
 	if run.get("stage", "mine") == "deep":
 		return
 	run["stage"] = "deep"
@@ -363,6 +442,8 @@ func _clock(s: float) -> String:
 
 
 func end_run(extracted: bool, cause: String = "") -> void:
+	if _busy:
+		return
 	var cargo: Dictionary = run.get("cargo", {}).duplicate()
 	var credits := 0
 	var relic_bonus := 0

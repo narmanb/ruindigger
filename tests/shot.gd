@@ -52,6 +52,14 @@ var _deep_started := false
 
 
 func _process(_d: float) -> void:
+	if Game._busy or not Game.current:
+		if args.has("loading") and Game._job and Game._job.running():
+			frame += 1
+			if frame == target:
+				get_viewport().get_texture().get_image().save_png(args["loading"])
+				frame = 0
+				args.erase("loading")
+		return
 	# deep=1: descend first, then restart the frame count in the deep stage
 	if args.has("deep"):
 		var cur: Node = Game.current

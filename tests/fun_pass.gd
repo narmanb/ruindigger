@@ -75,6 +75,7 @@ static func economy(t: Node) -> void:
 	Game.contract = Balance.CONTRACTS[0].duplicate()
 	Game.contract["seed"] = 7
 	Game.start_run()
+	await t.wait_for_load()
 	await t._frames(30)
 	var mine: Node = Game.current
 	var cap: int = mine.cargo_cap()
@@ -141,6 +142,7 @@ static func orders(t: Node) -> void:
 	Game.contract = Balance.CONTRACTS[0].duplicate()
 	Game.contract["seed"] = 7
 	Game.start_run()
+	await t.wait_for_load()
 	await t._frames(30)
 	var mine: Node = Game.current
 	var os2: Array = Game.run.get("orders", [])
@@ -186,6 +188,7 @@ static func pressure(t: Node) -> void:
 	Game.contract = Balance.CONTRACTS[0].duplicate()
 	Game.contract["seed"] = 7
 	Game.start_run()
+	await t.wait_for_load()
 	await t._frames(30)
 	var guard := 0
 	while (Game.current == null or Game.current.get("pressure") == null) and guard < 300:
@@ -2351,7 +2354,7 @@ static func perf(t: Node) -> void:
 	await _settle(t)
 	var rep: String = Perf.last_report
 	var ok := not Perf.active and rep.begins_with("RUIN DIGGER PERFORMANCE REPORT") and rep.ends_with("END OF REPORT")
-	for part in ["device:", "SUMMARY", "fps: average", "SLOW FRAMES", "TIMELINE", "t_s,zone,fps", str(ProjectSettings.get_setting("application/config/version"))]:
+	for part in ["device:", "load (ms): generation", "construction", "time to playable", "loading frames", "SUMMARY", "fps: average", "SLOW FRAMES", "TIMELINE", "t_s,zone,fps", str(ProjectSettings.get_setting("application/config/version"))]:
 		if not rep.contains(part):
 			ok = false
 	t.check(ok, "leaving the dive finishes the report: device, summary, slow frames and timeline (%d characters)" % rep.length())

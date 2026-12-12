@@ -11,6 +11,7 @@ const MAX_ROWS := 600            # ~20 minutes; after that rows are merged in pa
 const SPIKE_MS := 34.0           # a frame slower than this (under 30 fps) is logged
 const MAX_SPIKES := 120
 
+var last_load: Dictionary = {}
 var active := false
 var mine: Node
 var last_report := ""            # the newest finished report
@@ -69,6 +70,15 @@ func begin(m: Node) -> void:
 		"stage": String(Game.run.get("stage", "mine")),
 		"mission": String(Game.run.get("mission", "")),
 	}
+
+
+## From Game.goto through Mine._ready, including outgoing fade, teardown
+## and handoff. The player is live at this point; fade-in is cosmetic.
+func record_load(generation: int, construction: int, playable: int, loading_frames: int) -> void:
+	last_load = {"generation_us": generation, "construction_us": construction,
+			"playable_us": playable, "loading_frames": loading_frames}
+	if active:
+		_start["load"] = last_load
 
 
 ## Time one system's update (Mine calls this around water, sand and lava).
@@ -205,6 +215,10 @@ func build_report() -> String:
 	lines.append("screen: %dx%d   refresh %.0f Hz   renderer %s" % [win.x, win.y, DisplayServer.screen_get_refresh_rate(), str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "?"))])
 	lines.append("settings: sand_physics=%d low_effects=%s fps_30=%s camera_zoom=%.2f touch=%s" % [int(Settings.get_value("sand_physics")), str(Settings.get_value("low_effects")), str(Settings.get_value("fps_30")), float(Settings.get_value("camera_zoom")), InputSetup.last_device])
 	lines.append("run: stage=%s%s seed=%d   length %.0f s   %d frames" % [_start.get("stage", ""), (" mission=" + String(_start["mission"])) if String(_start.get("mission", "")) != "" else "", int(_start.get("seed", 0)), seconds, frames])
+	if _start.has("load"):
+		var timings: Dictionary = _start.load
+		lines.append("load (ms): generation %.1f | construction %.1f | time to playable %.1f | loading frames %d" % [
+			timings.generation_us / 1000.0, timings.construction_us / 1000.0, timings.playable_us / 1000.0, timings.loading_frames])
 	lines.append("")
 	lines.append("SUMMARY")
 	lines.append("fps: average %.1f | typical (median) %.1f | 1%% low %.1f | worst frame %.0f ms" % [1000.0 / maxf(0.01, avg), 1000.0 / maxf(0.01, _pct(sorted, 0.5)), 1000.0 / maxf(0.01, _pct(sorted, 0.99)), _pct(sorted, 1.0)])

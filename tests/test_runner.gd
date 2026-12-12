@@ -37,6 +37,12 @@ func section(n: String) -> void:
 func _run() -> void:
 	var suite: String = args.get("suite", "all")
 	var t0 := Time.get_ticks_msec()
+	if suite == "loading":
+		await load("res://tests/loading.gd").run(self)
+	if suite == "quit_loading":
+		Game.start_run()
+		await get_tree().process_frame
+		check(Game._job != null and Game._job.running(), "quit during generation")
 	if suite == "structures":
 		await load("res://tests/structure_features.gd").run(self)
 		await load("res://tests/platform_edges.gd").run(self)
@@ -54,6 +60,7 @@ func _run() -> void:
 		Game.contract = Game.contract_offers[0]
 		Game.contract["seed"] = 7
 		Game.start_run()
+		await wait_for_load()
 		await _frames(5)
 		await load("res://tests/water_physics.gd").integration(self, Game.current)
 		Game.goto("title", true)
@@ -785,6 +792,14 @@ func _ui_settings() -> void:
 
 
 # ---------------------------------------------------------------------------
+# Wait for the real transition, then count gameplay frames in the caller.
+func wait_for_load() -> void:
+	var deadline := Time.get_ticks_msec() + 30000
+	while Game._busy and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	check(not Game._busy and Game.current_name == "mine" and Game.current.player != null, "stage became playable")
+
+
 func _frames(n: int) -> void:
 	for i in n:
 		await get_tree().physics_frame
@@ -801,6 +816,7 @@ func _gameplay() -> void:
 	Game.contract["seed"] = 4242
 	Game.contract["reward"] = 260
 	Game.start_run()
+	await wait_for_load()
 	await _frames(30)
 	var mine: Node = Game.current
 	check(mine != null and mine.has_method("explode"), "mine scene loaded")
@@ -1113,6 +1129,7 @@ func _gameplay() -> void:
 	# --- a fresh run starts clean; death loses cargo
 	Game.contract = Game.contract_offers[0]
 	Game.start_run()
+	await wait_for_load()
 	await _frames(40)
 	mine = Game.current
 	check(Game.cargo_count() == 0 and not Game.run.get("relic", true), "new run starts with empty cargo and no relic")
@@ -1125,6 +1142,7 @@ func _gameplay() -> void:
 	# --- soak: random input through a live mine
 	Game.contract = Game.contract_offers[0]
 	Game.start_run()
+	await wait_for_load()
 	await _frames(30)
 	mine = Game.current
 	var rng := RandomNumberGenerator.new()
@@ -1159,6 +1177,7 @@ func _v05_live() -> void:
 	Game.contract = Balance.CONTRACTS[0].duplicate()
 	Game.contract["seed"] = 4242
 	Game.start_run()
+	await wait_for_load()
 	await _frames(30)
 	var mine: Node = Game.current
 	var g: TerrainGrid = mine.grid
@@ -1263,6 +1282,7 @@ func _floodgate_breach() -> void:
 	Game.contract["seed"] = 103947
 	Game.contract["reward"] = 260
 	Game.start_run()
+	await wait_for_load()
 	await _frames(30)
 	var mine: Node = Game.current
 	var res: Dictionary = {}
