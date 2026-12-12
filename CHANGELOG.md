@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.0
+**World Generation V4**
+- New dives follow split galleries, an early fault descent or twin crossings. Check the survey map for the layout and watch for signs near the shortcuts.
+- Follow folded beds and fractures to mineral seams. Loose ceilings, caves, geodes and groundwater now reflect the rock around them.
+- In the Spore Veins, look for a cracked dam above a lower basin. Draining the spring exposes its seam. Some springs hide aetherite.
+- Results show the generator version with the seed. Existing progress, fixed missions and the First Civilization stage carry over.
+
 ## 0.21.0
 **Game feel polish**
 - **New setting: Game Feel Intensity** (Settings, under Screen shake): Off, Subtle, Normal (the default) or Strong. It controls the extras added in this update: drill recoil, impact dust, the landing bounce, and the new camera knocks. Off turns all of them off and leaves everything else as it was. Screen shake keeps its own slider; at 0 the camera never shakes, whatever this is set to. Reduced Flashing still caps flashes at Strong, and Low Effects still turns the decorative extras off.

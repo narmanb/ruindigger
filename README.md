@@ -71,10 +71,14 @@ SIL Open Font License fonts (see *Credits*).
   far that is (2 energy to start, 1 per cell). Below the Dustworks most ladders
   are gone: drill your own way down and build your own way back. Cracked rock
   marks where the route continues.
-* **The world:** the Dustworks and Spore Veins sit above a bedrock shelf you
-  cannot break. Travel to its far-west or far-east end to find the way down. West
-  leads to the Drowned Aqueducts, east to the Crystal Hollows. Both end in the
-  Forgotten Engine vault, where the relic is.
+* **The world** begins in the Dustworks and Spore Veins above a bedrock shelf you
+  cannot break. The west gate leads to the Drowned Aqueducts and the east gate
+  to the Crystal Hollows. Both lead to the relic in the Forgotten Engine.
+  Some mines have a direct descent from the relay or two lower crossings.
+  Look for the layout name on the survey map and signposts at the shortcuts.
+  On the fault descent, press Down and Jump together to drop one ledge.
+* **Springs** in the Spore Veins have a cracked dam and a lower basin. Break
+  the lowest crack to drain the pool and expose the seam beneath it.
 * **Map:** tap the minimap (or press M) for the full survey map. Pinch or use
   the wheel to zoom, drag to scroll, tap a landmark to read its name. The game
   pauses while it is open.
@@ -124,8 +128,13 @@ missing result line. Use `GODOT=/path/to/godot`, `TEST_TIMEOUT=<s>` and
 | `ui` | touch controls never overlap each other or the HUD across 5 aspect ratios × 3 scales × 3 movement modes; d-pad maps 8 directions; floating stick spawns under the finger and only in its zone; two-finger move + jump; layout editor drags and resets; settings panel centred |
 | `gen` | 60 seeds, contracts rotating: dig-first guarantee via `DigCheck` (relic door reachable and the way back within the fairness budgets, both wing gates reachable, zero softlock traps), the Dustworks shaft walkable without digging, the bedrock shelf unbreakable except at its two gates, nothing placed in the bedrock between zones, every lift on a solid protected floor, the two wings measurably different, open standing spawn, no sealed pockets, protected alloy relic shell, crawlers never in rock and under the cap, no ore in protected cells, generated water at rest, no basalt starting unsupported, full-grid determinism, zero repair fallbacks; plus the v2 structure checks (no footprint overlaps, ≥4 archetypes, branches and loops, landmarks off the route, a contained Spore Veins water body, ore budget, no gas by the route, no crawler near spawn) |
 | `game` | live mine: player lands safely; drilling down removes the floor and the player drops into the hole; ore collected; the same cell never pays twice; collision rebuilt; blasts spare alloy and bedrock but clear sediment; rubble is telegraphed and never lands inside the player; the gas warning comes before the cloud and a blast ignites it; crawler investigates noise, chases on sight, never enters rock, loses interest, is stunned by rubble; sentry warns, fires, goes dormant, dies when its power module dies; upward drilling reaches the ceiling; the drill kills a crawler within a second, with at most one bite taken; cutting a boulder's neck drops it onto a crawler; a broken dam floods; a breached floodgate drains and the route survives with no new traps; a Rubble Ladder fills a shaft to the ceiling, builds partially when energy is short and costs nothing where a ladder already stands; the full-screen map pauses, clamps zoom and pan; camera zoom follows the setting; the player swims; extraction banks credits; a new run starts clean; death banks nothing; 900-frame random-input soak |
+| `world` | V4 plan bounds, existing save compatibility, V2 fingerprints, both directions of each link, spring breaches and real player movement |
+| `loading`, `quit_loading` | worker parity, stale stage rejection and shutdown during generation |
+| `deep`, `fun`, `lava`, `physics` | deep stage, missions, modifiers and environmental simulation |
 
-Latest local checks (2026-11-11, Linux, Godot 4.6.3, headless), platform and
+See [Generation V4](docs/generation-v4.md) for current checks and the seed atlas.
+
+Earlier local checks (2026-11-11, Linux, Godot 4.6.3, headless), platform and
 ladder fixes: `terrain 32/32, physics 49/49, save 15/15, ui 71/71,
 gen 4344/4344 (0 repairs), game 111/111`. The full runner passed; game and
 physics were then rerun after the seam and submerged-drop fixes.
@@ -184,7 +193,7 @@ verifies a debug APK and a Linux build and uploads both as workflow artifacts.
 src/
   autoload/   balance.gd (all tuning) settings.gd progress.gd (save) audio.gd input_setup.gd game.gd (screen flow + run state)
   terrain/    cell.gd (material ids) terrain_grid.gd (authoritative model) terrain_view.gd (chunk rendering + physics)
-  gen/        mine_generator.gd gen_space.gd layout_planner.gd chamber_carver.gd landmarks.gd gen_metrics.gd route_check.gd dig_check.gd
+  gen/        mine_generator.gd world_plan.gd geology.gd gen_space.gd layout_planner.gd chamber_carver.gd landmarks.gd gen_metrics.gd route_check.gd dig_check.gd
   player/     player.gd
   enemies/    crawler.gd sentry.gd (+ power module, bolts) grid_path.gd
   hazards/    hazards.gd (charges, gas system, ceiling collapse)
@@ -215,27 +224,15 @@ arrays, and serialises to JSON. `TerrainView` derives everything else from it:
   `CanvasModulate` darkness, so they read as light sources. Real `PointLight2D`s
   are used sparingly: the headlamp, lamps, lifts, the relic and explosions.
 
-**Generation** (`MineGenerator`, v3) is seeded and order-sensitive. See
-[docs/generation-v3.md](docs/generation-v3.md) for the 0.5 world shape, the
-dig-first route and the `DigCheck` fairness model, and
-[docs/generation-v2.md](docs/generation-v2.md) for the planner, chambers,
-landmarks and water rules. The pass list below is the v2 core; v3 adds the zone
-table, the shelf gates, the split route and dig-aware validation.
-1. strata-specific base rock, light background caves, worm tunnels
-2. anchors claim footprints in `GenSpace`: lift room, timber shaft, relay,
-   relic chamber
-3. `LayoutPlanner` picks 8–11 chambers (works, hall, terraces, fissure,
-   cathedral, ruin variants) with roles; `ChamberCarver` shapes them
-4. the guaranteed route: A* legs through the backbone chambers, carved **after**
-   every destructive pass, then one of three relic approaches
-5. route supports are marked; set pieces and `Landmarks` (floodgate, flooded
-   machinery, hanging gallery, survey post, vent cluster, cistern) claim space
-6. branches and loops as organic tunnels that never touch route cells,
-   supports or sealed container walls
-7. loose ceilings, boulders, geological ore, geodes, gas, water pockets, basin
-   fills (contained), a guaranteed Spore Veins water encounter, water settle
-8. basalt stabilisation, role-based crawlers, validation with `RouteCheck` in
-   both directions (the sweep asserts 0 repairs), props, plan summary + metrics
+**Generation** uses [World Generation V4](docs/generation-v4.md) for new main
+mines. `WorldPlan` owns the region bounds and navigation graph. `Geology`
+samples fields for rock, caverns, ore, ceilings and groundwater. Both are
+seeded before carving. The room planner reserves space before building the
+route. Later landmarks and tunnels keep clear of supports and sealed walls.
+`DigCheck` prices drilling and climbing, checks for softlocks and tests each
+planned connection in both directions. `RouteCheck` still checks the tutorial
+shaft and local chamber geometry. Historical notes cover the
+[0.5 split world](docs/generation-v3.md) and [chamber system](docs/generation-v2.md).
 
 **Collapse rule.** When a cell opens, the cell directly above it is checked. A
 LOOSE cell with nothing below it is queued with a 0.75 s telegraph, then becomes
