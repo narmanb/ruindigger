@@ -44,6 +44,7 @@ var route_rng := RandomNumberGenerator.new()
 var branches := 0
 var loops := 0
 var chamber_fixes := 0
+var plug_cells: Array[Vector2i] = []
 
 
 func generate(seed_value: int, contract_in: Dictionary = {}, version: int = VERSION) -> Dictionary:
@@ -119,6 +120,8 @@ func generate(seed_value: int, contract_in: Dictionary = {}, version: int = VERS
 	_settle_water()
 	_trace("_settle_water()")
 	StructureLayout.clean(g, data["entities"])
+	if geo:
+		_plug_handholds()
 	_stabilize_basalt()
 	_trace("_stabilize_basalt()")
 	_enemies()
@@ -774,6 +777,16 @@ func _connect_plan(relay_entry: Vector2i) -> void:
 		for side in [-1, 1]:
 			var p := world.mouth(cut, side)
 			_trim_landing(p.x, feet + 1)
+			# A crossing cuts a long horizontal slot. A jump clears the
+			# gallery but cannot drill through a solid ceiling in mid-air.
+			# A short fixed ladder at each mouth restores that purchase.
+			var top := cut.position.y
+			while top > cut.position.y - RouteCheck.JUMP_CELLS and g.get_mat(p.x, top - 1) == Cell.AIR:
+				top -= 1
+				_carve_cell(p.x, top)
+			for y in range(top, cut.end.y):
+				g.put(p.x, y, Cell.LADDER)
+				g.set_flag(p.x, y, Cell.F_PROTECTED | Cell.F_NO_RUBBLE)
 			data.entities.append({"type": "sign", "cell": p, "text": "CRYSTAL EAST" if side < 0 else "WATER WEST"})
 			data.entities.append({"type": "lamp", "cell": p + Vector2i(-side * 3, -2)})
 	if not world.shortcut_side:
@@ -794,6 +807,13 @@ func _connect_plan(relay_entry: Vector2i) -> void:
 				g.put(x, y, Cell.PLATFORM)
 				g.set_flag(x, y, Cell.F_PROTECTED)
 			g.set_flag(x, y, Cell.F_NO_RUBBLE)
+	# The access leg may turn down through a plug above the lip. A fixed
+	# handhold runs from relay height to within one jump of the top ledge.
+	for y in range(relay_entry.y - 2, lip.y + 1):
+		_carve_cell(lip.x, y)
+		if y >= relay_entry.y:
+			g.put(lip.x, y, Cell.LADDER)
+			g.set_flag(lip.x, y, Cell.F_PROTECTED | Cell.F_NO_RUBBLE)
 	for y in range(end + 1 - RouteCheck.JUMP_CELLS, lip.y, -RouteCheck.JUMP_CELLS):
 		_trim_landing(lip.x, y)
 	data.entities.append({"type": "sign", "cell": lip, "text": "FAULT DESCENT"})
@@ -999,6 +1019,8 @@ func _carve_plug_shaft(x: int, y0: int, y1: int) -> void:
 		var m := g.get_mat(x, y)
 		if (m == Cell.SOFT or m == Cell.HARD) and not g.has_flag(x, y, Cell.F_PROTECTED) and not reserved.has(c) and not support.has(c) and not sealed.has(c):
 			g.put(x, y, Cell.CRACKED)
+			if geo:
+				plug_cells.append(c)
 		# part of the route even though it is rock: landmarks, gas and ore keep off
 		reserved[c] = true
 		no_feature[c] = true
@@ -1011,6 +1033,30 @@ func _carve_plug_shaft(x: int, y0: int, y1: int) -> void:
 	for y in range(y1 - 2, y1 + 1):
 		_carve_cell(x, y)
 		_carve_cell(x + 1, y)
+
+
+## A vertical plug can end flush with the roof of a wide gallery. Starting
+## gear cannot drill upward in mid-jump. Hang a short ladder from the bottom
+## of the seam once the final air gaps and walkways are known. Only occupy
+## existing dry route space. The rock itself still has to be drilled.
+func _plug_handholds() -> void:
+	var count := 0
+	for c in plug_cells:
+		if g.get_mat(c.x, c.y) != Cell.CRACKED:
+			continue
+		var clear := true
+		for k in range(1, Balance.GEN_LADDER_MIN_RUN + 1):
+			var p := c + Vector2i(0, k)
+			if not reserved.has(p) or g.get_mat(p.x, p.y) != Cell.AIR or g.get_water(p.x, p.y):
+				clear = false
+				break
+		if not clear:
+			continue
+		for k in range(1, Balance.GEN_LADDER_MIN_RUN + 1):
+			g.put(c.x, c.y + k, Cell.LADDER)
+			g.set_flag(c.x, c.y + k, Cell.F_NO_RUBBLE)
+		count += 1
+	data["plug_handholds"] = count
 
 
 ## Now and then a corridor is left blocked by a short cracked wall the player

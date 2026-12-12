@@ -36,12 +36,12 @@ static func run(t: Node) -> void:
 		var other := MineGenerator.new()
 		var rich := other.generate(s, Balance.CONTRACTS[1])
 		t.check(rich.zones == d.zones and rich.gates == d.gates and rich.world_plan.nodes == d.world_plan.nodes and other.geo.mineral == gen.geo.mineral, "region graph and geology are independent of contract rewards")
-	t.section("undercut lift exits")
-	for pair in [[175218, 0], [552757, 3]]:
+	t.section("dry return to the lift and relay")
+	for pair in [[175218, 0], [552757, 3], [671542, 3], [766570, 3], [644221, 1], [555330, 0]]:
 		var gen := MineGenerator.new()
 		gen.no_repair = true
 		var d := gen.generate(pair[0], Balance.CONTRACTS[pair[1]])
-		t.check(d.valid and not d.repairs and d.world_plan.errors.is_empty(), "return through undercut west station on seed %d" % pair[0])
+		t.check(d.valid and not d.repairs and d.world_plan.errors.is_empty(), "dry return to the stations on seed %d" % pair[0])
 		var check := DigCheck.new(d.grid, gen.door_open_cells())
 		check.allow_ladder = true
 		var reference := check.costs_from(d.door_outside)
@@ -66,7 +66,39 @@ static func run(t: Node) -> void:
 		else:
 			for gate in mine.data.gates:
 				await _climb(t, p, gate)
+		_breach(t, mine)
 		await Game.goto("title", true)
+
+
+static func _water_in(g: TerrainGrid, r: Rect2i) -> int:
+	var units := 0
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			units += g.get_water(x, y)
+	return units
+
+
+## Exercise the live damage handler and water simulator, including droplets.
+## Break just the lowest cracked tile. No other digging changes the basin.
+static func _breach(t: Node, mine: Node) -> void:
+	var g: TerrainGrid = mine.grid
+	var sim: WaterSim = mine.water
+	for wf in mine.data.water_features:
+		if wf.get("catch", "") != "spring":
+			continue
+		var c: Vector2i = wf.outlet
+		var before := sim.total()
+		t.check(_water_in(g, wf.channel) == 0 and _water_in(g, wf.rect) == wf.volume, "the undisturbed spring has a dry lower basin")
+		var hit: Dictionary = mine.damage_cell(c, 2.0, 0, false, "drill")
+		t.check(hit.broken, "the starter drill can open the lowest tile of the dam")
+		var steps := sim.settle(600)
+		var caught := _water_in(g, wf.channel)
+		var left := _water_in(g, wf.rect) + g.get_water(c.x, c.y)
+		print("  spring %d, %d steps, %d caught, %d residual, %d total units" % [mine.data.seed, steps, caught, left, wf.volume])
+		t.check(caught > wf.volume / 2 and caught + left == wf.volume, "the lower basin receives the discharge without spilling outside")
+		t.check(sim.total() == before and sim.drop_count() == 0, "the breach conserves water including droplets")
+		return
+	t.check(false, "the live mine has a spring to breach")
 
 
 static func _audit(t: Node, gen: MineGenerator, d: Dictionary) -> void:

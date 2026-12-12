@@ -8,6 +8,7 @@ func _ready() -> void:
 	var version := MineGenerator.VERSION
 	var out := ""
 	var start := 1000
+	var offset := 0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("version="):
 			version = int(a.substr(8))
@@ -15,13 +16,18 @@ func _ready() -> void:
 			n = int(a.substr(6))
 		elif a.begins_with("out="):
 			out = a.substr(4)
+		elif a.begins_with("offset="):
+			offset = int(a.substr(7))
 		elif a.begins_with("start="):
 			start = int(a.substr(6))
 	var rows: Array = []
 	var keys: Array = []
 	var invalid: Array = []
 	var t_all := Time.get_ticks_msec()
-	for i in n:
+	# Change only execution order for a resumed investigation. Preserve every
+	# case, and restore the normal CSV order for paired comparisons.
+	for sample in n:
+		var i := posmod(sample + offset, n)
 		for ci in Balance.CONTRACTS.size():
 			var seed_value := start + i * 7919 + ci * 104729
 			var gen := MineGenerator.new()
@@ -57,6 +63,9 @@ func _ready() -> void:
 				if not keys.has(k):
 					keys.append(k)
 			rows.append(m)
+	if offset and n > 0:
+		var split := posmod(-offset, n) * Balance.CONTRACTS.size()
+		rows = rows.slice(split) + rows.slice(0, split)
 	print("combos: %d  total %.1fs" % [rows.size(), (Time.get_ticks_msec() - t_all) / 1000.0])
 	for k in keys:
 		if k in ["seed", "contract"]:

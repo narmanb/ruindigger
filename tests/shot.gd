@@ -222,7 +222,7 @@ func _process(_d: float) -> void:
 		if key == "spring":
 			for wf in mine.data.get("water_features", []):
 				if wf.get("catch", "") == "spring":
-					c = wf.outlet + Vector2i(3, 2)
+					c = wf.outlet + Vector2i(1, 2)
 					break
 		if key == "crossing" and mine.data.has("world_plan"):
 			var links: Array = mine.data.world_plan.crossings
@@ -246,6 +246,15 @@ func _process(_d: float) -> void:
 		mine.player.global_position = Vector2(c.x * 16 + 8, (c.y + 1) * 16 - 14)
 		mine.player.invuln = 999.0
 		mine.camera.reset_smoothing()
+	# at=spring camera_zoom=1 hide_hud=1 [breach=36] shows the same dam
+	# before and after the first drill hit, with the upper pool in view.
+	if mine and args.has("hide_hud") and frame == 20 and mine.get("hud") != null:
+		mine.hud.hide()
+	if mine and args.get("at", "") == "spring" and frame == int(args.get("breach", "-1")):
+		for wf in mine.data.water_features:
+			if wf.get("catch", "") == "spring":
+				mine.damage_cell(wf.outlet, 2.0, 0, false, "drill")
+				break
 	if mine and args.has("settings") and frame == 25:
 		if mine.has_method("_settings"):
 			mine._settings()
