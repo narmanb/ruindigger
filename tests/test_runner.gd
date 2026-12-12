@@ -37,6 +37,8 @@ func section(n: String) -> void:
 func _run() -> void:
 	var suite: String = args.get("suite", "all")
 	var t0 := Time.get_ticks_msec()
+	if suite == "world":
+		await load("res://tests/world_v4.gd").run(self)
 	if suite == "loading":
 		await load("res://tests/loading.gd").run(self)
 	if suite == "quit_loading":
@@ -437,7 +439,7 @@ func _generation(n: int) -> void:
 			find_ids[id] = true
 		dig.allow_ladder = false
 		for e in d["entities"]:
-			if Balance.zone_of(e["cell"].x, e["cell"].y) < 0 and not (e["type"] in ["sign", "lamp", "beam"]):
+			if gen.world.zone_at(e["cell"].x, e["cell"].y) < 0 and not (e["type"] in ["sign", "lamp", "beam"]):
 				void_ok = false
 		check(void_ok, tag + ": nothing is placed inside the bedrock between zones")
 		var wm := GenMetrics.compute(d)
@@ -484,7 +486,7 @@ func _generation(n: int) -> void:
 		check(floating == 0, tag + ": no basalt starts out unsupported (%d)" % floating)
 		total_water += total_w
 		total_boulders += int(d.get("boulders", 0))
-		_generation_v2_checks(tag, d, gen)
+		_generation_v2_checks(tag, d, gen, wm)
 		if i < 4:
 			var again := MineGenerator.new().generate(seed_value, contract)
 			check(_grid_hash(again["grid"]) == _grid_hash(g) and again.get("water_props", []) == d.get("water_props", []), tag + ": terrain and prop generation are deterministic")
@@ -499,7 +501,7 @@ func _generation(n: int) -> void:
 
 
 ## Generator v2: layout structure, water encounters, balance and safety.
-func _generation_v2_checks(tag: String, d: Dictionary, gen: MineGenerator) -> void:
+func _generation_v2_checks(tag: String, d: Dictionary, gen: MineGenerator, m: Dictionary) -> void:
 	var g: TerrainGrid = d["grid"]
 	var plan: Dictionary = d.get("plan", {})
 	check(plan.get("overlaps", [1]).is_empty(), tag + ": no reserved footprints overlap %s" % str(plan.get("overlaps")))
@@ -526,11 +528,10 @@ func _generation_v2_checks(tag: String, d: Dictionary, gen: MineGenerator) -> vo
 		check(floor_ok, tag + ": lift '%s' has a solid protected floor and headroom" % e["id"])
 	var big_s1 := false
 	for wf in d["water_features"]:
-		if wf["kind"] != "pocket" and int(wf.get("cells", 0)) >= 20 and Balance.stratum_of_row((wf["rect"] as Rect2i).get_center().y) == 1:
+		if wf["kind"] != "pocket" and int(wf.get("cells", 0)) >= 20 and g.get_stratum(wf.rect.get_center().x, wf.rect.get_center().y) == 1:
 			big_s1 = true
 		check(int(wf.get("settled_volume", 0)) > int(wf.get("volume", 0)) * 0.4, tag + ": %s keeps its water after settling" % wf["kind"])
 	check(big_s1, tag + ": a significant water encounter in the Spore Veins")
-	var m := GenMetrics.compute(d)
 	check(int(m["ore_value"]) >= 10000 and int(m["ore_value"]) <= 28000, tag + ": ore value in balance band (%d)" % m["ore_value"])
 	check(int(m["first_reward"]) >= 0 and int(m["first_reward"]) <= 90, tag + ": first reward within reach (%d)" % m["first_reward"])
 	var gas_on_route := 0

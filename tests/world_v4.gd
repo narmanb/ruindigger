@@ -1,0 +1,165 @@
+extends RefCounted
+## Only the start of each controller probe is positioned. The player crosses
+## the structure and returns under normal collision and movement rules.
+const Report := preload("res://tests/load_report.gd")
+const LEGACY := [
+	[7, 0, "eb4be92f43160eab3743d227b16a695e07da8da9b9b3a5b660e35cc705a15d48"],
+	[103947, 1, "f453074fc644ae9dcb9f61e7e405f3ac73357c4e8f06670e2246d05c8482da46"],
+	[515735, 2, "430524d2b81a982f8a8229f30d8f37cb0872add55d6137542343a4e5c6ae7135"],
+	[8919, 3, "77eca89a17df325edfa8fb11107417e38979f8a8b45862f84bdc6540a79e598a"]
+]
+
+
+static func run(t: Node) -> void:
+	t.section("V2 replay and progress")
+	Progress.from_dict({"version": 2, "credits": 518, "upgrades": {"drill": 2}, "missions_done": ["lake"]})
+	Progress.save_progress()
+	Progress.reset()
+	Progress.load_progress()
+	t.check(Progress.credits == 518 and Progress.level("drill") == 2 and Progress.mission_done("lake"), "pre-V4 progress remains usable")
+	Progress.reset()
+	for fixture in LEGACY:
+		var request := {"seed": fixture[0], "contract": Balance.CONTRACTS[fixture[1]], "generation_version": 2}
+		var old := StageJob.new(request)
+		request.generation_version = 4
+		t.check(not old.matches(request), "generation version participates in stale-job rejection")
+		var d := old._generate()
+		t.check(d.version == 2 and Report.fingerprint(d) == fixture[2], "V2 seed %d matches its full 8A fingerprint" % fixture[0])
+	t.check(MineGenerator.new().generate(7, {}, 3).is_empty(), "unrecognized generator versions cannot silently change a dive")
+	t.section("V4 region envelopes and graph witnesses")
+	for s in [21, 7, 9, 41]:
+		var gen := MineGenerator.new()
+		var d := gen.generate(s)
+		_audit(t, gen, d)
+		var job := StageJob.new({"stage": "mine", "seed": s})
+		t.check(Report.fingerprint(job._generate()) == Report.fingerprint(d), "full V4 replay for seed %d" % s)
+		var other := MineGenerator.new()
+		var rich := other.generate(s, Balance.CONTRACTS[1])
+		t.check(rich.zones == d.zones and rich.gates == d.gates and rich.world_plan.nodes == d.world_plan.nodes and other.geo.mineral == gen.geo.mineral, "region graph and geology are independent of contract rewards")
+	t.section("undercut lift exits")
+	for pair in [[175218, 0], [552757, 3]]:
+		var gen := MineGenerator.new()
+		gen.no_repair = true
+		var d := gen.generate(pair[0], Balance.CONTRACTS[pair[1]])
+		t.check(d.valid and not d.repairs and d.world_plan.errors.is_empty(), "return through undercut west station on seed %d" % pair[0])
+		var check := DigCheck.new(d.grid, gen.door_open_cells())
+		check.allow_ladder = true
+		var reference := check.costs_from(d.door_outside)
+		check.escape_set(d.lift, 1, true)
+		t.check(reference == check.costs_from(d.door_outside), "cached traversal preserves every cost")
+	t.section("V4 real movement")
+	for s in [9, 7, 21]:
+		Game.contract = Balance.CONTRACTS[0].duplicate()
+		Game.contract.seed = s
+		Game.start_run()
+		await t.wait_for_load()
+		await t._frames(10)
+		var mine: Node = Game.current
+		var p: Player = mine.player
+		p.invuln = 1e9
+		var plan: Dictionary = mine.data.world_plan
+		if s == 9:
+			for cut in plan.crossings:
+				await _walk(t, p, cut)
+		elif s == 7:
+			await _drop(t, p, plan.fault)
+		else:
+			for gate in mine.data.gates:
+				await _climb(t, p, gate)
+		await Game.goto("title", true)
+
+
+static func _audit(t: Node, gen: MineGenerator, d: Dictionary) -> void:
+	var wp: Dictionary = d.world_plan
+	var g: TerrainGrid = d.grid
+	var tag := "%s %d " % [wp.name, d.seed]
+	t.check(d.version == 4 and d.valid and not d.repairs and wp.errors.is_empty(), tag + "valid without fallback")
+	t.check(wp.family == {21: 0, 7: 1, 9: 2, 41: 2}[d.seed] and wp.edges.size() == [9, 11, 15][wp.family], tag + "expected topology")
+	var both := true
+	for e in wp.edges:
+		both = both and e.down and e.up and wp.nodes.has(e.a) and wp.nodes.has(e.b)
+	t.check(both and wp.discoveries.size() == d.landmarks.size(), tag + "all links and discoveries have cell witnesses")
+	var protected := true
+	for y in range(wp.divider.position.y, wp.divider.end.y):
+		for x in range(wp.divider.position.x, wp.divider.end.x):
+			if gen.world.zone_at(x, y) < 0:
+				protected = protected and g.get_mat(x, y) == Cell.BEDROCK and g.has_flag(x, y, Cell.F_PROTECTED)
+			else:
+				protected = protected and not g.is_solid(x, y) and g.has_flag(x, y, Cell.F_WATER_SAFE)
+	t.check(protected, tag + "only the planned crossings interrupt the protected divider")
+	for gate in d.gates:
+		var region: Rect2i = wp.regions[gate.zone].rect
+		t.check(region.size.x >= 54 and region.size.y == 56 and region.has_point(gate.lift) and g.get_stratum(gate.lift.x, gate.lift.y) == gate.zone, tag + "bounded wing with its own lift and biome")
+	var spring := false
+	for wf in d.water_features:
+		if wf.get("catch", "") == "spring":
+			spring = wf.capacity >= wf.volume and wf.settled_volume == wf.volume and g.get_mat(wf.outlet.x, wf.outlet.y) == Cell.CRACKED
+	t.check(spring and d.water_at_rest and d.water_leaks.is_empty(), tag + "contained spring and dry catch basin of sufficient capacity")
+	if wp.family == WorldPlan.Family.SCARP:
+		var regular := true
+		for x in range(wp.fault.position.x, wp.fault.end.x):
+			for y in range(wp.fault.position.y + 1, wp.fault.end.y - 2):
+				var expected := Cell.PLATFORM if (wp.fault.end.y - 1 - y) % RouteCheck.JUMP_CELLS == 0 else Cell.AIR
+				regular = regular and g.get_mat(x, y) == expected
+		t.check(regular, "incidental planks cannot catch the player between fault ledges")
+	if wp.family == WorldPlan.Family.CROSSINGS:
+		var dc := DigCheck.new(g)
+		var cut: Rect2i = wp.crossings[0]
+		var a: Vector2i = wp.nodes.west0
+		var b: Vector2i = wp.nodes.east0
+		t.check(dc.connected(a, b, cut), tag + "upper crossing works without generated ladders")
+		for y in range(cut.position.y, cut.end.y):
+			dc.kind[g.idx(cut.get_center().x, y)] = DigCheck.BLOCKED
+		t.check(not dc.connected(a, b, cut), tag + "the other crossing cannot mask a blocked link")
+
+
+static func _position(p: Player, feet: Vector2i) -> void:
+	p.global_position = Vector2((feet.x + 0.5) * Balance.CELL, (feet.y + 1) * Balance.CELL - Player.HALF.y - 0.5)
+	p.velocity = Vector2.ZERO
+	p.on_ladder = false
+	p.input_override = {"x": 0.0}
+
+
+static func _walk(t: Node, p: Player, r: Rect2i) -> void:
+	var a := Vector2i(r.position.x, r.end.y - 1)
+	_position(p, a)
+	await t._frames(5)
+	var y := p.global_position.y
+	for side in [1, -1]:
+		var goal: float = (r.end.x - 1.5 if side > 0 else a.x + 0.5) * Balance.CELL
+		p.input_override = {"x": float(side)}
+		for frame in 270:
+			if (goal - p.global_position.x) * side <= 1:
+				break
+			await t._frames(1)
+		t.check(absf(goal - p.global_position.x) <= 5 and absf(p.global_position.y - y) < 2, "walk across row %d, direction %d, without drilling or jumping" % [a.y, side])
+	p.input_override = {"x": 0.0}
+
+
+static func _drop(t: Node, p: Player, r: Rect2i) -> void:
+	_position(p, r.position)
+	await t._frames(30)
+	t.check(p.is_on_floor(), "reach the first fault ledge before pressing down and jump")
+	var start := p.global_position.y
+	for k in 3:
+		p.input_override = {"y": 1.0, "jump": true, "jump_just": true}
+		await t._frames(2)
+		p.input_override = {"y": 0.0}
+		await t._frames(30)
+	t.check(p.is_on_floor() and p.global_position.y - start >= 8 * Balance.CELL, "drop through three fault ledges")
+	for k in 3:
+		p.input_override = {"jump": true, "jump_just": true}
+		await t._frames(22)
+		p.input_override = {"jump": false}
+		await t._frames(32)
+	t.check(p.is_on_floor() and p.global_position.y <= start + 2, "jump back up the fault ledges")
+
+
+static func _climb(t: Node, p: Player, gate: Dictionary) -> void:
+	_position(p, Vector2i(gate.x, gate.top.y))
+	p.input_override = {"y": 1.0}
+	await t._frames(145)
+	t.check(p.global_position.y >= gate.lift.y * Balance.CELL, "descend gate %d to its lift" % gate.side)
+	p.input_override = {"y": -1.0}
+	await t._frames(132)
+	t.check(p.global_position.y < (gate.top.y + 1) * Balance.CELL, "climb back through gate %d" % gate.side)

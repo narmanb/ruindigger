@@ -5,10 +5,13 @@ extends Node
 
 func _ready() -> void:
 	var n := 125
+	var version := MineGenerator.VERSION
 	var out := ""
 	var start := 1000
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("seeds="):
+		if a.begins_with("version="):
+			version = int(a.substr(8))
+		elif a.begins_with("seeds="):
 			n = int(a.substr(6))
 		elif a.begins_with("out="):
 			out = a.substr(4)
@@ -23,9 +26,9 @@ func _ready() -> void:
 			var seed_value := start + i * 7919 + ci * 104729
 			var gen := MineGenerator.new()
 			var t0 := Time.get_ticks_msec()
-			var d := gen.generate(seed_value, Balance.CONTRACTS[ci])
+			var d := gen.generate(seed_value, Balance.CONTRACTS[ci], version)
 			d["gen_ms"] = Time.get_ticks_msec() - t0
-			var m := GenMetrics.compute(d)
+			var m := GenMetrics.compute(d, gen.geo if gen.geo else Geology.new(seed_value, gen.world))
 			m["seed"] = seed_value
 			m["contract"] = Balance.CONTRACTS[ci]["id"]
 			m["valid"] = 1 if d["valid"] else 0
@@ -33,8 +36,23 @@ func _ready() -> void:
 			m["water_leaks"] = d.get("water_leaks", []).size()
 			m["settle_steps"] = d.get("settle_steps", 0)
 			m["keepsakes"] = d.get("finds", []).size()
-			if not d["valid"] or m["traps"] > 0 or int(d["repairs"]) > 0 or m["keepsakes"] != Balance.ZONE_COUNT:
-				invalid.append("%d/%s valid=%s repairs=%d" % [seed_value, m["contract"], d["valid"], d["repairs"]])
+			var failed: Array = []
+			if not d.valid or m.traps or d.repairs or m.keepsakes != Balance.ZONE_COUNT:
+				failed.append("valid=%s repairs=%s traps=%s finds=%s" % [d.valid, d.repairs, m.traps, m.keepsakes])
+			if version == MineGenerator.VERSION:
+				for k in ["water_leaks", "capacity_errors", "overlaps", "chamber_fixes", "failed_edges"]:
+					if m[k] != 0:
+						failed.append("%s=%s" % [k, m[k]])
+				if not m.at_rest or not m.spore_encounter or not m.descent or m.no_ladder_gates != 2:
+					failed.append("rest=%s encounter=%s descent=%s gates=%s" % [m.at_rest, m.spore_encounter, m.descent, m.no_ladder_gates])
+				if m.first_reward < 0 or m.first_reward > 90 or m.ore_value < 10000 or m.ore_value > 28000:
+					failed.append("reward=%s ore=%s" % [m.first_reward, m.ore_value])
+			if not failed.is_empty():
+				var msg := "%d/%s %s %s" % [seed_value, m.contract, failed, d.get("world_plan", {}).get("errors", [])]
+				invalid.append(msg)
+				print("FAIL ", msg)
+			if (rows.size() + 1) % 20 == 0:
+				print("Progress %d/%d, failures %d" % [rows.size() + 1, n * Balance.CONTRACTS.size(), invalid.size()])
 			for k in m.keys():
 				if not keys.has(k):
 					keys.append(k)

@@ -219,6 +219,16 @@ func _process(_d: float) -> void:
 							c = t
 							break
 					break
+		if key == "spring":
+			for wf in mine.data.get("water_features", []):
+				if wf.get("catch", "") == "spring":
+					c = wf.outlet + Vector2i(3, 2)
+					break
+		if key == "crossing" and mine.data.has("world_plan"):
+			var links: Array = mine.data.world_plan.crossings
+			if not links.is_empty():
+				var cut: Rect2i = links[int(args.get("i", "0"))]
+				c = Vector2i(cut.get_center().x, cut.end.y - 1)
 		if key == "hall":
 			var r: Rect2i = mine.data["halls"][0]
 			c = Vector2i(r.position.x - 2, r.end.y - 2)

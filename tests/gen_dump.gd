@@ -14,12 +14,20 @@ func _ready() -> void:
 	gen.no_repair = OS.get_cmdline_user_args().has("norepair")
 	var t0 := Time.get_ticks_msec()
 	var ci := 0
+	var version := MineGenerator.VERSION
 	for a2 in OS.get_cmdline_user_args():
+		if a2.begins_with("version="):
+			version = int(a2.substr(8))
 		if a2.begins_with("contract="):
 			ci = int(a2.substr(9))
-	var d := gen.generate(seed_value, Balance.CONTRACTS[ci])
-	if OS.get_cmdline_user_args().has("norepair"):
-		pass
+	if version not in [MineGenerator.LEGACY, MineGenerator.VERSION] or ci < 0 or ci >= Balance.CONTRACTS.size():
+		push_error("Unknown generation version or contract")
+		get_tree().quit(2)
+		return
+	var d := gen.generate(seed_value, Balance.CONTRACTS[ci], version)
+	d.gen_ms = Time.get_ticks_msec() - t0
+	if d.has("world_plan"):
+		print("family=", d.world_plan.name, " errors=", d.world_plan.get("errors", []), " fault=", d.world_plan.fault, " links=", d.world_plan.crossings)
 	print(d.get("diag_0"), d.get("diag_1"))
 	print("boulders=", d.get("boulders"), " geodes=", d.get("geodes"), " pockets=", d.get("water_pockets", []).size(), " lake=", d.get("lake"), " settle=", d.get("settle_steps"), " stabilized=", d.get("basalt_stabilized"), " water=", d.get("water_total"))
 	print("DIGVALS down ", d.get("dig_down_s"), " relay ", d.get("climb_relay_s"), " relic ", d.get("dig_relic_s"), " climb ", d.get("climb_up_s"))
@@ -118,9 +126,45 @@ func _ready() -> void:
 		for c in plan.get("chambers", []):
 			if c["fixed"]:
 				print("FIXED chamber ", c["arch"], " ", c["rect"])
-		print("metrics: ", GenMetrics.compute(d))
-	img.save_png(out)
-	get_tree().quit(0)
+		for cut in gen.world.crossings:
+			_outline(img, cut, Color("ffef63"))
+		if gen.world.scarp.has_area():
+			_outline(img, gen.world.scarp, Color("ffef63"))
+		var metrics := GenMetrics.compute(d, gen.geo if gen.geo else Geology.new(seed_value, gen.world))
+		print("metrics: ", metrics)
+		if OS.get_cmdline_user_args().has("lab"):
+			var plan_data: Dictionary = d.get("world_plan", {})
+			var details := {"metrics": metrics, "name": plan_data.get("name", "V2 gallery"),
+				"edges": plan_data.get("edges", []), "valid": d.valid, "repairs": d.repairs}
+			print("LAB ", JSON.stringify(details))
+			if gen.geo:
+				_field_dump(gen, out.get_basename() + "-fields.png")
+	var err := img.save_png(out)
+	get_tree().quit(0 if err == OK and d.valid else 1)
+
+
+func _field_dump(gen: MineGenerator, out: String) -> void:
+	var g := gen.g
+	var geo := gen.geo
+	var img := Image.create(g.w, g.h, false, Image.FORMAT_RGB8)
+	img.fill(Color("11111a"))
+	for y in g.h:
+		for x in g.w:
+			if gen.world.zone_at(x, y) < 0:
+				continue
+			var i := y * g.w + x
+			var c := Color(0.14 + 0.78 * geo.mineral[i], 0.14 + 0.38 * geo.mineral[i], 0.16 + 0.12 * geo.bed[i])
+			c = c.lerp(Color("c652ea"), 0.7 * geo.fracture[i])
+			if not Cell.is_solid(g.mat[i]):
+				c *= 0.5
+			if g.ore[i]:
+				c = Color("fffbd4")
+			if g.water[i]:
+				c = Color("51c5ff")
+			img.set_pixel(x, y, c)
+	img.resize(g.w * 4, g.h * 4, Image.INTERPOLATE_NEAREST)
+	if img.save_png(out) != OK:
+		push_error("Unable to save field map")
 
 
 func _outline(img: Image, r: Rect2i, col: Color) -> void:
