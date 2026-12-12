@@ -1,11 +1,11 @@
 class_name GenMetrics
 extends RefCounted
-## Diagnostics for a generated mine. Validity is RouteCheck's job; these numbers
+## Diagnostics for a generated mine. Validity is DigCheck's job; these numbers
 ## describe *what kind of place* was generated, so sweeps can catch dull,
 ## unbalanced or broken layouts (and compare generator versions).
 
 
-static func compute(data: Dictionary) -> Dictionary:
+static func compute(data: Dictionary, geo: Geology = null) -> Dictionary:
 	var g: TerrainGrid = data["grid"]
 	var m := {}
 	var doors: Dictionary = {}
@@ -14,7 +14,7 @@ static func compute(data: Dictionary) -> Dictionary:
 	m["route_cells"] = data.get("route", []).size()
 	m["first_reward"] = first_reward_distance(g, data)
 	for s in Balance.ZONE_COUNT:
-		var st := _stratum_shape(g, s)
+		var st := _stratum_shape(g, data.zones[s].rect)
 		m["s%d_spacious" % s] = st["spacious"]
 		m["s%d_hrun" % s] = st["hrun"]
 		m["s%d_vrun" % s] = st["vrun"]
@@ -60,12 +60,50 @@ static func compute(data: Dictionary) -> Dictionary:
 	m["dig_down_s"] = _near(dc, from_spawn, data["door_outside"])
 	m["climb_up_s"] = data.get("climb_up_s", -1.0)
 	dc.allow_ladder = true
-	var ok := dc.escape_set(data["lift"])
+	var ok := dc.escape_set(data["lift"], 1, true)
+	var reachable := dc.costs_from(data.spawn)
 	var traps := 0
 	for i in g.w * g.h:
-		if from_spawn[i] < DigCheck.UNREACHED and ok[i] == 0:
+		if reachable[i] < DigCheck.UNREACHED and ok[i] == 0:
 			traps += 1
 	m["traps"] = traps
+	m["traps_sealed"] = data.get("traps_sealed", 0)
+	m["slivers_sealed"] = data.get("slivers_sealed", 0)
+	m["version"] = data.version
+	var wp: Dictionary = data.get("world_plan", {})
+	m["family"] = wp.get("family", -1)
+	m["crossings"] = wp.get("crossings", []).size()
+	m["fault_drop"] = wp.get("fault", Rect2i()).size.y
+	m["edges"] = wp.get("edges", []).size()
+	m["failed_edges"] = wp.get("errors", []).size()
+	m["min_wing_area"] = mini(data.zones[Balance.Z_AQUEDUCT].rect.get_area(), data.zones[Balance.Z_CRYSTAL].rect.get_area())
+	m["chamber_fixes"] = plan.get("chamber_fixes", 0)
+	m["overlaps"] = plan.get("overlaps", []).size()
+	m["descent"] = int(data.has("descent"))
+	m["no_ladder_gates"] = 0
+	for gate in data.gates:
+		if from_spawn[g.idx(gate.lift.x, gate.lift.y)] < DigCheck.UNREACHED:
+			m.no_ladder_gates += 1
+	m["find_cost_s"] = 0.0
+	for f in data.finds:
+		m.find_cost_s = maxf(m.find_cost_s, reachable[g.idx(f.cell.x, f.cell.y)])
+	m["capacity_errors"] = 0
+	m["spring"] = 0
+	m["bonanza"] = 0
+	m["spore_encounter"] = 0
+	for wf in data.water_features:
+		if wf.get("catch", "") == "spring":
+			m.spring += 1
+			m.bonanza += int(wf.bonanza)
+		if wf.get("capacity", wf.volume) < wf.volume or wf.settled_volume < wf.volume:
+			m.capacity_errors += 1
+		var c: Vector2i = wf.rect.get_center()
+		if wf.kind != "pocket" and wf.cells >= 20 and g.get_stratum(c.x, c.y) == Balance.Z_SPORE:
+			m.spore_encounter = 1
+	m["at_rest"] = int(data.get("water_at_rest", true))
+	m["branch_depth"] = _branch_depth(data)
+	if geo:
+		m.merge(_geology(g, geo))
 	var deep_ladders := 0
 	for y in range(Balance.STRATUM_ROWS[1], g.h):
 		for x in g.w:
@@ -140,8 +178,7 @@ static func first_reward_distance(g: TerrainGrid, data: Dictionary) -> int:
 	return -1
 
 
-static func _stratum_shape(g: TerrainGrid, s: int) -> Dictionary:
-	var zr: Rect2i = Balance.ZONE_RECTS[s]
+static func _stratum_shape(g: TerrainGrid, zr: Rect2i) -> Dictionary:
 	var y0: int = maxi(12, zr.position.y)
 	var y1: int = zr.end.y
 	var x_lo: int = zr.position.x
@@ -258,3 +295,61 @@ static func _ore(g: TerrainGrid) -> Dictionary:
 		value += int(info["value"]) * int(info["drops"])
 		by_type[o] = int(by_type.get(o, 0)) + 1
 	return {"value": value, "by_type": by_type}
+
+
+## Maximum Manhattan offset of a side-room centre from the nearest carved
+## backbone cell. This is geometric depth. find_cost_s measures play cost.
+static func _branch_depth(data: Dictionary) -> int:
+	var farthest := 0
+	for room in data.plan.chambers:
+		if room.backbone:
+			continue
+		var p: Vector2i = room.rect.get_center()
+		var nearest := Balance.MAP_W + Balance.MAP_H
+		for c in data.route:
+			nearest = mini(nearest, absi(c.x - p.x) + absi(c.y - p.y))
+		farthest = maxi(farthest, nearest)
+	return farthest
+
+
+## Use the same seed-derived fields on the V2 control. Never count bedrock,
+## empty space or protected structures as potential hosts for mineral veins.
+static func _geology(g: TerrainGrid, geo: Geology) -> Dictionary:
+	var host := 0
+	var ore := 0
+	var rock_grade := 0.0
+	var ore_grade := 0.0
+	var faults := 0
+	var broken := 0
+	var intact := 0
+	var open := 0
+	var hard := 0
+	var strength := 0.0
+	var loose := 0
+	var weakness := 0.0
+	for i in range(12 * g.w, g.mat.size()):
+		var m := g.mat[i]
+		if g.flags[i] & Cell.F_PROTECTED or m == Cell.BEDROCK:
+			continue
+		if geo.fracture[i] > 0.6:
+			faults += 1
+			broken += int(not Cell.is_solid(m))
+		else:
+			intact += 1
+			open += int(not Cell.is_solid(m))
+		if m == Cell.LOOSE:
+			loose += 1
+			weakness += geo.erosion[i]
+		if m == Cell.HARD:
+			hard += 1
+			strength += geo.hardness[i]
+		if m != Cell.SOFT and m != Cell.HARD:
+			continue
+		host += 1
+		rock_grade += geo.mineral[i]
+		if g.ore[i]:
+			ore += 1
+			ore_grade += geo.mineral[i]
+	return {"ore_enrichment": (ore_grade / maxi(1, ore)) / maxf(0.001, rock_grade / maxi(1, host)),
+		"fault_open_pp": 100.0 * (float(broken) / maxi(1, faults) - float(open) / maxi(1, intact)),
+		"hard_strength": strength / maxi(1, hard), "loose_erosion": weakness / maxi(1, loose)}

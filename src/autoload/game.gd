@@ -203,6 +203,7 @@ func start_run(go: bool = true) -> void:
 		if kind != "":
 			ammo[i] = Progress.packed(kind)
 	run = {
+		"generation_version": int(contract.get("generation_version", MineGenerator.VERSION)),
 		"seed": int(contract.get("seed", 1234)),
 		"contract": modded_contract(contract, modifiers),
 		"modifiers": modifiers.duplicate(),
@@ -496,6 +497,7 @@ func end_run(extracted: bool, cause: String = "") -> void:
 	Progress.tutorial_done = true
 	Progress.save_progress()
 	last_result = {
+		"generation_version": run.get("generation_version", MineGenerator.VERSION),
 		"extracted": extracted, "cause": cause, "cargo": cargo, "credits": credits,
 		"relic": run.get("relic", false), "relic_bonus": relic_bonus, "depth": depth_m,
 		"finds": finds, "finds_bonus": finds_bonus, "orders": orders, "orders_bonus": orders_bonus,

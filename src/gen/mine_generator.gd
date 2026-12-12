@@ -1,6 +1,6 @@
 class_name MineGenerator
 extends RefCounted
-## Seeded mine generation (generator v2). ORDER MATTERS (see README "Generation"):
+## Seeded mine generation (V4 with V2 replay). ORDER MATTERS (see README "Generation"):
 ##  1 strata-specific base rock      2 light background caves + worm tunnels
 ##  3 anchors claim footprints: lift room, timber shaft, relay, relic chamber
 ##  4 LayoutPlanner chooses chambers + roles; ChamberCarver gives them shape;
@@ -26,7 +26,10 @@ var reserved: Dictionary = {}     # cells the route owns; later passes must not 
 var no_feature: Dictionary = {}   # cells where ore/gas/loose must not appear
 var repairs := 0
 var no_repair := false
-const VERSION := 2
+const LEGACY := 2
+const VERSION := 4
+var world: WorldPlan
+var geo: Geology
 var space: GenSpace
 var carver: ChamberCarver
 var chambers: Array = []
@@ -43,13 +46,15 @@ var loops := 0
 var chamber_fixes := 0
 
 
-func generate(seed_value: int, contract_in: Dictionary = {}) -> Dictionary:
+func generate(seed_value: int, contract_in: Dictionary = {}, version: int = VERSION) -> Dictionary:
+	if version not in [LEGACY, VERSION]:
+		return {}
 	rng.seed = seed_value
 	contract = contract_in if not contract_in.is_empty() else Balance.CONTRACTS[0]
 	W = Balance.MAP_W
 	H = Balance.MAP_H
 	g = TerrainGrid.new(W, H)
-	data = {"seed": seed_value, "entities": [], "grid": g, "route": [], "version": VERSION, "landmarks": [], "water_features": []}
+	data = {"seed": seed_value, "entities": [], "grid": g, "route": [], "version": version, "landmarks": [], "water_features": []}
 	var cseed: int = hash(str(contract.get("id", "survey")))
 	topo.seed = seed_value ^ 0x70706f74
 	land_rng.seed = seed_value ^ 0x646e616c ^ cseed
@@ -58,15 +63,12 @@ func generate(seed_value: int, contract_in: Dictionary = {}) -> Dictionary:
 	enc_rng.seed = seed_value ^ 0x20636e65 ^ cseed
 	route_rng.seed = seed_value ^ 0x74756f72
 	space = GenSpace.new(W, H)
-	# nothing may be planned inside the bedrock around the zones
-	space.claim(Rect2i(0, 0, Balance.CORE_X0, Balance.SHELF_Y1), "void", "flank_w")
-	space.claim(Rect2i(Balance.CORE_X1, 0, W - Balance.CORE_X1, Balance.SHELF_Y1), "void", "flank_e")
-	space.claim(Rect2i(Balance.CORE_X0, Balance.STRATUM_ROWS[2], Balance.CORE_X1 - Balance.CORE_X0, Balance.SHELF_Y1 - Balance.STRATUM_ROWS[2]), "void", "shelf")
-	space.claim(Rect2i(Balance.DIVIDER_X0, Balance.SHELF_Y1, Balance.DIVIDER_X1 - Balance.DIVIDER_X0, Balance.VAULT_Y0 - Balance.SHELF_Y1), "void", "divider")
-	var zones: Array = []
-	for z in Balance.ZONE_COUNT:
-		zones.append({"id": z, "name": Balance.STRATUM_NAMES[z], "rect": Balance.ZONE_RECTS[z], "color": Balance.ZONE_COLORS[z]})
-	data["zones"] = zones
+	world = WorldPlan.new(seed_value, version == LEGACY)
+	world.reserve(space)
+	data["zones"] = world.zones
+	_trace("plan")
+	if version == VERSION:
+		geo = Geology.new(seed_value, world)
 	carver = ChamberCarver.new(self, topo)
 	_trace("start")
 	_base_fill(seed_value)
@@ -79,6 +81,9 @@ func generate(seed_value: int, contract_in: Dictionary = {}) -> Dictionary:
 	_relay_station()
 	_relic_chamber()
 	_shelf_gates()
+	var spring := Rect2i()
+	if geo:
+		spring = Landmarks.new(self, water_rng).spring_site()
 	_trace("anchors")
 	_plan_chambers()
 	_trace("_plan_chambers()")
@@ -89,6 +94,8 @@ func generate(seed_value: int, contract_in: Dictionary = {}) -> Dictionary:
 	_set_pieces()
 	_trace("_set_pieces()")
 	_landmarks_v2()
+	if spring.has_area():
+		Landmarks.new(self, water_rng).spring(spring)
 	_trace("_landmarks_v2()")
 	_branches_and_loops()
 	_trace("_branches_and_loops()")
@@ -121,6 +128,8 @@ func generate(seed_value: int, contract_in: Dictionary = {}) -> Dictionary:
 	_ancient_descent()
 	_trace("_ancient_descent()")
 	_validate_and_repair()
+	if geo:
+		data.valid = data.valid and data.water_at_rest and data.water_leaks.is_empty() and data.has("descent") and data.finds.size() == Balance.ZONE_COUNT
 	_trace("_validate_and_repair()")
 	_water_environment()
 	_trace("_water_environment()")
@@ -142,7 +151,7 @@ func _base_fill(seed_value: int) -> void:
 	warp.frequency = 0.04
 	for y in H:
 		for x in W:
-			var s := Balance.zone_of(x, y)
+			var s := world.zone_at(x, y)
 			if s < 0 or x < 2 or x >= W - 2 or y < 2 or y >= H - 6:
 				# outside every zone: the unbreakable bedrock the world is cut into
 				g.stratum[g.idx(x, y)] = _void_stratum(x, y)
@@ -155,17 +164,22 @@ func _base_fill(seed_value: int) -> void:
 			elif y >= Balance.VAULT_Y0 + int(round(2.0 * sin(x * 0.17 + phase + 2.0))):
 				s = Balance.Z_ENGINE
 			elif y < Balance.VAULT_Y0:
-				s = Balance.Z_AQUEDUCT if x < Balance.DIVIDER_X0 else Balance.Z_CRYSTAL
+				s = Balance.Z_AQUEDUCT if x < world.divider.get_center().x else Balance.Z_CRYSTAL
 			else:
-				s = Balance.Z_AQUEDUCT if x < (Balance.DIVIDER_X0 + Balance.DIVIDER_X1) / 2 else Balance.Z_CRYSTAL
+				s = Balance.Z_AQUEDUCT if x < world.divider.get_center().x else Balance.Z_CRYSTAL
 			g.stratum[g.idx(x, y)] = s
 			var v := n.get_noise_2d(x, y)
+			var i := g.idx(x, y)
+			if geo and y >= 12:
+				v += geo.hardness[i] * Balance.GEN_HARDNESS_BIAS
 			var m := Cell.HARD if v > float(Balance.GEN_HARD_THRESH[s]) else Cell.SOFT
 			match s:
 				Balance.Z_DUST:
 					# Dustworks: layered sediment. Thin, gently warped basalt beds
 					# instead of blobs, so the stratum reads as mining country.
 					var bed := sin(y * 0.52 + warp.get_noise_2d(x, y) * 2.2)
+					if geo and y >= 12:
+						bed = geo.bed[i]
 					m = Cell.HARD if (bed > 0.82 or v > 0.42) else Cell.SOFT
 				Balance.Z_AQUEDUCT:
 					# Drowned Aqueducts: level stone courses, like flooded masonry
@@ -183,7 +197,7 @@ func _void_stratum(x: int, y: int) -> int:
 	if y >= Balance.VAULT_Y0:
 		return Balance.Z_ENGINE
 	if y >= Balance.SHELF_Y1:
-		return Balance.Z_AQUEDUCT if x < (Balance.DIVIDER_X0 + Balance.DIVIDER_X1) / 2 else Balance.Z_CRYSTAL
+		return Balance.Z_AQUEDUCT if x < world.divider.get_center().x else Balance.Z_CRYSTAL
 	return Balance.Z_SPORE if y >= Balance.STRATUM_ROWS[1] else Balance.Z_DUST
 
 
@@ -221,21 +235,25 @@ func _caves(seed_value: int) -> void:
 					# tall cracks and steep hollows
 					n.frequency = 0.05
 					v = n.get_noise_2d(x * 1.9, y * 0.45) * 0.85 + n2.get_noise_2d(x, y) * 0.3
+			if geo:
+				v += geo.erosion[y * W + x] * Balance.GEN_EROSION_BIAS
 			if v > float(Balance.GEN_CAVE_THRESH[s]):
 				g.put(x, y, Cell.AIR)
 	# smooth twice (cellular automata) so walls read as organic shapes
 	for it in 2:
 		var copy := g.mat.duplicate()
+		# Three horizontal sums give the same 3x3 vote, including the
+		# bedrock at the edge, without nine method calls per cell.
+		var row := PackedByteArray()
+		row.resize(W * H)
+		for i in range(1, copy.size() - 1):
+			row[i] = int(copy[i - 1] != Cell.AIR) + int(copy[i] != Cell.AIR) + int(copy[i + 1] != Cell.AIR)
 		for y in range(12, H - 8):
 			for x in range(3, W - 3):
-				if copy[y * W + x] == Cell.BEDROCK:
+				var i := y * W + x
+				if copy[i] == Cell.BEDROCK:
 					continue
-				var solid := 0
-				for dy in [-1, 0, 1]:
-					for dx in [-1, 0, 1]:
-						if Cell.is_solid(copy[g.idx(x + dx, y + dy)]):
-							solid += 1
-				var i := g.idx(x, y)
+				var solid := row[i - W] + row[i] + row[i + W]
 				if solid >= 6 and copy[i] == Cell.AIR:
 					g.put(x, y, Cell.SOFT if g.get_stratum(x, y) != 2 or rng.randf() < 0.5 else Cell.HARD)
 				elif solid <= 3 and Cell.is_solid(copy[i]) and copy[i] != Cell.BEDROCK:
@@ -275,7 +293,7 @@ func _carve_free(x: int, y: int) -> void:
 
 
 func _zr(z: int) -> Rect2i:
-	return Balance.ZONE_RECTS[z]
+	return world.zones[z].rect
 
 
 ## A random cell inside zone z, at least `mx` from its sides, `top` below its
@@ -293,7 +311,7 @@ func _worm_tunnels() -> void:
 	for i in rng.randi_range(2, 4):
 		_worm(core)
 	for z in [Balance.Z_AQUEDUCT, Balance.Z_CRYSTAL]:
-		_worm((Balance.ZONE_RECTS[z] as Rect2i).grow(-3))
+		_worm(_zr(z).grow(-3))
 
 
 func _worm(area: Rect2i) -> void:
@@ -426,7 +444,7 @@ func _shelf_gates() -> void:
 	var top_y: int = Balance.STRATUM_ROWS[2] - 1          # feet row of the landing above
 	var station_floor: int = Balance.SHELF_Y1 + 6          # feet row of the station below
 	for side in [-1, 1]:
-		var gx: int = Balance.CORE_X0 + 4 if side < 0 else Balance.CORE_X1 - 6
+		var gx: int = world.gates[gates.size()]
 		# landing alcove in the Spore Veins
 		var lx0: int = gx - 1 if side < 0 else gx - 6
 		for y in range(top_y - 3, top_y + 1):
@@ -537,6 +555,9 @@ func _place_landmark(rw: int, rh: int, y_lo: int, y_hi: int, margin: int, x_lo: 
 		# callers that only give rows mean the core column
 		x_lo = Balance.CORE_X0 + 2
 		x_hi = Balance.CORE_X1 - 2
+	var best := Rect2i()
+	var score := -INF
+	var viable := 0
 	for attempt in 12:
 		var r := space.place(land_rng, rw, rh, y_lo, y_hi, margin, 40, x_lo, x_hi)
 		if r.size.x == 0:
@@ -551,8 +572,17 @@ func _place_landmark(rw: int, rh: int, y_lo: int, y_hi: int, margin: int, x_lo: 
 			if not clear:
 				break
 		if clear:
-			return r
-	return Rect2i()
+			if not geo:
+				return r
+			var center := r.get_center()
+			var grade := geo.mineral[g.idx(center.x, center.y)]
+			if grade > score:
+				best = r
+				score = grade
+			viable += 1
+			if viable == Balance.GEN_FIELD_SAMPLES:
+				break
+	return best
 
 
 func _lm_grotto() -> void:
@@ -660,6 +690,12 @@ func _route() -> void:
 		# the trek along the shelf to this side's gate
 		_carve_leg(trunk_end, gate["top"])
 		var wing: Array = _chain(gate["bottom"], [gate["zone"]])
+		for cut in world.crossings:
+			var stop := world.mouth(cut, gate.side)
+			var pos := 0
+			while pos < wing.size() and wing[pos][1].y < stop.y:
+				pos += 2 if pos + 1 < wing.size() and wing[pos + 1][0] == "skip" else 1
+			wing.insert(pos, ["leg", stop])
 		cur = _carve_chain(gate["bottom"], wing)
 		# the wing on the door's side gets the dressed approach; the other one
 		# simply finds its way to the door through the vault
@@ -697,7 +733,79 @@ func _route() -> void:
 						no_feature[n] = true
 						lined += 1
 			data["approach_lined"] = lined
+	if geo:
+		_connect_plan(relay_entry)
+		world.bind(data)
 	data["route_cells_main"] = data["route"].size() - start
+
+
+## Only the planned three-row openings interrupt the divider. Join both
+## mouths to their own wing before laying the walkable bridge deck.
+func _connect_plan(relay_entry: Vector2i) -> void:
+	# An eroded cavern can undercut the entire station floor. Give each
+	# station a short ladder over its inside edge down to the first gallery.
+	# Stop above the chamber band, leaving the rest of the climb to the drill.
+	for gate in data.gates:
+		var lift: Vector2i = gate.lift
+		var x0 := lift.x + (7 if gate.side < 0 else -9)
+		var rail := x0 if gate.side < 0 else x0 + 1
+		var base := Balance.SHELF_Y1 + 12
+		space.claim(Rect2i(x0, lift.y - 2, 2, base - lift.y + 2), "anchor", "return_rung")
+		for x in range(x0, x0 + 2):
+			for y in range(lift.y - 2, base):
+				_carve_cell(x, y)
+				g.set_flag(x, y, Cell.F_NO_RUBBLE)
+				if x == rail and y >= lift.y:
+					g.put(x, y, Cell.LADDER)
+	for cut in world.crossings:
+		var feet := cut.end.y - 1
+		for x in range(cut.position.x, cut.end.x):
+			_carve_corridor(x, feet)
+			if not g.is_solid(x, feet + 1):
+				if x < cut.position.x + 2 or x >= cut.end.x - 2:
+					g.put(x, feet + 1, Cell.PLATFORM)
+					g.set_flag(x, feet + 1, Cell.F_PROTECTED | Cell.F_NO_RUBBLE)
+				else:
+					g.put(x, feet + 1, Cell.SOFT)
+				reserved[Vector2i(x, feet + 1)] = true
+				no_feature[Vector2i(x, feet + 1)] = true
+			for y in range(cut.position.y, cut.end.y):
+				g.set_flag(x, y, Cell.F_NO_RUBBLE)
+		for side in [-1, 1]:
+			var p := world.mouth(cut, side)
+			_trim_landing(p.x, feet + 1)
+			data.entities.append({"type": "sign", "cell": p, "text": "CRYSTAL EAST" if side < 0 else "WATER WEST"})
+			data.entities.append({"type": "lamp", "cell": p + Vector2i(-side * 3, -2)})
+	if not world.shortcut_side:
+		return
+	var lip := world.scarp.position
+	_carve_leg(relay_entry, lip)
+	# The fault is a two-wide climb with one-way ledges, not a free ladder.
+	# It meets the authored ladder at the shelf.
+	var end := world.scarp.end.y - 2
+	for x in range(lip.x, lip.x + 2):
+		for y in range(lip.y - 2, end):
+			_carve_cell(x, y)
+			# A leg crossing the fault may have left a plank one cell
+			# below a landing, catching a normal drop-through immediately.
+			if g.get_mat(x, y) in [Cell.LADDER, Cell.PLATFORM]:
+				g.put(x, y, Cell.AIR)
+			if (end + 1 - y) % RouteCheck.JUMP_CELLS == 0 and y > lip.y:
+				g.put(x, y, Cell.PLATFORM)
+				g.set_flag(x, y, Cell.F_PROTECTED)
+			g.set_flag(x, y, Cell.F_NO_RUBBLE)
+	for y in range(end + 1 - RouteCheck.JUMP_CELLS, lip.y, -RouteCheck.JUMP_CELLS):
+		_trim_landing(lip.x, y)
+	data.entities.append({"type": "sign", "cell": lip, "text": "FAULT DESCENT"})
+	data.entities.append({"type": "lamp", "cell": lip + Vector2i(1, -2)})
+
+
+## Separate two-wide authored landings from incidental planks which the
+## scaffold cleanup would otherwise treat as part of the permanent landing.
+func _trim_landing(x: int, y: int) -> void:
+	for xx in [x - 1, x + 2]:
+		if g.get_mat(xx, y) == Cell.PLATFORM and not g.has_flag(xx, y, Cell.F_PROTECTED):
+			g.put(xx, y, Cell.AIR)
 
 
 ## Backbone chambers of the given zones as route steps from `from`:
@@ -1385,6 +1493,10 @@ func _connect_secret(r: Rect2i, wall_mat: int) -> void:
 		steps += 1
 		x += dirx
 		var col_reserved := false
+		if geo:
+			for dy in range(-2, 2):
+				if sealed.has(Vector2i(x, fy + dy)):
+					return
 		for dy in range(-2, 1):
 			if g.has_flag(x, fy + dy, Cell.F_PROTECTED) or g.get_mat(x, fy + dy) == Cell.BEDROCK:
 				return
@@ -1414,6 +1526,8 @@ func _connect_secret(r: Rect2i, wall_mat: int) -> void:
 		steps += 1
 		y += ystep
 		for xx in [x, x + 1]:
+			if geo and sealed.has(Vector2i(xx, y)):
+				return
 			if g.has_flag(xx, y, Cell.F_PROTECTED) or g.get_mat(xx, y) == Cell.BEDROCK:
 				return
 			if support.has(Vector2i(xx, y)):
@@ -1432,7 +1546,7 @@ func _loose_ceilings() -> void:
 		var tries := 0
 		while placed < int(counts[s]) and tries < 400:
 			tries += 1
-			var lc := _zone_cell(rng, s, 5, 2, 4, 14)
+			var lc := geo.sample(self, geo.source, geo.erosion, s, 5, 2, 4, 14) if geo else _zone_cell(rng, s, 5, 2, 4, 14)
 			var x := lc.x
 			var y := lc.y
 			# need: (x..x+w, y) solid support row with open air directly below,
@@ -1446,6 +1560,8 @@ func _loose_ceilings() -> void:
 				for yy in [y - 1, y - 2]:
 					if not (g.get_mat(xx, yy) in [Cell.SOFT, Cell.HARD]) or no_feature.has(Vector2i(xx, yy)):
 						ok = false
+				if geo and (support.has(Vector2i(xx, y)) or sealed.has(Vector2i(xx, y)) or support.has(Vector2i(xx, y - 1)) or support.has(Vector2i(xx, y - 2))):
+					ok = false
 				if no_feature.has(Vector2i(xx, y)) or no_feature.has(Vector2i(xx, y + 1)):
 					ok = false
 			if not ok:
@@ -1556,7 +1672,7 @@ func _geodes() -> void:
 
 
 func _geode(z: int, made: int) -> bool:
-	var gc := _zone_cell(rng, z, 7, 6, 8, 14)
+	var gc := geo.sample(self, geo.source, geo.mineral, z, 7, 6, 8, 14) if geo else _zone_cell(rng, z, 7, 6, 8, 14)
 	var cx := gc.x
 	var cy := gc.y
 	var rx := rng.randi_range(3, 5)
@@ -1596,7 +1712,7 @@ func _water_pockets() -> void:
 			tries += 1
 			var rx := water_rng.randi_range(2, 5)
 			var ry := water_rng.randi_range(2, 3)
-			var pc := _zone_cell(water_rng, st, 4 + rx, ry + 2, ry + 3, 18)
+			var pc := geo.sample(self, water_rng, geo.aquifer, st, 4 + rx, ry + 2, ry + 3, 18) if geo else _zone_cell(water_rng, st, 4 + rx, ry + 2, ry + 3, 18)
 			var cx := pc.x
 			var cy := pc.y
 			if not _free_region(cx, cy, rx + 2, ry + 2, true):
@@ -1678,7 +1794,7 @@ func _contained(cells: Array) -> bool:
 	var stack: Array = cells.duplicate()
 	for b in cells:
 		seen[b] = true
-	var cap := cells.size() + Balance.GEN_BASIN_LEAK_SLACK
+	var cap := cells.size() + (0 if geo else Balance.GEN_BASIN_LEAK_SLACK)
 	while not stack.is_empty():
 		var c: Vector2i = stack.pop_back()
 		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
@@ -1748,9 +1864,12 @@ func _settle_water() -> void:
 		var wf: Dictionary = data["water_features"][i]
 		var after := _water_in(wf["rect"])
 		wf["settled_volume"] = after
-		if before[i] > 0 and after < before[i] * 0.85:
+		var shortfall: bool = geo != null and (after < wf.volume or wf.get("capacity", wf.volume) < wf.volume)
+		if shortfall or (before[i] > 0 and after < before[i] * 0.85):
 			leaks.append("%s %s %d->%d" % [wf["kind"], str(wf["rect"]), before[i], after])
 	data["water_leaks"] = leaks
+	if geo:
+		data["water_at_rest"] = sim.last_moves == 0 and sim.drop_count() == 0
 	# features that drained while settling are dry now: do not report them
 	var kept: Array = []
 	for wf in data["water_features"]:
@@ -1898,7 +2017,7 @@ func _ore() -> void:
 		var tries := 0
 		while placed < counts[s] and tries < 2000:
 			tries += 1
-			var oc := _zone_cell(ore_rng, s, 1, 0, 1, 12)
+			var oc := geo.sample(self, ore_rng, geo.mineral, s, 1, 0, 1, 12) if geo else _zone_cell(ore_rng, s, 1, 0, 1, 12)
 			var x := oc.x
 			var y := oc.y
 			if not _ore_ok(x, y):
@@ -1928,6 +2047,9 @@ func _ore() -> void:
 			var p := Vector2(_zone_cell(ore_rng, s, 3, 0, 2, 14))
 			var ang := ore_rng.randf_range(0.5, 1.1) * (1.0 if ore_rng.randf() < 0.5 else -1.0)
 			var dir := Vector2(cos(ang), sin(ang))
+			if geo:
+				p = Vector2(geo.sample(self, ore_rng, geo.fracture, s, 3, 0, 2, 14))
+				dir = Vector2(geo.dip, 1).normalized() * (1 if p.y < _zr(s).get_center().y else -1)
 			var kind: int = int(Balance.GEN_ZONE_ORE[s]) if ore_rng.randf() < 0.8 else _pick_ore(s, int(p.y))
 			for t in ore_rng.randi_range(12, 22):
 				var c := Vector2i(int(round(p.x + dir.x * t)), int(round(p.y + dir.y * t)))
@@ -1937,7 +2059,7 @@ func _ore() -> void:
 	# fossil band: one sedimentary horizon in the Dustworks
 	var by := ore_rng.randi_range(22, Balance.STRATUM_ROWS[1] - 12)
 	for x in range(Balance.CORE_X0 + 1, Balance.CORE_X1 - 1):
-		var y := by + int(round(sin(x * 0.2) * 1.5))
+		var y := by - roundi(geo.fold[by * W + x]) if geo else by + int(round(sin(x * 0.2) * 1.5))
 		if _ore_ok(x, y) and ore_rng.randf() < 0.09:
 			g.ore[g.idx(x, y)] = Cell.ORE_FOSSIL
 			data["ore_structures"]["fossil_band"] += 1
@@ -2287,8 +2409,8 @@ func _dig_valid() -> bool:
 			StructureLayout.clean(g, data["entities"])
 		dc = DigCheck.new(g, door_open_cells())
 		dc.allow_ladder = true
+		escape = dc.escape_set(data["lift"], 1, geo != null)
 		from_spawn = dc.costs_from(data["spawn"])
-		escape = dc.escape_set(data["lift"])
 		var sealed_n := _seal_traps(from_spawn, escape)
 		if sealed_n == 0:
 			clean = true
@@ -2307,6 +2429,7 @@ func _dig_valid() -> bool:
 			gates_ok = false
 	# the way out may use Rubble Ladders (priced in seconds, see DigCheck)
 	var with_ladder := dc.costs_from(outside)
+	dc.clear_moves()
 	data["climb_up_s"] = GenMetrics._near(dc, with_ladder, data["lift"])
 	data["climb_relay_s"] = GenMetrics._near(dc, with_ladder, data["relay"])
 	data["dig_relic_s"] = GenMetrics._near(dc, with_ladder, data["relic"])
@@ -2315,6 +2438,8 @@ func _dig_valid() -> bool:
 	for f in data["finds"]:
 		find_cells.append(f["cell"])
 	data["run_relics"] = ZoneFinds.relics(g, from_spawn, escape, int(data["seed"]), Balance.RUN_RELICS_MAIN, data["entities"], find_cells, true)
+	if geo and not world.audit(dc, data, from_spawn, escape):
+		return false
 	return gates_ok and data["dig_down_s"] >= 0.0 and data["dig_down_s"] <= Balance.FAIR_DIG_BUDGET_DOWN \
 		and data["climb_up_s"] >= 0.0 and data["climb_up_s"] <= Balance.FAIR_DIG_BUDGET_UP \
 		and data["dig_relic_s"] >= 0.0 and data["climb_relay_s"] >= 0.0

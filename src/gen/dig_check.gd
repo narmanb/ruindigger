@@ -39,8 +39,7 @@ var ladder := PackedByteArray()
 var platform := PackedByteArray()
 ## When true, a Rubble Ladder may be raised through open space. Its energy is
 ## priced as the time it takes to earn it back by drilling sediment, so costs
-## stay in seconds. Used for the time budget only; the softlock guarantee is
-## always computed with this off.
+## stay in seconds. The softlock audit includes every reachable ladder state.
 var allow_ladder := false
 var _ladder_cell_s := 0.0
 var _ladder_max := 0
@@ -258,9 +257,25 @@ func _hpop() -> int:
 	return top
 
 
+# The reverse audit enumerates every directed move. Save its forward CSR
+# for the two Dijkstra floods on the same immutable snapshot, then discard it
+# before any restricted graph search. Never reuse across ladder modes.
+var _start := PackedInt32Array()
+var _to := PackedInt32Array()
+var _time := PackedFloat32Array()
+var _with_ladder := false
+
+
+func clear_moves() -> void:
+	_start.clear()
+	_to.clear()
+	_time.clear()
+
+
 ## Cost (seconds) from `start` to every feet cell; UNREACHED where impossible.
 ## Stops early once `stop_at` is settled (pass -1 to flood the whole map).
 func costs_from(start: Vector2i, stop_at: int = -1) -> PackedFloat32Array:
+	var cached := not _start.is_empty() and _with_ladder == allow_ladder
 	var dist := PackedFloat32Array()
 	dist.resize(W * H)
 	dist.fill(UNREACHED)
@@ -277,10 +292,13 @@ func costs_from(start: Vector2i, stop_at: int = -1) -> PackedFloat32Array:
 			continue
 		if i == stop_at:
 			break
-		_expand(i)
-		for k in _nn:
-			var j := _nb[k]
-			var nd := d + _nc[k]
+		if not cached:
+			_expand(i)
+		var first := _start[i] if cached else 0
+		var last := _start[i + 1] if cached else _nn
+		for k in range(first, last):
+			var j := _to[k] if cached else _nb[k]
+			var nd := d + (_time[k] if cached else _nc[k])
 			# the epsilon matters: distances are stored as 32-bit floats, and a
 			# value that rounds up on store must not look like an improvement
 			if nd < dist[j] - 0.0005:
@@ -304,14 +322,20 @@ func cost(a: Vector2i, b: Vector2i, tolerance: int = 1) -> float:
 ## Every feet cell from which `target` can be reached (reverse reachability
 ## over the same move set): 1 = can get there, 0 = cannot.
 ## Runs with `allow_ladder` as currently set.
-func escape_set(target: Vector2i, tolerance: int = 1) -> PackedByteArray:
+func escape_set(target: Vector2i, tolerance: int = 1, cache_moves := false) -> PackedByteArray:
 	var n := W * H
 	# forward edges for every state, then a counting sort into reverse CSR
 	var src := PackedInt32Array()
 	var dst := PackedInt32Array()
 	var count := PackedInt32Array()
 	count.resize(n + 1)
+	if cache_moves:
+		clear_moves()
+		_with_ladder = allow_ladder
+		_start.resize(n + 1)
 	for i in n:
+		if cache_moves:
+			_start[i] = dst.size()
 		if _body(i) < 0.0:
 			continue
 		_expand(i)
@@ -319,6 +343,11 @@ func escape_set(target: Vector2i, tolerance: int = 1) -> PackedByteArray:
 			src.append(i)
 			dst.append(_nb[k])
 			count[_nb[k] + 1] += 1
+			if cache_moves:
+				_time.append(_nc[k])
+	if cache_moves:
+		_start[n] = dst.size()
+		_to = dst
 	for i in n:
 		count[i + 1] += count[i]
 	var fill := count.duplicate()
@@ -364,3 +393,33 @@ func traps(start: Vector2i, home: Vector2i) -> Array[Vector2i]:
 		if dist[i] < UNREACHED and ok[i] == 0:
 			out.append(Vector2i(i % W, i / W))
 	return out
+
+
+## Directed reachability witness for a single planned connection. Use greedy
+## ordering to find a witness quickly. Unlike costs_from this does not compute
+## a shortest time. A region restriction applies to every landing, so a route
+## down the other wing cannot satisfy this check.
+func connected(a: Vector2i, b: Vector2i, bounds: Rect2i, exclude := Rect2i()) -> bool:
+	var start := a.y * W + a.x
+	var target := b.y * W + b.x
+	if _body(start) < 0.0 or _body(target) < 0.0:
+		return false
+	var seen := PackedByteArray()
+	seen.resize(W * H)
+	seen[start] = 1
+	_hn = 0
+	_hpush(0, start)
+	while _hn:
+		var i := _hpop()
+		if i == target:
+			return true
+		_expand(i)
+		for k in _nn:
+			var j := _nb[k]
+			if seen[j]:
+				continue
+			seen[j] = 1
+			var c := Vector2i(j % W, j / W)
+			if bounds.has_point(c) and not exclude.has_point(c):
+				_hpush(absi(c.x - b.x) + absi(c.y - b.y), j)
+	return false

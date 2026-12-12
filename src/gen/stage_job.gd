@@ -3,6 +3,7 @@ extends RefCounted
 ## Single-use stage request. The owner snapshots inputs on the main thread,
 ## then only polls the thread until join. No scene refs cross this boundary.
 
+var version: int
 var stage: String
 var seed_value: int
 var contract: Dictionary
@@ -14,6 +15,7 @@ var _fallback: Dictionary
 
 
 func _init(run: Dictionary) -> void:
+	version = run.get("generation_version", MineGenerator.VERSION)
 	stage = run.get("stage", "mine")
 	seed_value = run.get("seed", 1234)
 	contract = run.get("contract", {}).duplicate(true)
@@ -22,7 +24,7 @@ func _init(run: Dictionary) -> void:
 
 
 func matches(run: Dictionary) -> bool:
-	return stage == run.get("stage", "mine") and seed_value == run.get("seed", 1234) \
+	return version == run.get("generation_version", MineGenerator.VERSION) and stage == run.get("stage", "mine") and seed_value == run.get("seed", 1234) \
 			and contract == run.get("contract", {}) and mission.get("id", "") == run.get("mission", "")
 
 
@@ -53,7 +55,7 @@ func _generate() -> Dictionary:
 	var data := {}
 	match stage:
 		"mine":
-			data = MineGenerator.new().generate(seed_value, contract)
+			data = MineGenerator.new().generate(seed_value, contract, version)
 		"deep":
 			data = FirstCivGenerator.new().generate(FirstCivGenerator.deep_seed(seed_value), contract)
 		"mission":

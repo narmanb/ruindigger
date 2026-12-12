@@ -45,6 +45,14 @@ func _ready() -> void:
 	var title := UIKit.label("SURVEY MAP", 12, UIKit.AMBER, true)
 	title.position = Vector2(10, 8)
 	root.add_child(title)
+	if mine.data.has("world_plan"):
+		var layout := String(mine.data.world_plan.name).to_upper()
+		var fit_heading := func() -> void:
+			var heading := "SURVEY MAP  /  " + layout
+			var width := UIKit.font_head().get_string_size(heading, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+			title.text = heading if width + 18 < root.size.x + bar.offset_left else layout
+		root.resized.connect(fit_heading)
+		fit_heading.call()
 
 
 func open() -> void:
@@ -214,7 +222,16 @@ class View extends Control:
 			var zr: Rect2i = z["rect"]
 			var zp := to_screen(Vector2(zr.position))
 			draw_line(zp, zp + Vector2(zr.size.x * s, 0), Color(1, 1, 1, 0.12), 1.0)
-			draw_string(f, zp + Vector2(4, 11), z["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(z.get("color", Color.WHITE), 0.7))
+			var label_size := f.get_string_size(z.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 8)
+			draw_rect(Rect2(zp + Vector2(2, 2), label_size + Vector2(4, 2)), Color(0.04, 0.03, 0.07, 0.82))
+			draw_string(f, zp + Vector2(4, 11), z.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, z.get("color", Color.WHITE))
+		# Only trace explored openings. The rest of a crossing stays hidden.
+		for r in mine.data.get("world_plan", {}).get("crossings", []):
+			var y: int = r.end.y - 1
+			for x in range(r.position.x, r.end.x):
+				if grid.has_flag(x, y, Cell.F_EXPLORED):
+					var point := to_screen(Vector2(x, y + 0.5))
+					draw_line(point, point + Vector2(s, 0), Color("ffc477"), 1.0)
 		# markers
 		for l in mine.lifts:
 			var lc: Vector2 = l.global_position / Balance.CELL

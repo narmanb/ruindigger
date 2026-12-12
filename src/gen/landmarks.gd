@@ -120,7 +120,7 @@ func floodgate(prefer_stratum: int, strict: bool = false) -> bool:
 
 ## Rows and columns of zone z that landmarks may use (clear of zone edges).
 func band(z: int) -> Rect2i:
-	var zr: Rect2i = Balance.ZONE_RECTS[z]
+	var zr: Rect2i = gen._zr(z)
 	var top := 16 if z == Balance.Z_DUST else zr.position.y + (3 if z == Balance.Z_ENGINE else 8)
 	var bottom := zr.end.y - (1 if z == Balance.Z_ENGINE else 5)
 	return Rect2i(zr.position.x + 2, top, zr.size.x - 4, bottom - top)
@@ -416,3 +416,66 @@ func aqueduct_channel() -> bool:
 	_connect_to_route(Vector2(door_x + (1.5 if door_x > weak_x else -0.5), feet - 0.5))
 	_record("aqueduct", r)
 	return true
+
+
+## A perched fault spring with a lower catch basin. Reserve before rooms,
+## carve after the route. The dry channel has room for the whole discharge
+## below its entrance. One broken foot of the dam opens a way to the seam.
+func spring_site() -> Rect2i:
+	var area := band(Balance.Z_SPORE)
+	var size := Balance.GEN_SPILLWAY_SIZE
+	var best := Rect2i()
+	var grade := -INF
+	for k in Balance.GEN_SPILLWAY_TRIES:
+		var x := rng.randi_range(area.position.x, area.end.x - size.x)
+		var y := rng.randi_range(area.position.y, area.end.y - size.y)
+		var r := Rect2i(Vector2i(x, y), size)
+		if not gen.space.fits(r, 2):
+			continue
+		var score := gen.geo.aquifer[g.idx(x + 3, y + 3)]
+		if score > grade:
+			best = r
+			grade = score
+	if best.has_area():
+		gen.space.claim(best, "landmark", "spring")
+		gen.seal_rect(best)
+	return best
+
+
+func spring(r: Rect2i) -> void:
+	var pool := Rect2i(r.position + Vector2i.ONE, Vector2i(4, 5))
+	var sump := Rect2i(r.position + Vector2i(6, 3), Vector2i(7, 7))
+	var outlet := pool.end + Vector2i.UP
+	var natural: bool = gen.contract.get("id", "") != "rich" and rng.randf() < 0.65
+	var cells: Array = []
+	var capacity := 0
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var c := Vector2i(x, y)
+			gen.no_feature[c] = true
+			var wall := Cell.SOFT if natural and gen.geo.hardness[g.idx(x, y)] < 0 else Cell.HARD
+			if pool.has_point(c):
+				g.put(x, y, Cell.AIR)
+				cells.append(c)
+			elif sump.has_point(c):
+				if natural and y == sump.end.y - 1 and x % 3 == 0:
+					g.put(x, y, wall, Cell.ORE_COBALT)
+				else:
+					g.put(x, y, Cell.AIR)
+					if y > outlet.y:
+						capacity += 1
+			elif x == outlet.x and y >= outlet.y - 2 and y <= outlet.y:
+				g.put(x, y, Cell.CRACKED)
+			elif x == r.end.x - 1 and y >= sump.position.y and y <= outlet.y:
+				g.put(x, y, Cell.AIR)
+			else:
+				g.put(x, y, wall)
+	var rich := gen.geo.mineral[g.idx(outlet.x, outlet.y)] >= Balance.GEN_BONANZA_GRADE
+	for x in range(pool.position.x, pool.end.x):
+		g.put(x, pool.end.y, Cell.HARD, Cell.ORE_AETHER if rich else Cell.ORE_COBALT)
+	g.put(r.end.x - 1, outlet.y + 1, Cell.HARD, Cell.ORE_COBALT)
+	_water("reservoir", pool, cells, {"head": pool.size.y, "outlet": outlet, "catch": "spring",
+		"channel": sump, "capacity": capacity * Balance.WATER_MAX, "bonanza": rich})
+	gen.data.entities.append({"type": "lamp", "cell": Vector2i(sump.end.x - 1, sump.position.y), "color": "6fd8ff"})
+	_connect_to_route(Vector2(r.end.x + 0.5, outlet.y - 0.5))
+	_record("fault_spring" if natural else "spillway", r)

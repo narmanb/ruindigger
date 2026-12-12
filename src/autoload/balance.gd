@@ -922,3 +922,18 @@ func stratum_of_row(row: int) -> int:
 	if row >= STRATUM_ROWS[1]:
 		return Z_SPORE
 	return Z_DUST
+
+# V4 world envelopes. Minimum wing 54 x 56. Leave 14 columns inboard of
+# each gate for the station, its clearance and the divider wall.
+const GEN_DIVIDER_SHIFT := 6
+const GEN_GATE_INSET := 9
+const GEN_CROSSING_ROWS := [17, 39]
+const GEN_FIELD_SAMPLES := 4
+const GEN_FAULT_SPACING := 29.0
+const GEN_FOLD_AMPLITUDE := 4.2
+const GEN_FAULT_WIDTH := 3.4
+const GEN_EROSION_BIAS := 0.29
+const GEN_HARDNESS_BIAS := 0.27
+const GEN_SPILLWAY_SIZE := Vector2i(14, 11)
+const GEN_SPILLWAY_TRIES := 48
+const GEN_BONANZA_GRADE := 0.85

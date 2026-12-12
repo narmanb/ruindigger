@@ -72,7 +72,7 @@ func _size(arch: String, s: int, variant: String) -> Vector2i:
 
 
 func _try(arch: String, s: int, y_lo: int, y_hi: int, variant: String = "") -> Dictionary:
-	var zr: Rect2i = Balance.ZONE_RECTS[s]
+	var zr: Rect2i = gen._zr(s)
 	for attempt in 6:
 		var sz := _size(arch, s, variant)
 		var r := space.place(rng, sz.x, sz.y, y_lo, y_hi, 3, 30, zr.position.x + 2, zr.end.x - 2)
