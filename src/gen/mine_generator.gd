@@ -126,6 +126,7 @@ func generate(seed_value: int, contract_in: Dictionary = {}) -> Dictionary:
 	_trace("_water_environment()")
 	data["repairs"] = repairs
 	_summarise_plan()
+	carver = null  # release the carver -> generator reference cycle after every dive
 	return data
 
 
@@ -1719,7 +1720,7 @@ func _water_in(r: Rect2i) -> int:
 
 ## Let every body of water find its level now so the mine starts calm.
 func _settle_water() -> void:
-	var sim := WaterSim.new(g)
+	var sim := WaterSim.for_generation(g, data.seed)
 	var before: Array = []
 	for wf in data["water_features"]:
 		before.append(_water_in(wf["rect"]))
@@ -1776,7 +1777,6 @@ func _settle_water() -> void:
 				print("  ", yy, line)
 			print("  --")
 			sim.step()
-	g.cell_changed.disconnect(sim._on_cell_changed)
 	data["water_total"] = sim.total()
 	var lake := 0
 	for wf in data["water_features"]:

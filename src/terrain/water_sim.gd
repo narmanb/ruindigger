@@ -23,10 +23,54 @@ var motion := WaterMotion.new()
 var pressure: WaterPressure
 
 
-func _init(g: TerrainGrid) -> void:
+# Only generation runs on fixed geometry. No scene consumes currents or
+# splash positions until Mine creates a fresh runtime sim.
+var _drops_rng: RandomNumberGenerator
+var _passable := PackedByteArray()
+
+
+static func for_generation(g: TerrainGrid, stage_seed: int) -> WaterSim:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = stage_seed
+	return WaterSim.new(g, rng)
+
+
+func _init(g: TerrainGrid, drops_rng: RandomNumberGenerator = null) -> void:
 	grid = g
 	pressure = WaterPressure.new(g)
-	grid.cell_changed.connect(_on_cell_changed)
+	_drops_rng = drops_rng
+	if _drops_rng:
+		_passable.resize(g.mat.size())
+		for i in g.mat.size():
+			_passable[i] = int(not Cell.is_solid(g.mat[i]) and g.lava[i] == 0 and g.sand[i] < Balance.SAND_MAX / 2)
+	else:
+		grid.cell_changed.connect(_on_cell_changed)
+
+
+# Preserve the fixed missions' Godot 4.6 global randf and randf_range draws
+# without seeding or consuming the shared RNG on a worker. RNG.randf() uses
+# a different PCG draw count. Math::randf rounds to float32; RandomPCG::randd
+# uses a leading-zero exponent followed by two words of significand.
+func _unit() -> float:
+	if not _drops_rng:
+		return randf()
+	return Vector2(float(_drops_rng.randi()) / 4294967296.0, 0).x
+
+
+func _range(low: float, high: float) -> float:
+	if not _drops_rng:
+		return randf_range(low, high)
+	var exponent := _drops_rng.randi()
+	if exponent == 0:
+		return low
+	var scale := 1.0
+	while exponent < 0x80000000:
+		exponent <<= 1
+		scale *= 0.5
+	var hi := _drops_rng.randi() | 0x80000000
+	var lo := _drops_rng.randi() | 1
+	var fraction := (hi + lo / 4294967296.0) / 4294967296.0
+	return fraction * scale * (high - low) + low
 
 
 func total() -> int:
@@ -67,6 +111,8 @@ func immersion(pos: Vector2, half: Vector2) -> float:
 
 
 func _transfer_flow(a: Vector2i, b: Vector2i, amount: int) -> void:
+	if _drops_rng:
+		return
 	var velocity := Vector2(b - a) * (Balance.CELL / Balance.WATER_TICK)
 	var f := float(amount) / Balance.WATER_MAX * 0.5
 	motion.record(a, velocity, f)
@@ -94,13 +140,14 @@ func wake_all() -> void:
 ## Open to water: not rock, and not lava. Lava is far denser, so water rests
 ## on its surface (where LavaSim reacts the two) instead of sinking through it.
 func _open(x: int, y: int) -> bool:
+	if _drops_rng:
+		return grid.in_bounds(x, y) and _passable[y * grid.w + x] != 0
 	return grid.in_bounds(x, y) and not Cell.is_solid(grid.get_mat(x, y)) and grid.lava[y * grid.w + x] == 0 \
 		and grid.sand[y * grid.w + x] < Balance.SAND_MAX / 2
 
 
 func _blocked(x: int, y: int) -> bool:
-	return not grid.in_bounds(x, y) or grid.is_solid(x, y) or grid.lava[y * grid.w + x] > 0 \
-		or grid.sand[y * grid.w + x] >= Balance.SAND_MAX / 2
+	return not _open(x, y)
 
 
 func _on_cell_changed(x: int, y: int, _old: int, new_m: int) -> void:
@@ -149,10 +196,10 @@ func _emit(x: int, y: int, amount: int) -> void:
 		var v := mini(Balance.WATER_DROP_UNITS, left)
 		left -= v
 		# spread releases over the tick so the stream is continuous, not pulsed
-		var lag := randf()
+		var lag := _unit()
 		var vy0 := 30.0 + 60.0 * (1.0 - lag)
-		drop_pos.append(Vector2(cx + randf_range(-3.0, 3.0) + vx * Balance.WATER_TICK * (1.0 - lag), (y + 1) * 16.0 + 0.5 + vy0 * Balance.WATER_TICK * (1.0 - lag)))
-		drop_vel.append(Vector2(vx + randf_range(-4.0, 4.0), vy0))
+		drop_pos.append(Vector2(cx + _range(-3.0, 3.0) + vx * Balance.WATER_TICK * (1.0 - lag), (y + 1) * 16.0 + 0.5 + vy0 * Balance.WATER_TICK * (1.0 - lag)))
+		drop_vel.append(Vector2(vx + _range(-4.0, 4.0), vy0))
 		drop_vol.append(v)
 		drop_src.append(y * grid.w + x)
 
@@ -163,12 +210,13 @@ func _emit_jet(c: Vector2i, side: int, amount: int, speed: float) -> void:
 	while left > 0:
 		var units := mini(Balance.WATER_DROP_UNITS, left)
 		left -= units
-		drop_pos.append(p + Vector2(0, randf_range(-2.0, 2.0)))
-		drop_vel.append(Vector2(side * speed, randf_range(-6.0, 6.0)))
+		drop_pos.append(p + Vector2(0, _range(-2.0, 2.0)))
+		drop_vel.append(Vector2(side * speed, _range(-6.0, 6.0)))
 		drop_vol.append(units)
 		drop_src.append(grid.idx(c.x, c.y))
-	motion.record(c, Vector2(side * speed, 0), float(amount) / Balance.WATER_MAX * 0.5)
-	motion.record(c + Vector2i(side, 0), Vector2(side * speed, 0), float(amount) / Balance.WATER_MAX)
+	if not _drops_rng:
+		motion.record(c, Vector2(side * speed, 0), float(amount) / Balance.WATER_MAX * 0.5)
+		motion.record(c + Vector2i(side, 0), Vector2(side * speed, 0), float(amount) / Balance.WATER_MAX)
 	pressure.jets += 1
 	pressure.discharge += amount
 	if speed > pressure.peak_speed:
@@ -214,14 +262,15 @@ func update_drops(delta: float) -> void:
 				land = grid.world_to_cell(p)
 				break
 			p = np
-			motion.record(c, v, float(drop_vol[i]) / Balance.WATER_MAX * dt / Balance.WATER_TICK)
+			if not _drops_rng:
+				motion.record(c, v, float(drop_vol[i]) / Balance.WATER_MAX * dt / Balance.WATER_TICK)
 			if grid.get_water(c.x, c.y) >= Balance.WATER_MAX / 3 or (_blocked(c.x, c.y + 1) and p.y > c.y * 16.0 + 12.0):
 				land = c
 				break
 		if land.x >= 0:
 			var remaining := _deposit(land, drop_vol[i])
 			if remaining == 0:
-				if randf() < 0.35:
+				if _unit() < 0.35:
 					splashes.append(p)
 				_remove_drop(i)
 			else:

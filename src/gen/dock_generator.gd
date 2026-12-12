@@ -56,7 +56,6 @@ var keep: Dictionary = {}     # cells later passes must leave alone
 func generate(mission: Dictionary) -> Dictionary:
 	var seed_value := int(mission.get("seed", 1))
 	rng.seed = seed_value
-	seed(seed_value)
 	g = TerrainGrid.new(W, H)
 	data = {"seed": seed_value, "stage": "mission", "mission": String(mission.get("id", "")), "entities": [], "grid": g,
 		"route": [], "version": 1, "landmarks": [], "water_features": [], "water_props": [], "finds": [], "run_relics": []}
@@ -76,7 +75,6 @@ func generate(mission: Dictionary) -> Dictionary:
 	for i in g.mat.size():
 		g.hp[i] = Cell.max_hp(g.mat[i])
 	_measure(float(mission.get("target", 1.0)), float(mission.get("full", Balance.MISSION_FULL)))
-	randomize()
 	return data
 
 

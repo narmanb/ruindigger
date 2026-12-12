@@ -908,7 +908,7 @@ func ore_label(key: int) -> String:
 
 
 ## Zone at a cell, or -1 for the solid bedrock outside every zone.
-func zone_of(x: int, y: int) -> int:
+static func zone_of(x: int, y: int) -> int:
 	for z in ZONE_COUNT:
 		if (ZONE_RECTS[z] as Rect2i).has_point(Vector2i(x, y)):
 			return z

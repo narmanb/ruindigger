@@ -665,9 +665,8 @@ func _water() -> void:
 			no_feature[Vector2i(x, basin.end.y)] = true
 		v["basin"] = cells2
 		data["water_features"].append({"kind": "cooling_basin", "rect": basin, "cells": cells2.size(), "volume": cells2.size() * Balance.WATER_MAX})
-	var sim := WaterSim.new(g)
+	var sim := WaterSim.for_generation(g, data.seed)
 	data["settle_steps"] = sim.settle(300)
-	g.cell_changed.disconnect(sim._on_cell_changed)
 	data["water_total"] = sim.total()
 
 

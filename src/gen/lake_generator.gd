@@ -32,6 +32,7 @@ const BED_HALF := 17          # the bed spans centre +/- this
 var g: TerrainGrid
 var data: Dictionary
 var rng := RandomNumberGenerator.new()
+var drops := RandomNumberGenerator.new()
 var keep: Dictionary = {}     # cells later passes must leave alone
 var pockets: Array = []       # [{c: Vector2i, rx, ry, size}]
 var cx := W / 2
@@ -42,9 +43,8 @@ func generate(mission: Dictionary) -> Dictionary:
 	var seed_value := int(mission.get("seed", 1))
 	rng.seed = seed_value
 	bed_y0 = BED_Y1 - int(mission.get("bed_depth", 14)) + 1
-	# the water model draws from the global random stream while it settles:
-	# pin it, so the mission really is the same map every time
-	seed(seed_value)
+	# Both settles share the same droplet sequence.
+	drops.seed = seed_value
 	g = TerrainGrid.new(W, H)
 	data = {"seed": seed_value, "stage": "mission", "mission": String(mission.get("id", "")), "entities": [], "grid": g,
 		"route": [], "version": 1, "landmarks": [], "water_features": [], "water_props": [], "finds": [], "run_relics": []}
@@ -65,7 +65,6 @@ func generate(mission: Dictionary) -> Dictionary:
 	for i in g.mat.size():
 		g.hp[i] = Cell.max_hp(g.mat[i])
 	_measure(float(mission.get("target", 0.6)))
-	randomize()
 	return data
 
 
@@ -266,7 +265,7 @@ func _carve_pocket(c: Vector2i, rx: int, ry: int, size: String) -> void:
 
 # --- 7 settle ----------------------------------------------------------------
 func _settle(steps: int) -> int:
-	var sim := WaterSim.new(g)
+	var sim := WaterSim.new(g, drops)
 	var n := sim.settle(steps)
 	# clear 1-2 unit films that would jitter for ever
 	for i in g.water.size():
