@@ -163,6 +163,9 @@ func goto(screen: String, instant: bool = false) -> void:
 		_job = null
 		if failed:
 			screen = "title"
+	if screen != "mine" and run.get("stage") == "practice":
+		Progress.end_practice()
+		run = {}
 	var script: GDScript = MINE_SCRIPT if screen == "mine" else load(SCREENS[screen])
 	current = script.new()
 	current.name = screen.capitalize().replace(" ", "")
@@ -170,7 +173,7 @@ func goto(screen: String, instant: bool = false) -> void:
 	if screen == "mine":
 		# Only consume the packed supplies once a new dive has a valid map.
 		# An interrupted load costs nothing; descent continues the same run.
-		if run.get("stage") != "deep":
+		if run.get("stage") not in ["deep", "practice"]:
 			for kind: String in run.slots:
 				if kind != "":
 					Progress.explosives[kind] = 0
@@ -189,6 +192,20 @@ func goto(screen: String, instant: bool = false) -> void:
 	_fade_in = create_tween()
 	_fade_in.tween_property(_fade, "color:a", 0.0, 0.35)
 	_busy = false
+
+
+func start_practice() -> void:
+	if _busy or current_name != "title":
+		return
+	Progress.begin_practice()
+	start_run(false)
+	run.stage = "practice"
+	run.seed = 7
+	run.contract = {"name": "ROCK PRACTICE"}
+	run.modifiers = []
+	run.orders = []
+	run.no_pressure = true
+	goto("mine")
 
 
 func start_run(go: bool = true) -> void:
@@ -444,6 +461,9 @@ func _clock(s: float) -> String:
 
 func end_run(extracted: bool, cause: String = "") -> void:
 	if _busy:
+		return
+	if run.get("stage") == "practice":
+		goto("title")
 		return
 	var cargo: Dictionary = run.get("cargo", {}).duplicate()
 	var credits := 0

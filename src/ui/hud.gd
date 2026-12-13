@@ -450,6 +450,10 @@ class DepthPanel extends Control:
 		var gp := Vector2(13, 26)
 		draw_colored_polygon(PackedVector2Array([gp + Vector2(0, -4), gp + Vector2(3, 0), gp + Vector2(0, 4), gp + Vector2(-3, 0)]), zc)
 		HudSkin.label(self, Vector2(20, 30), Balance.STRATUM_NAMES[s], 9, zc.lightened(0.15))
+		if mine.stage == "practice":
+			var mode: String = ["CLASSIC", "LITE", "FULL"][mine.collapse.stress.level]
+			HudSkin.label(self, Vector2(10, 44), "PRACTICE   " + mode, 9, HudSkin.TEAL)
+			return
 		# objective compass
 		var target: Vector2
 		var label := ""

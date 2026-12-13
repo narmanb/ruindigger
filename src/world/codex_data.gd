@@ -31,7 +31,7 @@ const CREATURES := [
 
 const HAZARDS := [
 	{"id": "collapse", "name": "Collapse",
-		"text": "Loose rock with nothing under it falls a moment after you dig it out. Basalt that loses its anchor drops as a boulder.\n\nFalling rock hurts you, and it stuns or crushes anything it lands on. That works in your favour too."},
+		"text": "Loose rock with nothing under it falls a moment after you dig it out. Basalt that loses its anchor drops as a boulder.\n\nWith rock stress on, a thin roof can split when its supports give way. A growing amber crack turns orange just before the break. Move clear or pin the weak spot with a bolt. Keep watching the edges after a fall.\n\nFalling rock hurts you, and it stuns or crushes anything it lands on. That works in your favour too."},
 	{"id": "sand", "name": "Sand",
 		"text": "Drilled sediment and blasted rubble leave loose sand behind. It falls into any room below and slides into mounds you can walk over.\n\nDig under a pile and it follows. Sand that fills a gap blocks water."},
 	{"id": "water", "name": "Water",
@@ -67,7 +67,7 @@ const HINTS := {
 	"tier": "Too hard for your drill. Upgrade it, or go around.",
 	"scaffold": "Breaking rock fills SCAF. LADDER raises a ladder from your feet to the ceiling.",
 	"lure": "USE with nothing nearby throws a LURE. Crawlers go to the noise.",
-	"collapse": "Rock with nothing under it falls. Mind what you dig out.",
+	"collapse": "Watch for cracks and dust. Move clear or aim a BOLT at the roof.",
 	"sand": "Sand slides. Dig under it and it follows.",
 	"water": "Water flows downhill into any open space.",
 	"lava": "Lava burns. Keep your distance.",

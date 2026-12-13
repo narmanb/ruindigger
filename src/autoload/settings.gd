@@ -25,6 +25,7 @@ const DEFAULTS := {
 	"touch_stick_vertical_assist": false,
 	"jump_grabs_ladders": false,
 	"sand_physics": 2,
+	"structural_physics": 2,
 	"touch_diag": false,     # show the DIAG (diagonal drill) touch button
 	"hints": true,           # contextual hints (each shows once per save)
 	"game_feel": 2,          # 0 off, 1 subtle, 2 normal, 3 strong (see Balance.FEEL)
@@ -55,6 +56,7 @@ const RANGES := {
 	"stick_size": [0.6, 1.8],
 	"stick_deadzone": [0.05, 0.35],
 	"sand_physics": [0, 3],
+	"structural_physics": [0, 2],
 	"game_feel": [0, 3],
 }
 

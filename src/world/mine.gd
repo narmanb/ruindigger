@@ -86,6 +86,8 @@ func _ready() -> void:
 		Audio.play("rumble")
 		toast("THE FIRST CIVILIZATION - no way back. Find the Transit Gate.")
 		shake(0.5)
+	elif stage == "practice":
+		toast("Drill the post. Step back.")
 	elif stage == "mission":
 		var mi := Balance.mission(String(Game.run.get("mission", "")))
 		Audio.play("lift_ding")
@@ -511,7 +513,7 @@ func roamer_cells() -> Array:
 
 
 func _spawn_roamers() -> void:
-	if stage == "mission":
+	if stage in ["mission", "practice"]:
 		return                    # a mission's map names its own inhabitants
 	var cells := roamer_cells()
 	for c: Vector2i in cells[0]:
@@ -562,6 +564,9 @@ func _build_ui() -> void:
 	add_child(descent_prompt)
 	hud.hints.busy = hints_busy
 	hud.hints.avoid = player_screen_rect
+	if stage == "practice":
+		hud.hints.notice("Try BOLT above the next post before you drill it. The third roof is thicker.")
+		return
 	hint("drill")
 	if Game.slot_ammo(0) > 0:
 		hint("explosive")
@@ -1054,6 +1059,8 @@ func damage_cell(c: Vector2i, amount: float, tier: int, ignore_tier: bool, sourc
 	if source == "blast" and not Cell.is_solid(m) and grid.get_sand(c.x, c.y) > 0:
 		dig_sand(c)
 	var res := grid.damage(c.x, c.y, amount, tier, ignore_tier)
+	if res.broken or (amount > 0.0 and not res.blocked and res.hp_frac <= Balance.STRESS_DAMAGE_THRESHOLD):
+		collapse.stress.disturb(c)
 	if res["broken"]:
 		debris.on_broken(c, m, source)
 		var pos := grid.cell_center(c)
@@ -1073,16 +1080,7 @@ func damage_cell(c: Vector2i, amount: float, tier: int, ignore_tier: bool, sourc
 			if m == Cell.SOFT:
 				raise_dust()
 		var o: int = res["ore"]
-		if o != 0:
-			var n: int = int(Balance.ORE[o]["drops"]) + (1 if Game.has_relic("charm") else 0)
-			var key := Balance.ore_key(o, maxi(0, s))
-			for i in n:
-				spawn_pickup(pos + Vector2(randf_range(-3, 3), randf_range(-3, 3)), key)
-			fx.glints(pos, Balance.ore_color(o))
-			fx.flash(pos, Balance.ore_color(o), 0.45, 0.25)
-			Audio.play_at("ore_rare" if o == Cell.ORE_AETHER else "ore", pos, -3.0)
-			Game.run["ore_mined"] = int(Game.run.get("ore_mined", 0)) + 1
-			Progress.add_stat("ore_mined")
+		release_ore(pos, o, s)
 		# loose ground: some drilled sediment and blasted rubble stays behind
 		# as sand that settles into piles
 		if sand and SandSim.enabled():
@@ -1099,6 +1097,20 @@ func damage_cell(c: Vector2i, amount: float, tier: int, ignore_tier: bool, sourc
 		if source in ["drill", "blast"]:
 			add_scaffold(int(Balance.SCAFFOLD_GAIN.get(m, 0)) + (Balance.SCAFFOLD_ORE_BONUS if o != 0 else 0))
 	return res
+
+
+## A broken cell and a shattered deposit use the same one-time payout.
+func release_ore(pos: Vector2, o: int, s: int) -> void:
+	if o != 0:
+		var n: int = int(Balance.ORE[o]["drops"]) + (1 if Game.has_relic("charm") else 0)
+		var key := Balance.ore_key(o, maxi(0, s))
+		for i in n:
+			spawn_pickup(pos + Vector2(randf_range(-3, 3), randf_range(-3, 3)), key)
+		fx.glints(pos, Balance.ore_color(o))
+		fx.flash(pos, Balance.ore_color(o), 0.45, 0.25)
+		Audio.play_at("ore_rare" if o == Cell.ORE_AETHER else "ore", pos, -3.0)
+		Game.run["ore_mined"] = int(Game.run.get("ore_mined", 0)) + 1
+		Progress.add_stat("ore_mined")
 
 
 # --- Rubble Ladder ----------------------------------------------------------
@@ -1617,6 +1629,7 @@ func _tick_anchors(delta: float) -> void:
 		anchored[c] = float(anchored[c]) - delta
 		if float(anchored[c]) <= 0.0:
 			anchored.erase(c)
+			collapse.anchor_released(c)
 
 
 ## Can a collapse, a tremor or a breaker take this cell?
@@ -1639,7 +1652,7 @@ func drop_unsupported(c: Vector2i, reach: Vector2i, warn: float) -> int:
 				continue
 			var m := grid.get_mat(x, y)
 			if m == Cell.HARD:
-				collapse._boulder_checks[cc] = true
+				collapse.check_boulder(cc)
 				n += 1
 			elif not collapse.pending.has(cc):
 				if m != Cell.LOOSE:
@@ -1707,6 +1720,7 @@ func fire_bolt(pl: Player, aim: Vector2i) -> bool:
 			if Vector2(dx, dy).length() <= Balance.BOLT_RADIUS and grid.in_bounds(cc.x, cc.y) and grid.is_solid(cc.x, cc.y):
 				anchored[cc] = Balance.BOLT_TIME
 				collapse.pending.erase(cc)
+				collapse.stress.cancel(cc)
 				held.append(cc)
 	var b := Hazards.Bolt.new()
 	b.mine = self
@@ -2019,6 +2033,8 @@ func toast(text: String) -> void:
 
 
 func _on_cell_changed(x: int, y: int, old_m: int, new_m: int) -> void:
+	if old_m != new_m:
+		collapse.stress.cancel(Vector2i(x, y))
 	if Cell.is_solid(old_m) and not Cell.is_solid(new_m):
 		collapse.on_opened(x, y)
 		if sand:

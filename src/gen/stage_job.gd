@@ -54,8 +54,13 @@ func _generate() -> Dictionary:
 	var t := Time.get_ticks_usec()
 	var data := {}
 	match stage:
+		"practice":
+			data = RockPractice.generate()
 		"mine":
-			data = MineGenerator.new().generate(seed_value, contract, version)
+			var generator := MineGenerator.new()
+			data = generator.generate(seed_value, contract, version)
+			if generator.geo and data.get("valid", false):
+				generator.g.support_grade = StructuralStress.grades(generator.geo)
 		"deep":
 			data = FirstCivGenerator.new().generate(FirstCivGenerator.deep_seed(seed_value), contract)
 		"mission":

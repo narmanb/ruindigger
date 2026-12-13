@@ -340,7 +340,27 @@ func _int(v: Variant, def: int, lo: int, hi: int) -> int:
 	return def
 
 
+# Practice owns temporary values until the scene is gone. Preserve the exact
+# in-memory profile, including unsaved changes, without creating a second save.
+var _before_practice := {}
+
+
+func begin_practice() -> void:
+	_before_practice = to_dict()
+	reset()
+	tutorial_done = true
+
+
+func end_practice() -> void:
+	for key in _before_practice:
+		if key != "version":
+			set(key, _before_practice[key])
+	_before_practice.clear()
+
+
 func save_progress() -> void:
+	if not _before_practice.is_empty():
+		return
 	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if f == null:
 		push_warning("Progress: cannot write save")

@@ -25,10 +25,10 @@ var _acc := 0.0
 var _n := 0
 var _worst := 0.0
 var _phys := 0.0
-var _sys := {"water": 0.0, "sand": 0.0, "lava": 0.0}     # usec in this interval
+var _sys := {"water": 0.0, "sand": 0.0, "lava": 0.0, "stress": 0.0}     # usec in this interval
 var _sys_n := 0
-var _sys_total := {"water": 0.0, "sand": 0.0, "lava": 0.0}
-var _sys_worst := {"water": 0.0, "sand": 0.0, "lava": 0.0}
+var _sys_total := {"water": 0.0, "sand": 0.0, "lava": 0.0, "stress": 0.0}
+var _sys_worst := {"water": 0.0, "sand": 0.0, "lava": 0.0, "stress": 0.0}
 var _row_span := INTERVAL
 var _start := {}
 
@@ -228,6 +228,11 @@ func build_report() -> String:
 		float(_sys_total["water"]) / ticks / 1000.0, float(_sys_worst["water"]) / 1000.0,
 		float(_sys_total["sand"]) / ticks / 1000.0, float(_sys_worst["sand"]) / 1000.0,
 		float(_sys_total["lava"]) / ticks / 1000.0, float(_sys_worst["lava"]) / 1000.0])
+	if is_instance_valid(mine) and mine.get("collapse") and mine.collapse.stress:
+		var stress: StructuralStress = mine.collapse.stress
+		lines.append("rock stress mode %d   average / worst ms %.4f / %.3f   checks %d   peak queue %d   overflow %d   warned %d   fell %d" % [
+			stress.level, _sys_total.stress / ticks / 1000.0, _sys_worst.stress / 1000.0, stress.checks,
+			stress.peak_queue, stress.overflow, stress.warned, stress.dropped])
 	lines.append("memory: %.0f MB static   objects %d   nodes %d" % [Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))])
 	lines.append("")
 	lines.append("SLOW FRAMES (over %.0f ms): %d%s" % [SPIKE_MS, spikes.size(), " (list full)" if spikes.size() >= MAX_SPIKES else ""])

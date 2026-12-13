@@ -49,7 +49,7 @@ func _ready() -> void:
 		v.add_child(pb)
 	v.add_child(UIKit.button("CODEX", _codex))
 	v.add_child(UIKit.button("SETTINGS", _settings))
-	v.add_child(UIKit.button("ABANDON RUN", _abandon))
+	v.add_child(UIKit.button("EXIT PRACTICE" if mine.stage == "practice" else "ABANDON RUN", _abandon))
 	var c: Dictionary = Game.run.get("contract", {})
 	v.add_child(UIKit.label("Contract: %s" % c.get("name", "?"), 9, UIKit.MUTED))
 	v.add_child(UIKit.label("Seed: %d" % int(Game.run.get("seed", 0)), 9, UIKit.MUTED))

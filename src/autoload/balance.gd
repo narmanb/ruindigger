@@ -937,3 +937,28 @@ const GEN_HARDNESS_BIAS := 0.27
 const GEN_SPILLWAY_SIZE := Vector2i(14, 11)
 const GEN_SPILLWAY_TRIES := 48
 const GEN_BONANZA_GRADE := 0.85
+
+# --- Local structural stress (Classic, Lite, Full) ---
+# Distances are cells. Weights and bending capacities use the same scale.
+const STRESS_RADIUS := 6
+const STRESS_QUEUE := 96
+const STRESS_JOBS := [0, 3, 8]
+const STRESS_WARNINGS := [0, 6, 12]
+const STRESS_DROPS := [0, 1, 2]
+const STRESS_MAX_DEPTH := 3
+const STRESS_TELEGRAPH := 1.55
+const STRESS_STAGGER := 0.12
+const STRESS_CUE_RADIUS := 15
+const STRESS_CUE_COOLDOWN := 1.2
+const STRESS_STRENGTH := {Cell.SOFT: 42, Cell.CRACKED: 25, Cell.HARD: 78}
+const STRESS_WEIGHT := {Cell.SOFT: 10, Cell.CRACKED: 9, Cell.HARD: 13}
+const STRESS_COVER := 6
+const STRESS_FLUID := 5
+const STRESS_NEUTRAL := 128
+const STRESS_HARDNESS := 45.0
+const STRESS_FRACTURE := 48.0
+const STRESS_START_ROW := 16
+const BOULDER_CHECKS_PER_TICK := 24
+const BOULDER_MAX_ACTIVE := 8
+const BOULDER_QUEUE := 192
+const STRESS_DAMAGE_THRESHOLD := 0.5

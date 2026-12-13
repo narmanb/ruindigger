@@ -117,6 +117,18 @@ func _ready() -> void:
 	sp.item_selected.connect(func(i: int) -> void: Settings.set_value("sand_physics", i))
 	row3.add_child(sp)
 	list.add_child(row3)
+	var rock_row := HBoxContainer.new()
+	rock_row.add_child(_name("Rock stress"))
+	var rock := OptionButton.new()
+	for mode in ["Classic", "Lite", "Full"]:
+		rock.add_item(mode)
+	rock.selected = int(Settings.get_value("structural_physics"))
+	rock.custom_minimum_size = Vector2(110, 24)
+	rock.item_selected.connect(func(i: int) -> void: Settings.set_value("structural_physics", i))
+	rock_row.add_child(rock)
+	list.add_child(rock_row)
+	if Game.current_name == "title":
+		list.add_child(UIKit.button("TRY ROCK STRESS", Game.start_practice, 200.0))
 	_slider(list, "Stick / D-pad size", "stick_size", 0.6, 1.8, 0.05)
 	_slider(list, "Stick dead zone", "stick_deadzone", 0.05, 0.35, 0.01)
 	_toggle(list, "Touch stick vertical assist", "touch_stick_vertical_assist")

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.0
+**Structural destruction**
+- Undercut a thin roof and you may see cracks grow along the weakest section. Watch for dust, move clear or use an anchor bolt before the rock falls.
+- In Settings, choose Full or Lite rock stress, or select Classic to keep the original loose rubble and boulder rules.
+- Moving boulders carry their ore and respect bolts installed during a warning.
+
 ## 0.22.0
 **World Generation V4**
 - New dives follow split galleries, an early fault descent or twin crossings. Check the survey map for the layout and watch for signs near the shortcuts.

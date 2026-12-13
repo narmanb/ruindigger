@@ -618,11 +618,34 @@ class GasGlow extends Node2D:
 			draw_texture_rect(tex, Rect2(c["pos"] - Vector2(s2, s2) * 0.5, Vector2(s2, s2)), false, Color(0.5, 0.8, 0.1, 0.22 * clampf(c["t"] / 1.5, 0.0, 1.0)))
 
 
+## Keep the warning legible through dust. Redraw only when a crack changes.
+class FractureMarks extends Node2D:
+	const PATH := [Vector2(9, 15), Vector2(6, 10), Vector2(10, 7), Vector2(7, 1)]
+	var stress: StructuralStress
+
+	func _draw() -> void:
+		for c: Vector2i in stress.warnings:
+			var phase: int = stress.warnings[c].stage
+			var origin := Vector2(c) * 16.0
+			var tint := Color("ffe493") if phase < 2 else Color("ff7543")
+			for k in range(phase + 1):
+				var a: Vector2 = origin + PATH[k]
+				var b: Vector2 = origin + PATH[k + 1]
+				draw_line(a, b, Color("29172a"), 3.0)
+				draw_line(a, b, tint, 1.5)
+			if phase >= 1:
+				draw_line(origin + PATH[1], origin + Vector2(2, 8), tint, 1.0)
+			if phase == 2:
+				draw_line(origin + PATH[2], origin + Vector2(14, 4), tint, 1.0)
+				draw_line(origin + Vector2(2, 15), origin + Vector2(14, 15), tint, 1.0)
+
+
 ## Ceiling instability: LOOSE cells with nothing beneath shake for a moment
 ## (cracks + dust + rumble), then drop as falling rubble that stuns/damages
 ## whatever it lands on. Bounded: max falling count and per-trigger cascade.
 class Collapse extends Node2D:
 	var mine: Node
+	var stress: StructuralStress
 	var pending: Dictionary = {}   # Vector2i -> time left
 	var falling: Array = []        # {cell_x, y(px), vy}
 	var cascade_budget := Balance.COLLAPSE_MAX_CASCADE
@@ -640,6 +663,22 @@ class Collapse extends Node2D:
 
 	func _ready() -> void:
 		tex = load("res://assets/gen/terrain_atlas.png")
+		stress = StructuralStress.new(mine)
+		var marks := FractureMarks.new()
+		marks.stress = stress
+		marks.z_index = 5
+		add_child(marks)
+		stress.marks_changed.connect(marks.queue_redraw)
+		Settings.changed.connect(_configure)
+
+	func _configure() -> void:
+		stress.configure()
+
+	func owns(c: Vector2i) -> bool:
+		return pending.has(c) or _claimed.has(c) or _boulder_checks.has(c)
+
+	func release_rubble(c: Vector2i, structural := false) -> void:
+		falling.append({"x": c.x, "y": c.y * 16.0, "vy": 0.0, "s": mine.grid.get_stratum(c.x, c.y), "stress": structural})
 
 	func on_opened(x: int, y: int) -> void:
 		# a cell just became open: anything loose directly above may lose support,
@@ -650,24 +689,56 @@ class Collapse extends Node2D:
 		for d in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1)]:
 			var n := Vector2i(x + d.x, y + d.y)
 			if g.get_mat(n.x, n.y) == Cell.HARD:
-				_boulder_checks[n] = true
+				check_boulder(n)
+
+	func anchor_released(c: Vector2i) -> void:
+		stress.disturb(c)
+		var g: TerrainGrid = mine.grid
+		match g.get_mat(c.x, c.y):
+			Cell.HARD:
+				check_boulder(c)
+			Cell.LOOSE:
+				if not g.is_solid(c.x, c.y + 1):
+					_queue(c)
+
+	func check_boulder(c: Vector2i) -> void:
+		if _boulder_checks.size() < Balance.BOULDER_QUEUE:
+			_boulder_checks[c] = true
 
 	func _resolve_boulder_checks() -> void:
-		if _boulder_checks.is_empty():
+		var slots := Balance.BOULDER_MAX_ACTIVE - boulder_pending.size() - boulders.size()
+		if _boulder_checks.is_empty() or slots <= 0:
 			return
 		var g: TerrainGrid = mine.grid
-		for c in _boulder_checks.keys():
+		var batch: Array[Vector2i] = []
+		for c in _boulder_checks:
+			batch.append(c)
+			if batch.size() >= Balance.BOULDER_CHECKS_PER_TICK:
+				break
+		for c in batch:
+			if slots == 0:
+				break
+			_boulder_checks.erase(c)
 			if _claimed.has(c):
 				continue
 			var mass := Boulders.unsupported_mass(g, c)
-			if mass.is_empty() or _lava_owned(mass) or _bolted(mass):
+			if mass.is_empty() or _reserved(mass):
 				continue
 			for m in mass:
 				_claimed[m] = true
+				stress.cancel(m)
+			slots -= 1
 			boulder_pending.append({"cells": mass, "t": Balance.BOULDER_TELEGRAPH})
 			Audio.play_at("rumble", g.cell_center(mass[0]), 0.0, 0.1, 0.2)
 			mine.shake(0.15)
-		_boulder_checks.clear()
+
+	func _reserved(mass: Array) -> bool:
+		for c in mass:
+			if _claimed.has(c) or mine.grid.has_flag(c.x, c.y, Cell.F_PROTECTED):
+				return true
+			if stress.level and stress.preserved(c):
+				return true
+		return _lava_owned(mass) or _bolted(mass)
 
 	## A mass with a bolted cell in it stays up.
 	func _bolted(mass: Array) -> bool:
@@ -697,7 +768,7 @@ class Collapse extends Node2D:
 			y0 = mini(y0, c.y)
 		var parts: Array = []
 		for c in cells:
-			parts.append([c.x - x0, c.y - y0, g.get_ore(c.x, c.y), g.hp[g.idx(c.x, c.y)], g.get_stratum(c.x, c.y)])
+			parts.append([c.x - x0, c.y - y0, g.take_ore(c.x, c.y), g.hp[g.idx(c.x, c.y)], g.get_stratum(c.x, c.y)])
 		for c in cells:
 			g.set_mat(c.x, c.y, Cell.AIR, false)
 			_claimed.erase(c)
@@ -762,6 +833,11 @@ class Collapse extends Node2D:
 				Audio.play_at("break_hard", rects[0].get_center(), 2.0)
 				mine.shake_at(rects[0].get_center(), 0.5)
 				for p in b["cells"]:
+					var pos := Vector2((b.x0 + p[0]) * 16 + 8, (b.y0 + p[1]) * 16 + 8 + b.off)
+					mine.release_ore(pos, p[2], p[4])
+					if falling.size() >= Balance.COLLAPSE_MAX_FALLING:
+						_shatter(pos, p[4])
+						continue
 					falling.append({"x": b["x0"] + p[0], "y": (b["y0"] + p[1]) * 16.0 + b["off"] - 18.0, "vy": b["vy"] * 0.3, "s": p[4], "nodmg": true})
 				boulders.erase(b)
 
@@ -773,8 +849,11 @@ class Collapse extends Node2D:
 			var x: int = b["x0"] + p[0]
 			var y: int = b["y0"] + p[1]
 			centre += Vector2(x * 16 + 8, y * 16 + 8)
-			if g.has_flag(x, y, Cell.F_NO_RUBBLE) or g.is_solid(x, y):
-				mine.fx.burst(Vector2(x * 16 + 8, y * 16 + 8), Cell.debris_color(Cell.HARD, p[4]))
+			var c := Vector2i(x, y)
+			if g.get_mat(x, y) != Cell.AIR or g.has_flag(x, y, StructuralStress.SAFE) or mine._cell_occupied(c) \
+					or g.get_lava(x, y) > 0 or g.get_water(x, y) > 0 or g.get_sand(x, y) > 0 or (stress.level and stress.preserved(c)):
+				mine.release_ore(g.cell_center(c), p[2], p[4])
+				mine.fx.burst(g.cell_center(c), Cell.debris_color(Cell.HARD, p[4]))
 				continue
 			g.place(x, y, Cell.HARD, p[2], p[3])
 		centre /= maxf(1.0, b["cells"].size())
@@ -825,6 +904,11 @@ class Collapse extends Node2D:
 			_dribble_t = 0.35
 			_dribble(g)
 		_resolve_boulder_checks()
+		if stress.level:
+			var started := Time.get_ticks_usec() if Perf.active else 0
+			stress.tick(delta)
+			if Perf.active:
+				Perf.add_time("stress", Time.get_ticks_usec() - started)
 		for bp in boulder_pending.duplicate():
 			bp["t"] -= delta
 			if randf() < 0.4:
@@ -835,7 +919,13 @@ class Collapse extends Node2D:
 				var again := Boulders.unsupported_mass(g, bp["cells"][0])
 				for c in bp["cells"]:
 					_claimed.erase(c)
-				if not again.is_empty():
+				# A second cut may split the mass or remove the original seed.
+				# Give each surviving piece its own complete warning.
+				if again != bp["cells"]:
+					for c in bp["cells"]:
+						if g.get_mat(c.x, c.y) == Cell.HARD:
+							check_boulder(c)
+				elif not _reserved(again):
 					_drop_boulder(again)
 		_step_boulders(delta)
 		_budget_t -= delta
@@ -851,9 +941,13 @@ class Collapse extends Node2D:
 				if mine.has_method("is_anchored") and mine.is_anchored(c):
 					continue            # bolted: it holds
 				if g.get_mat(c.x, c.y) == Cell.LOOSE and not g.is_solid(c.x, c.y + 1) and falling.size() < Balance.COLLAPSE_MAX_FALLING:
-					var s := g.get_stratum(c.x, c.y)
-					g.set_mat(c.x, c.y, Cell.AIR, false)
-					falling.append({"x": c.x, "y": c.y * 16.0, "vy": 0.0, "s": s})
+					if g.has_flag(c.x, c.y, Cell.F_PROTECTED):
+						continue
+					if g.get_ore(c.x, c.y) != 0:
+						mine.damage_cell(c, 999.0, 0, false, "rubble")
+					else:
+						g.set_mat(c.x, c.y, Cell.AIR, false)
+					release_rubble(c)
 		for f in falling.duplicate():
 			f["vy"] = minf(f["vy"] + 900.0 * delta, 420.0)
 			var ny: float = f["y"] + f["vy"] * delta
@@ -866,7 +960,7 @@ class Collapse extends Node2D:
 			if g.is_solid(f["x"], below_cell) or below_cell >= g.h - 1:
 				var land_y := below_cell - 1
 				falling.erase(f)
-				_land(f["x"], land_y, f["s"])
+				_land(f["x"], land_y, f["s"], f.get("stress", false))
 				continue
 			f["y"] = ny
 		queue_redraw()
@@ -885,10 +979,15 @@ class Collapse extends Node2D:
 				return true
 		return false
 
-	func _land(x: int, y: int, s: int) -> void:
+	func _land(x: int, y: int, s: int, structural := false) -> void:
 		var g: TerrainGrid = mine.grid
 		var r := Rect2(x * 16, y * 16, 16, 16)
-		var blocked := g.has_flag(x, y, Cell.F_NO_RUBBLE) or g.is_solid(x, y) or g.get_mat(x, y) != Cell.AIR
+		var blocked := g.has_flag(x, y, Cell.F_NO_RUBBLE | Cell.F_PROTECTED) or g.get_mat(x, y) != Cell.AIR
+		# A newly fractured beam must never replace an escape path, liquid or
+		# already resting sand. With piles off it shatters instead of sealing a shaft.
+		if structural and (stress.preserved(Vector2i(x, y)) or not SandSim.enabled() or not mine.sand \
+				or g.get_water(x, y) > 0 or g.get_lava(x, y) > 0 or g.get_sand(x, y) > 0):
+			blocked = true
 		var pl: Player = mine.player
 		if pl and Rect2(pl.global_position - Player.HALF, Player.HALF * 2.0).grow(1.0).intersects(r):
 			blocked = true   # never materialise a block inside the player

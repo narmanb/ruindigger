@@ -14,6 +14,7 @@ var w: int
 var h: int
 var mat: PackedByteArray
 var hp: PackedFloat32Array
+var support_grade := PackedByteArray()  # immutable V4 geology, empty for other maps
 var ore: PackedByteArray
 var flags: PackedByteArray
 var stratum: PackedByteArray
@@ -179,6 +180,14 @@ func take_water_dirty() -> Array:
 	return k
 
 
+## Transfer unclaimed loot once, whether the cell breaks or begins to move.
+func take_ore(x: int, y: int) -> int:
+	var i := idx(x, y)
+	var stored := int(ore[i])
+	ore[i] = 0
+	return 0 if flags[i] & Cell.F_CLAIMED else stored
+
+
 ## Re-insert a solid cell with its ore and hp intact (falling boulders).
 func place(x: int, y: int, m: int, ore_id: int, hp_v: float) -> void:
 	if not in_bounds(x, y):
@@ -188,6 +197,8 @@ func place(x: int, y: int, m: int, ore_id: int, hp_v: float) -> void:
 	ore[i] = ore_id
 	hp[i] = hp_v
 	flags[i] &= ~Cell.F_DUG
+	if ore_id != 0:
+		flags[i] &= ~Cell.F_CLAIMED  # new deposit, even on a previously mined cell
 
 
 ## Runtime write: updates hp, dirty chunks and notifies listeners.
@@ -225,11 +236,10 @@ func damage(x: int, y: int, amount: float, drill_tier: int = 0, ignore_tier: boo
 	var i := y * w + x
 	hp[i] -= amount
 	if hp[i] <= 0.0:
-		var o := int(ore[i])
-		if o != 0 and (flags[i] & Cell.F_CLAIMED) == 0:
+		var o := take_ore(x, y)
+		if o != 0:
 			res["ore"] = o
 			flags[i] |= Cell.F_CLAIMED
-		ore[i] = 0
 		res["broken"] = true
 		set_mat(x, y, Cell.AIR, true)
 		res["hp_frac"] = 0.0
