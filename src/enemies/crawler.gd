@@ -100,10 +100,19 @@ func hit_rect() -> Rect2:
 
 
 func walkable(c: Vector2i) -> bool:
-	if grid.is_solid(c.x, c.y) or not grid.in_bounds(c.x, c.y):
+	if not grid.in_bounds(c.x, c.y):
 		return false
-	return grid.is_solid(c.x, c.y + 1) or grid.is_solid(c.x + 1, c.y) \
-		or grid.is_solid(c.x - 1, c.y) or grid.is_solid(c.x, c.y - 1)
+	var w := grid.w
+	var i := c.y * w + c.x
+	var mat := grid.mat
+	if Cell.is_solid(mat[i]):
+		return false
+	# Outside the grid is bedrock, so every open boundary cell has
+	# support. Check before applying flat offsets to avoid row wrapping.
+	if c.x == 0 or c.y == 0 or c.x == w - 1 or c.y == grid.h - 1:
+		return true
+	return Cell.is_solid(mat[i + w]) or Cell.is_solid(mat[i + 1]) \
+		or Cell.is_solid(mat[i - 1]) or Cell.is_solid(mat[i - w])
 
 
 func _physics_process(delta: float) -> void:

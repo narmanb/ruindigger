@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.26.2
+**Simulation performance**
+- Reduce CPU work for flowing water, droplet landings and lava contacts.
+- Keep rock and one-way platforms in place while updating sand collision.
+- Avoid repeating wall checks during an enemy search and skip current sampling in still water.
+
 ## 0.26.1
 **Performance baseline**
 - Record real frame intervals, high percentiles, time above the 60 FPS budget, sampled memory, terrain updates and enemy pathfinding counters.

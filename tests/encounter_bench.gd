@@ -39,6 +39,13 @@ func _measure(scenario: String) -> bool:
 	m.entity_root = Node2D.new()
 	add_child(m.glow_root)
 	add_child(m.entity_root)
+	# Include the real contact sampler on request. Keep the original benchmark
+	# available for comparison with 8B.1.
+	var currents := "currents" in OS.get_cmdline_user_args()
+	var digest := HashingContext.new()
+	if currents:
+		m.water = WaterSim.new(g)
+		digest.start(HashingContext.HASH_SHA256)
 	var eco = null
 	if "ecosystem" in m:
 		eco = load("res://src/enemies/ecosystem.gd").new(m)
@@ -59,6 +66,12 @@ func _measure(scenario: String) -> bool:
 		var side := 1 if posmod(frame, 180) < 90 else -1
 		var goal := Vector2i(32 + side * 7, 16)
 		m.player.global_position = g.cell_center(goal if scenario == "chase" else Vector2i(32, 31))
+		if currents:
+			if frame == 100:
+				for x in range(24, 40):
+					m.water.motion.record(Vector2i(x, 16), Vector2(160, 0), 1.0)
+			if frame >= 100 and frame % 4 == 0:
+				m.water.motion.advance(Balance.WATER_TICK)
 		var before := Time.get_ticks_usec()
 		if eco != null:
 			eco.advance()
@@ -76,6 +89,9 @@ func _measure(scenario: String) -> bool:
 		if frame >= 0:
 			times.append(Time.get_ticks_usec() - before)
 		for e: Crawler in m.enemies:
+			if currents:
+				digest.update(var_to_bytes([e.cell, e.next_cell, e.global_position, e.path,
+					e.state, e.windup, e.hp, e.water_travel, e.rng.state]))
 			active += int(not e.asleep)
 			if g.is_solid(e.cell.x, e.cell.y) or e.state == Crawler.S.DEAD:
 				valid = false
@@ -87,6 +103,8 @@ func _measure(scenario: String) -> bool:
 	if eco != null:
 		stats.merge({"searches": eco.searches, "max_per_tick": eco.peak, "hits": eco.hits,
 			"deferred": eco.deferred, "routes": eco.routes.size()})
+	if currents:
+		stats["sha256"] = digest.finish().hex_encode()
 	print("ENCOUNTER ", JSON.stringify(stats))
 	m.entity_root.free()
 	m.glow_root.free()

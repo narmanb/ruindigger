@@ -34,6 +34,7 @@ static func released(sim: WaterSim) -> int:
 
 static func run(t: Node) -> void:
 	t.section("water physics")
+	_sweep_order(t)
 	var api: RefCounted = WaterSim.new(basin())
 	t.check(api.has_method("sample_flow") and api.has_method("sample_contact"), "water exposes shared motion/contact queries")
 	if not api.has_method("sample_flow"):
@@ -390,3 +391,25 @@ static func review_regressions(t: Node) -> void:
 	squeezed.drop_src.append(sealed.idx(5, 5))
 	squeezed.update_drops(0.06)
 	t.check(squeezed.drop_count() == 0 and squeezed.lost == 3, "completely enclosed displacement counts squeeze loss and releases its droplet slot")
+
+
+static func _sweep_order(t: Node) -> void:
+	# One wake below the last row plus one full budget of empty cells.
+	# The last two cells must stay pending in alternating x order.
+	var width := 60
+	var g := TerrainGrid.new(width, ceili(float(Balance.WATER_BUDGET) / width))
+	var sim := WaterSim.new(g)
+	for turn in 2:
+		sim.active.clear()
+		for i in Balance.WATER_BUDGET:
+			sim.active[Vector2i(i % width, i / width)] = true
+		sim.active[Vector2i(0, g.h)] = true
+		sim.step()
+		var expected := [Vector2i(1, 0), Vector2i(0, 0)] if turn == 0 else [Vector2i(width - 2, 0), Vector2i(width - 1, 0)]
+		t.check(sim.active.keys() == expected, "sweep preserves bottom wake and deferred order on turn %d" % turn)
+	var at := Vector2i(1, 1)
+	g.set_water(1, 1, Balance.WATER_MAX - 3)
+	t.check(sim._deposit(at, 3) == 0 and g.get_water(1, 1) == Balance.WATER_MAX, "exact fit stays in the landing cell")
+	t.check(sim._deposit(at, 3) == 0 and g.get_water(1, 0) == 3, "overflow still checks the open cell above first")
+	g.set_mat(1, 0, Cell.HARD)
+	t.check(sim._deposit(Vector2i(1, 0), 2) == 2, "a blocked deposit retains its full volume")

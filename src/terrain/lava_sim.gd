@@ -18,6 +18,9 @@ extends RefCounted
 ##   lava now + lava_frozen + lava_lost == lava at the start
 ##   water_boiled is the water this sim removed from the grid
 
+const WAKE_ORDER := [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]
+const CONTACT_ORDER := [Vector2i.ZERO, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN]
+
 var grid: TerrainGrid
 var water: WaterSim                 # optional: woken where water is consumed
 var steam: SteamField               # optional: receives the boiled water
@@ -57,7 +60,7 @@ func total() -> int:
 
 
 func wake(x: int, y: int) -> void:
-	for d in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+	for d: Vector2i in WAKE_ORDER:
 		var c := Vector2i(x + d.x, y + d.y)
 		if grid.in_bounds(c.x, c.y) and grid.lava[c.y * grid.w + c.x] > 0:
 			active[c] = true
@@ -156,7 +159,7 @@ func _swap_with_water(from: Vector2i, to: Vector2i) -> void:
 
 
 func _wet_near(c: Vector2i) -> bool:
-	for d in [Vector2i(0, 0), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+	for d: Vector2i in CONTACT_ORDER:
 		if grid.get_water(c.x + d.x, c.y + d.y) > 0:
 			return true
 	return false
@@ -173,18 +176,29 @@ func step() -> void:
 
 ## Every lava cell next to water reacts once. Candidates come from cells water
 ## is moving through (water does not know about lava) and from active lava.
-func react_step() -> void:
-	var cand: Dictionary = {}
+func _contacts() -> Dictionary:
+	# Snapshot the candidate set before reactions wake either fluid.
+	# Read the live packed lava only in this helper so the reference is
+	# gone before cooling or a terrain edit can change it.
+	var cand := {}
 	if water:
-		for wc: Vector2i in water.active.keys():
-			for d in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				var n: Vector2i = wc + d
-				if grid.in_bounds(n.x, n.y) and grid.lava[n.y * grid.w + n.x] > 0:
+		var levels := grid.lava
+		var width := grid.w
+		var height := grid.h
+		for wc: Vector2i in water.active:
+			for d: Vector2i in WAKE_ORDER:
+				var n := wc + d
+				if n.x >= 0 and n.x < width and n.y >= 0 and n.y < height and levels[n.y * width + n.x] > 0:
 					cand[n] = true
-	for c in active.keys():
+	for c: Vector2i in active:
 		cand[c] = true
+	return cand
+
+
+func react_step() -> void:
+	var cand := _contacts()
 	var done := 0
-	for c: Vector2i in cand.keys():
+	for c: Vector2i in cand:
 		if done >= Balance.LAVA_BUDGET:
 			break
 		var i := c.y * grid.w + c.x
@@ -300,11 +314,11 @@ func _react(c: Vector2i) -> bool:
 	# a little water instead of boiling a whole cell's worth away. A cell never
 	# boils more than it still needs, however many wet faces it has.
 	var need: float = Balance.LAVA_SOLIDIFY_AT * clampf(float(grid.lava[i]) / Balance.LAVA_MAX, 0.25, 1.0)
-	for d in [Vector2i(0, 0), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+	for d: Vector2i in CONTACT_ORDER:
 		var n: Vector2i = c + d
 		if not grid.in_bounds(n.x, n.y):
 			continue
-		var wv := grid.get_water(n.x, n.y)
+		var wv := int(grid.water[n.y * grid.w + n.x])
 		if wv <= 0:
 			continue
 		var left := ceili(need) - int(cool.get(c, 0))

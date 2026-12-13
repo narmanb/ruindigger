@@ -15,8 +15,9 @@ var glow_chunks: Dictionary = {}   # Vector2i -> GlowChunk
 var back_chunks: Dictionary = {}   # Vector2i -> BackChunk (tunnel back-walls + decor)
 var bodies: Dictionary = {}        # Vector2i -> RID
 var platform_bodies: Dictionary = {} # (chunk x, world row) -> one-way-only RID
-var shapes: Dictionary = {}        # Vector2i -> Array[RID]
-var _col_dirty: Dictionary = {}
+var shapes: Dictionary = {}        # rock and one-way platform RIDs
+var _sand_shapes: Dictionary = {}  # trailing shapes on each rock body
+var _col_dirty: Dictionary = {}    # true for material edits, false for sand alone
 var redraw_count := 0              # telemetry for tests
 var collision_rebuilds := 0
 
@@ -89,6 +90,10 @@ func _free_body(key: Vector2i) -> void:
 		if platform_bodies.has(pk):
 			PhysicsServer2D.free_rid(platform_bodies[pk])
 			platform_bodies.erase(pk)
+	if _sand_shapes.has(key):
+		for s in _sand_shapes[key]:
+			PhysicsServer2D.free_rid(s)
+		_sand_shapes.erase(key)
 	if shapes.has(key):
 		for s in shapes[key]:
 			PhysicsServer2D.free_rid(s)
@@ -111,7 +116,9 @@ func _physics_process(delta: float) -> void:
 	if _sand_col_t <= 0.0:
 		_sand_col_t = 1.0 / Balance.SAND_COLLISION_HZ
 		for key in grid.take_sand_col_dirty():
-			_col_dirty[key] = true
+			# A material change in the same tick always takes priority.
+			if not _col_dirty.has(key):
+				_col_dirty[key] = false
 	_flush_collision()
 
 
@@ -129,15 +136,31 @@ func _flush_collision() -> void:
 	if _col_dirty.is_empty():
 		return
 	var start := Time.get_ticks_usec() if Perf.active else 0
-	for key in _col_dirty.keys():
-		_rebuild_collision(key)
+	for key: Vector2i in _col_dirty:
+		collision_rebuilds += 1
+		if _col_dirty[key]:
+			_rebuild_collision(key)
+		else:
+			_replace_sand(key)
 	_col_dirty.clear()
 	if Perf.active:
 		Perf.add_time("collision", Time.get_ticks_usec() - start)
 
 
+func _replace_sand(key: Vector2i) -> void:
+	# Solid rectangles precede all sand chains on this body. Pop from
+	# the end so indices of surviving shapes and platform RIDs stay put.
+	var body: RID = bodies[key]
+	var old: Array = _sand_shapes[key]
+	var count := PhysicsServer2D.body_get_shape_count(body)
+	while not old.is_empty():
+		count -= 1
+		PhysicsServer2D.body_remove_shape(body, count)
+		PhysicsServer2D.free_rid(old.pop_back())
+	_append_sand(key, body, old)
+
+
 func _rebuild_collision(key: Vector2i) -> void:
-	collision_rebuilds += 1
 	var space := get_world_2d().space
 	if not bodies.has(key):
 		var b := PhysicsServer2D.body_create()
@@ -148,6 +171,7 @@ func _rebuild_collision(key: Vector2i) -> void:
 		PhysicsServer2D.body_attach_object_instance_id(b, get_instance_id())
 		bodies[key] = b
 		shapes[key] = []
+		_sand_shapes[key] = []
 	var body: RID = bodies[key]
 	PhysicsServer2D.body_clear_shapes(body)
 	for y in range(key.y * CHUNK, mini((key.y + 1) * CHUNK, grid.h)):
@@ -156,7 +180,12 @@ func _rebuild_collision(key: Vector2i) -> void:
 			PhysicsServer2D.body_clear_shapes(platform_bodies[pk])
 	for s in shapes[key]:
 		PhysicsServer2D.free_rid(s)
+	for s in _sand_shapes[key]:
+		PhysicsServer2D.free_rid(s)
+	_sand_shapes[key].clear()
 	var new_shapes: Array = []
+	var materials := grid.mat
+	var width := grid.w
 	var x0 := key.x * CHUNK
 	var y0 := key.y * CHUNK
 	var x1 := mini(x0 + CHUNK, grid.w)
@@ -169,9 +198,9 @@ func _rebuild_collision(key: Vector2i) -> void:
 		if y < y1:
 			var x := x0
 			while x < x1:
-				if grid.is_solid(x, y):
+				if Cell.is_solid(materials[y * width + x]):
 					var s := x
-					while x < x1 and grid.is_solid(x, y):
+					while x < x1 and Cell.is_solid(materials[y * width + x]):
 						x += 1
 					runs[Vector2i(s, x)] = true
 				else:
@@ -185,41 +214,18 @@ func _rebuild_collision(key: Vector2i) -> void:
 				open_runs.erase(r)
 		for r in runs.keys():
 			open_runs[r] = [y, 1]
-	var idx := 0
 	for r in rects:
 		var sh := PhysicsServer2D.rectangle_shape_create()
 		PhysicsServer2D.shape_set_data(sh, Vector2(r[2] * C * 0.5, r[3] * C * 0.5))
 		var t := Transform2D(0.0, Vector2((r[0] + r[2] * 0.5) * C, (r[1] + r[3] * 0.5) * C))
 		PhysicsServer2D.body_add_shape(body, sh, t)
 		new_shapes.append(sh)
-		idx += 1
-	# sand piles: one continuous surface line per run of sand along a row
-	# (a chain of segments, so nothing catches on seams between pieces)
-	for y in range(y0, y1):
-		var pts := PackedVector2Array()
-		for x in range(x0, x1 + 1):
-			var on := x < x1 and has_sand_shape(x, y) and _sand_floor(x, y)
-			if on:
-				for k in 4:
-					pts.append(Vector2(x * C + k * 4.0, sand_top(x, y, k * 4.0)))
-			if (not on or x == x1 - 1) and pts.size() > 0:
-				var last := x if not on else x + 1
-				pts.append(Vector2(last * C, sand_top(last - 1, y, C)))
-				if pts.size() >= 2:
-					var segs := PackedVector2Array()
-					for k in pts.size() - 1:
-						segs.append(pts[k])
-						segs.append(pts[k + 1])
-					var cs := PhysicsServer2D.concave_polygon_shape_create()
-					PhysicsServer2D.shape_set_data(cs, segs)
-					PhysicsServer2D.body_add_shape(body, cs, Transform2D.IDENTITY)
-					new_shapes.append(cs)
-				pts = PackedVector2Array()
+	_append_sand(key, body, _sand_shapes[key])
 	# one-way platforms (thin top slab)
 	for y in range(y0, y1):
 		var platform_idx := 0
 		for x in range(x0, x1):
-			if grid.get_mat(x, y) == Cell.PLATFORM:
+			if materials[y * width + x] == Cell.PLATFORM:
 				var pk := Vector2i(key.x, y)
 				if not platform_bodies.has(pk):
 					var pb := PhysicsServer2D.body_create()
@@ -239,6 +245,43 @@ func _rebuild_collision(key: Vector2i) -> void:
 	shapes[key] = new_shapes
 
 
+func _append_sand(key: Vector2i, body: RID, sand_shapes: Array) -> void:
+	var x0 := key.x * CHUNK
+	var y0 := key.y * CHUNK
+	var width := grid.w
+	var x1 := mini(x0 + CHUNK, width)
+	var y1 := mini(y0 + CHUNK, grid.h)
+	var sand := grid.sand
+	# sand piles: one continuous surface line per run of sand along a row
+	# (a chain of segments, so nothing catches on seams between pieces)
+	for y in range(y0, y1):
+		var pts := PackedVector2Array()
+		var row := y * width
+		for x in range(x0, x1 + 1):
+			# A foot can extend one column into this chunk. Check both
+			# neighbours in world coordinates, including across a seam.
+			var i := row + x
+			var nearby := x < x1 and (sand[i] > 0 or (x > 0 and sand[i - 1] > 0)
+				or (x + 1 < width and sand[i + 1] > 0))
+			var on := nearby and has_sand_shape(x, y) and _sand_floor(x, y)
+			if on:
+				for k in 4:
+					pts.append(Vector2(x * C + k * 4.0, sand_top(x, y, k * 4.0)))
+			if (not on or x == x1 - 1) and pts.size() > 0:
+				var last := x if not on else x + 1
+				pts.append(Vector2(last * C, sand_top(last - 1, y, C)))
+				if pts.size() >= 2:
+					var segs := PackedVector2Array()
+					for k in pts.size() - 1:
+						segs.append(pts[k])
+						segs.append(pts[k + 1])
+					var cs := PhysicsServer2D.concave_polygon_shape_create()
+					PhysicsServer2D.shape_set_data(cs, segs)
+					PhysicsServer2D.body_add_shape(body, cs, Transform2D.IDENTITY)
+					sand_shapes.append(cs)
+				pts = PackedVector2Array()
+
+
 func platform_row_bodies(body: RID) -> Array[RID]:
 	var result: Array[RID] = []
 	var row_key: Variant = platform_bodies.find_key(body)
@@ -253,7 +296,7 @@ func platform_row_bodies(body: RID) -> Array[RID]:
 
 
 func shape_count(key: Vector2i) -> int:
-	return shapes.get(key, []).size()
+	return shapes.get(key, []).size() + _sand_shapes.get(key, []).size()
 
 
 # ---------------------------------------------------------------------------
@@ -341,6 +384,10 @@ func sand_height(x: int, y: int, fx: float) -> float:
 ## matters at a pile's thin feet; under thicker sand the top is smooth.
 func sand_top(x: int, y: int, fx: float) -> float:
 	var h := sand_height(x, y, fx)
+	# The sink weight is exactly zero above the thin edge. In particular
+	# there is no reason to recurse down a stack of full cells.
+	if h >= 4.0:
+		return (y + 1) * C - h
 	var sink := sand_base(x, y, fx) - (y + 1) * C
 	return (y + 1) * C - h + sink * clampf(1.0 - h / 4.0, 0.0, 1.0)
 

@@ -178,6 +178,43 @@ func _terrain() -> void:
 	check(not g4.line_clear(Vector2(8, 8), Vector2(150, 8)), "LOS blocked by a solid cell")
 	_water_units()
 	_boulder_units()
+	_sand_collision()
+
+
+func _sand_collision() -> void:
+	var g := TerrainGrid.new(19, 9)
+	for x in g.w:
+		g.set_mat(x, 8, Cell.HARD)
+	g.set_mat(12, 3, Cell.PLATFORM)
+	var glow := Node2D.new()
+	var v := TerrainView.new()
+	add_child(glow)
+	add_child(v)
+	v.setup(g, glow)
+	var left: RID = v.bodies[Vector2i.ZERO]
+	var right: RID = v.bodies[Vector2i.RIGHT]
+	var row: RID = v.platform_bodies[Vector2i(0, 3)]
+	var rock := PhysicsServer2D.body_get_shape(left, 0)
+	var slab := PhysicsServer2D.body_get_shape(row, 0)
+	var dt := 1.0 / Balance.SAND_COLLISION_HZ
+	g.set_sand(15, 7, 12)
+	v._physics_process(dt)
+	check(PhysicsServer2D.body_get_shape_count(left) == 2 and PhysicsServer2D.body_get_shape_count(right) == 2,
+		"a sand foot reaches the partial chunk across a seam")
+	check(PhysicsServer2D.body_get_shape(left, 0) == rock and PhysicsServer2D.body_get_shape(row, 0) == slab,
+		"changing sand retains the unrelated floor and one-way slab")
+	g.set_sand(15, 7, 0)
+	v._physics_process(dt)
+	check(PhysicsServer2D.body_get_shape_count(left) == 1 and PhysicsServer2D.body_get_shape_count(right) == 1,
+		"cleared sand leaves no stale surface on either side")
+	g.set_sand(13, 7, 8)
+	g.set_mat(12, 3, Cell.AIR)
+	g.set_mat(1, 8, Cell.AIR)
+	v._physics_process(dt)
+	check(PhysicsServer2D.body_get_shape_count(row) == 0 and PhysicsServer2D.body_get_shape_count(left) == 3,
+		"simultaneous edits remove a platform, split the floor and install sand")
+	v.free()
+	glow.free()
 
 
 func _basin() -> TerrainGrid:

@@ -34,19 +34,28 @@ func head_at(c: Vector2i) -> float:
 		return 0.0
 	var queue: Array[Vector2i] = [c]
 	var seen: Dictionary = {c: true}
+	# The traversal is read-only and synchronous. Do not retain these
+	# packed arrays across a transfer or force a copy on the next edit.
+	var width := grid.w
+	var levels := grid.water
+	var materials := grid.mat
 	var i := 0
 	var top := c.y + 1.0 - float(grid.get_water(c.x, c.y)) / Balance.WATER_MAX
 	while i < queue.size() and i < Balance.WATER_PRESSURE_REGION and work < Balance.WATER_PRESSURE_BUDGET:
 		var p := queue[i]
 		i += 1
 		work += 1
-		top = minf(top, p.y + 1.0 - float(grid.get_water(p.x, p.y)) / Balance.WATER_MAX)
-		for d in DIRS:
-			var n: Vector2i = p + d
-			if not seen.has(n) and not grid.is_solid(n.x, n.y) and grid.get_water(n.x, n.y) >= Balance.WATER_MAX / 2:
+		top = minf(top, p.y + 1.0 - float(levels[p.y * width + p.x]) / Balance.WATER_MAX)
+		for d: Vector2i in DIRS:
+			if queue.size() >= Balance.WATER_PRESSURE_REGION:
+				break
+			var n := p + d
+			if seen.has(n) or not grid.in_bounds(n.x, n.y):
+				continue
+			var idx := n.y * width + n.x
+			if levels[idx] >= Balance.WATER_MAX / 2 and not Cell.is_solid(materials[idx]):
 				seen[n] = true
-				if queue.size() < Balance.WATER_PRESSURE_REGION:
-					queue.append(n)
+				queue.append(n)
 	for p in queue:
 		surfaces[p] = top
 	return maxf(0.0, c.y + 1.0 - top)

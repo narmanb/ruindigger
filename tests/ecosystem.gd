@@ -63,6 +63,17 @@ static func _navigation(t: Node, m: Node) -> void:
 	t.section("Live edits, route copies, sensory cache and budget")
 	var eco := _arena(m)
 	var g: TerrainGrid = m.grid
+	var probes := {}
+	var goal := Vector2i(5, 5)
+	var wall := Vector2i(3, 3)
+	var can_enter := func(cell: Vector2i) -> bool:
+		probes[cell] = int(probes.get(cell, 0)) + 1
+		return cell != wall and g.in_bounds(cell.x, cell.y)
+	var route := GridPath.find(g, Vector2i(2, 2), goal, 4, can_enter, true)
+	t.check(route.back() == goal and probes[wall] == 1 and probes[goal] == 1,
+		"an exact search checks a shared wall and target once each")
+	GridPath.find(g, Vector2i(2, 2), goal, 4, can_enter, true)
+	t.check(probes[wall] == 2, "a later search rechecks the wall")
 	var c: Crawler = m.spawn_crawler(A)
 	var d: Crawler = m.spawn_crawler(A)
 	var a := g.cell_center(A)

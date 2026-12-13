@@ -13,6 +13,9 @@ static func find(g: TerrainGrid, start: Vector2i, goal: Vector2i, radius: int, o
 		return out
 	# if the goal itself is not walkable (player standing in mid-air), aim for the
 	# nearest walkable cell around it
+	# Walkability is stable only during this synchronous search. Remember
+	# walls in the visited set as well, without queuing or budgeting them.
+	var came: Dictionary = {start: start}
 	var targets: Dictionary = {}
 	if exact:
 		if not ok.call(goal):
@@ -24,9 +27,10 @@ static func find(g: TerrainGrid, start: Vector2i, goal: Vector2i, radius: int, o
 				var t := goal + Vector2i(dx, dy)
 				if ok.call(t):
 					targets[t] = true
+				else:
+					came[t] = t
 	if targets.is_empty():
 		return out
-	var came: Dictionary = {start: start}
 	var q: Array[Vector2i] = [start]
 	var head := 0
 	var found := Vector2i(-9999, -9999)
@@ -42,7 +46,8 @@ static func find(g: TerrainGrid, start: Vector2i, goal: Vector2i, radius: int, o
 				continue
 			if absi(n.x - start.x) > radius or absi(n.y - start.y) > radius:
 				continue
-			if not ok.call(n):
+			if not targets.has(n) and not ok.call(n):
+				came[n] = n
 				continue
 			came[n] = c
 			q.append(n)

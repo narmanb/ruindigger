@@ -29,6 +29,10 @@ var _drops_rng: RandomNumberGenerator
 # A repeatable live pour still needs dynamic passability, grid signals and currents.
 var pour_rng: RandomNumberGenerator
 var _passable := PackedByteArray()
+var _sweep := PackedInt32Array()
+const NEIGHBOURS := [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]
+const LEFT_FIRST := [-1, 1]
+const RIGHT_FIRST := [1, -1]
 
 
 static func for_generation(g: TerrainGrid, stage_seed: int) -> WaterSim:
@@ -91,11 +95,14 @@ func total() -> int:
 ## Momentum flux at a point; rock masks stale history after terrain lands.
 func sample_flow(pos: Vector2) -> Vector2:
 	var c := grid.world_to_cell(pos)
-	return Vector2.ZERO if grid.is_solid(c.x, c.y) else motion.sample(c)
+	var flow := motion.sample(c)
+	return Vector2.ZERO if flow != Vector2.ZERO and grid.is_solid(c.x, c.y) else flow
 
 
 ## Cross-section average: a one-cell jet touches only part of a tall body.
 func sample_contact(pos: Vector2, half: Vector2) -> Vector2:
+	if motion.cells.is_empty():
+		return Vector2.ZERO
 	var sum := Vector2.ZERO
 	for oy in [-0.75, 0.0, 0.75]:
 		for ox in [-0.65, 0.65]:
@@ -130,30 +137,30 @@ func drop_count() -> int:
 
 
 func wake(x: int, y: int) -> void:
-	for d in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-		var c := Vector2i(x + d.x, y + d.y)
+	var center := Vector2i(x, y)
+	for d: Vector2i in NEIGHBOURS:
+		var c := center + d
 		if grid.in_bounds(c.x, c.y):
 			active[c] = true
 
 
 func wake_all() -> void:
-	for y in grid.h:
-		for x in grid.w:
-			if grid.water[grid.idx(x, y)] > 0:
-				active[Vector2i(x, y)] = true
+	var levels := grid.water
+	var width := grid.w
+	for i in levels.size():
+		if levels[i] > 0:
+			active[Vector2i(i % width, i / width)] = true
 
 
 ## Open to water: not rock, and not lava. Lava is far denser, so water rests
 ## on its surface (where LavaSim reacts the two) instead of sinking through it.
 func _open(x: int, y: int) -> bool:
+	if x < 0 or y < 0 or x >= grid.w or y >= grid.h:
+		return false
+	var i := y * grid.w + x
 	if _drops_rng:
-		return grid.in_bounds(x, y) and _passable[y * grid.w + x] != 0
-	return grid.in_bounds(x, y) and not Cell.is_solid(grid.get_mat(x, y)) and grid.lava[y * grid.w + x] == 0 \
-		and grid.sand[y * grid.w + x] < Balance.SAND_MAX / 2
-
-
-func _blocked(x: int, y: int) -> bool:
-	return not _open(x, y)
+		return _passable[i] != 0
+	return not Cell.is_solid(grid.mat[i]) and grid.lava[i] == 0 and grid.sand[i] < Balance.SAND_MAX / 2
 
 
 func _on_cell_changed(x: int, y: int, _old: int, new_m: int) -> void:
@@ -238,7 +245,7 @@ func update_drops(delta: float) -> void:
 		var p := drop_pos[i]
 		var v := drop_vel[i]
 		var origin := grid.world_to_cell(p)
-		if _blocked(origin.x, origin.y):
+		if not _open(origin.x, origin.y):
 			# Falling terrain may overwrite a droplet between frames, and a sand
 			# pile can rise around one (a cell at least half full of sand holds
 			# no water). Displace only into an immediate open neighbour, never
@@ -247,6 +254,7 @@ func update_drops(delta: float) -> void:
 			for d in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN]:
 				var n: Vector2i = origin + d
 				if _open(n.x, n.y):
+					origin = n
 					p = grid.cell_center(n)
 					v = Vector2.ZERO
 					displaced = true
@@ -264,13 +272,18 @@ func update_drops(delta: float) -> void:
 		for k in samples:
 			var np := p + v * dt
 			var c := grid.world_to_cell(np)
-			if _blocked(c.x, c.y):
-				land = grid.world_to_cell(p)
-				break
+			# No terrain writes occur within one droplet's sweep. The
+			# preceding sample already established that this cell is open.
+			if c != origin:
+				if not _open(c.x, c.y):
+					land = origin
+					break
+				origin = c
 			p = np
 			if not _drops_rng:
 				motion.record(c, v, float(drop_vol[i]) / Balance.WATER_MAX * dt / Balance.WATER_TICK)
-			if grid.get_water(c.x, c.y) >= Balance.WATER_MAX / 3 or (_blocked(c.x, c.y + 1) and p.y > c.y * 16.0 + 12.0):
+			if grid.water[c.y * grid.w + c.x] >= Balance.WATER_MAX / 3 or (
+					p.y > c.y * 16.0 + 12.0 and not _open(c.x, c.y + 1)):
 				land = c
 				break
 		if land.x >= 0:
@@ -301,6 +314,15 @@ func _remove_drop(i: int) -> void:
 
 func _deposit(c: Vector2i, vol: int) -> int:
 	deposits += 1
+	# Only overflow needs a search. Retain the same breadth-first order
+	# and budget (including the landing cell) in the fallback.
+	if not _open(c.x, c.y):
+		return vol
+	var here := grid.water[c.y * grid.w + c.x]
+	if here + vol <= Balance.WATER_MAX:
+		grid.set_water(c.x, c.y, here + vol)
+		wake(c.x, c.y)
+		return 0
 	var queue: Array[Vector2i] = [c]
 	var seen: Dictionary = {c: true}
 	var i := 0
@@ -332,30 +354,41 @@ func step() -> void:
 		last_moves = 0
 		return
 	steps += 1
-	var cells: Array = active.keys()
-	# bottom-up so a falling column drains in one pass; alternate the sweep
-	# direction each step so spreading is symmetric
+	# Native integer sort avoids a script callback for every comparison.
+	# y == grid.h is possible for a wake just below the bottom row. Keep
+	# it in order so even empty cells consume the same sweep budget.
 	var flip := steps % 2 == 0
-	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-		if a.y != b.y:
-			return a.y > b.y
-		return a.x < b.x if flip else a.x > b.x)
-	active = {}
+	var width := grid.w
+	var bottom := grid.h
+	_sweep.resize(active.size())
+	var n := 0
+	for cell: Vector2i in active:
+		_sweep[n] = (bottom - cell.y) * width + (cell.x if flip else width - 1 - cell.x)
+		n += 1
+	_sweep.sort()
+	active.clear()
 	var moves := 0
 	var budget := Balance.WATER_BUDGET
-	for c in cells:
+	for key in _sweep:
+		var x := key % width
+		if not flip:
+			x = width - 1 - x
+		var y := bottom - key / width
+		var c := Vector2i(x, y)
 		budget -= 1
 		if budget <= 0:
 			active[c] = true
 			continue
-		var x: int = c.x
-		var y: int = c.y
-		var lv := grid.get_water(x, y)
+		if y >= bottom:
+			continue
+		var lv := int(grid.water[y * width + x])
 		if lv <= 0 or not _open(x, y):
 			continue
 		var changed := false
 		# Head-driven free outflow. Remove the exact emitted volume first.
-		for side in ([-1, 1] if flip else [1, -1]):
+		for side: int in (LEFT_FIRST if flip else RIGHT_FIRST):
+			if lv < Balance.WATER_PRESSURE_MIN_FILL:
+				break
 			var speed := pressure.outlet_speed(c, side)
 			if speed <= 0.0:
 				continue
@@ -369,7 +402,9 @@ func step() -> void:
 			changed = true
 			moves += out
 		# 1) fall: into open air as droplets, into water cell-to-cell
-		if _open(x, y + 1) and grid.get_water(x, y + 1) == 0 and drop_pos.size() < Balance.WATER_MAX_DROPS:
+		var open_below := _open(x, y + 1)
+		var below := int(grid.water[(y + 1) * width + x]) if open_below else 0
+		if open_below and below == 0 and drop_pos.size() < Balance.WATER_MAX_DROPS:
 			var out := mini(mini(lv, Balance.WATER_EMIT_PER_TICK), (Balance.WATER_MAX_DROPS - drop_count()) * Balance.WATER_DROP_UNITS)
 			_emit(x, y, out)
 			_transfer_flow(c, c + Vector2i.DOWN, out)
@@ -377,38 +412,37 @@ func step() -> void:
 			grid.set_water(x, y, lv)
 			changed = true
 			moves += out
-		elif _open(x, y + 1):
-			var below := grid.get_water(x, y + 1)
+		elif open_below:
 			if below < Balance.WATER_MAX:
 				var mv := mini(lv, Balance.WATER_MAX - below)
-				grid.set_water(x, y + 1, below + mv)
+				below += mv
+				grid.set_water(x, y + 1, below)
 				_transfer_flow(c, c + Vector2i.DOWN, mv)
 				lv -= mv
 				grid.set_water(x, y, lv)
 				changed = true
 				moves += mv
 		# 2) spread sideways toward lower neighbours (only once resting)
-		if lv > 0 and (not _open(x, y + 1) or grid.get_water(x, y + 1) >= Balance.WATER_MAX):
-			var sides: Array = [Vector2i(-1, 0), Vector2i(1, 0)] if flip else [Vector2i(1, 0), Vector2i(-1, 0)]
+		if lv > 0 and (not open_below or below >= Balance.WATER_MAX):
 			# sheet flow: water lying on a floor runs toward the nearest edge it
 			# can pour over, instead of only levelling out neighbour by neighbour
-			var run_dir := _drop_dir(x, y) if not _open(x, y + 1) else 0
-			if run_dir != 0:
-				sides = [Vector2i(run_dir, 0), Vector2i(-run_dir, 0)]
-			for d in sides:
+			var run_dir := _drop_dir(x, y) if not open_below else 0
+			var left_first := run_dir < 0 or (run_dir == 0 and flip)
+			for side: int in (LEFT_FIRST if left_first else RIGHT_FIRST):
 				if lv <= 0:
 					break
-				var nx: int = x + d.x
+				var nx := x + side
 				if not _open(nx, y):
 					continue
-				var ln := grid.get_water(nx, y)
+				var ln := int(grid.water[y * width + nx])
 				var diff := lv - ln
-				var below_n := grid.get_water(nx, y + 1)
+				var spills := _open(nx, y + 1)
+				var below_n := int(grid.water[(y + 1) * width + nx]) if spills else 0
 				# a lone unit only spills into genuinely empty space below; this stops
 				# single-unit films from flip-flopping at the rim of a near-full pool
-				var drop_off := _open(nx, y + 1) and (below_n == 0 if lv == 1 else below_n < Balance.WATER_MAX)
+				var drop_off := spills and (below_n == 0 if lv == 1 else below_n < Balance.WATER_MAX)
 				var mv2 := 0
-				if d.x == run_dir and not drop_off and lv >= 2 and ln <= lv and ln < Balance.WATER_MAX and not _open(nx, y + 1):
+				if side == run_dir and not spills and lv >= 2 and ln <= lv and ln < Balance.WATER_MAX:
 					# sheet flow runs only along a floor (receiver also on solid), so
 					# it keeps flowing the same way instead of being levelled back
 					mv2 = mini(maxi(1, (lv + 1) / 2), Balance.WATER_MAX - ln)
@@ -441,15 +475,14 @@ const RUN_SCAN := 12
 func _drop_dir(x: int, y: int) -> int:
 	var best := RUN_SCAN + 1
 	var dir := 0
-	for s in [-1, 1]:
-		for k in range(1, RUN_SCAN + 1):
+	for s: int in LEFT_FIRST:
+		for k in range(1, best):
 			var cx: int = x + s * k
 			if not _open(cx, y):
 				break
 			if _open(cx, y + 1) and grid.get_water(cx, y + 1) < Balance.WATER_MAX:
-				if k < best:
-					best = k
-					dir = s
+				best = k
+				dir = s
 				break
 	return dir
 

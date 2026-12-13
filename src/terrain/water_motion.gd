@@ -17,7 +17,7 @@ func advance(delta: float) -> void:
 
 
 func record(c: Vector2i, velocity: Vector2, fraction: float) -> void:
-	if not cells.has(c) and cells.size() >= Balance.WATER_FLOW_CELL_CAP:
+	if cells.size() >= Balance.WATER_FLOW_CELL_CAP and not cells.has(c):
 		return
 	var prev: Vector2 = cells.get(c, Vector2.ZERO)
 	cells[c] = (prev + velocity * fraction).limit_length(Balance.WATER_FLOW_MAX)

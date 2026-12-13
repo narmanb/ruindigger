@@ -26,6 +26,16 @@ static func _water_total(g: TerrainGrid) -> int:
 
 static func run(t: Node) -> void:
 	t.section("lava flow")
+	var edge := TerrainGrid.new(4, 3)
+	var liquid := WaterSim.new(edge)
+	var molten := LavaSim.new(edge, liquid)
+	edge.set_lava(3, 2, Balance.LAVA_MAX)
+	edge.set_lava(0, 1, Balance.LAVA_MAX)
+	liquid.active[Vector2i(3, 3)] = true
+	liquid.active[Vector2i(0, 2)] = true
+	molten.wake_all()
+	t.check(molten._contacts().keys() == [Vector2i(3, 2), Vector2i(0, 1)],
+		"edge contacts preserve wake order and deduplicate active lava")
 	# --- viscosity: the same column of water and of lava, released on a floor
 	var gw := _box(40, 12)
 	var gl := _box(40, 12)
