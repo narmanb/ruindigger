@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.26.3
+**Water and lava visuals**
+- Water follows sand piles and bends over ledges. Falling streams meet the receiving pool without jumping back up when a drop lands.
+- Lava flows in heavier ribbons with glowing currents, dark crust and a bright rim. Cooled basalt loses its glow immediately.
+- Skip empty fluid layers and limit shading to visible liquid bounds. Low effects keeps hazard cues while reducing surface detail.
+
 ## 0.26.2
 **Simulation performance**
 - Reduce CPU work for flowing water, droplet landings and lava contacts.

@@ -28,6 +28,7 @@ const COLORS := [
 var grid: TerrainGrid
 var sim: WaterSim
 var sv: SubViewport
+var _low := false
 var field: FieldDrawer
 var back: Sprite2D
 var front: Sprite2D
@@ -68,13 +69,8 @@ func setup(g: TerrainGrid, s: WaterSim, parent: Node) -> void:
 	add_child(sv)
 	field = FieldDrawer.new()
 	field.r = self
-	var add := CanvasItemMaterial.new()
-	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	field.material = add
-	field.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	field.setup(M)
 	sv.add_child(field)
-	field.soft9 = _make_soft9()
-	field.blob = _make_blob()
 	mask_img = Image.create_from_data(g.w, g.h, false, Image.FORMAT_L8, mask)
 	mask_tex = ImageTexture.create_from_image(mask_img)
 	g.cell_changed.connect(_on_cell_changed)
@@ -121,37 +117,6 @@ func _on_cell_changed(x: int, y: int, _o: int, n: int) -> void:
 	_mask_dirty = true
 
 
-static func _ramp(i: int) -> float:
-	# 0..2M ramps up, a 3-texel plateau of 1, then mirrored ramp down
-	var n := 4 * M + 3
-	if i < 2 * M:
-		return (i + 0.5) / (2.0 * M)
-	if i < 2 * M + 3:
-		return 1.0
-	return (n - i - 0.5) / (2.0 * M)
-
-
-func _make_soft9() -> ImageTexture:
-	var n := 4 * M + 3
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	for y in n:
-		for x in n:
-			var v := _ramp(x) * _ramp(y)
-			img.set_pixel(x, y, Color(v, v, v, 1.0))
-	return ImageTexture.create_from_image(img)
-
-
-func _make_blob() -> ImageTexture:
-	var n := 32
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	for y in n:
-		for x in n:
-			var d := Vector2(x + 0.5 - n * 0.5, y + 0.5 - n * 0.5).length() / (n * 0.5)
-			var v := clampf(1.0 - d, 0.0, 1.0)
-			img.set_pixel(x, y, Color(v, v, v, 1.0))
-	return ImageTexture.create_from_image(img)
-
-
 func _process(delta: float) -> void:
 	var vp := get_viewport()
 	var inv := vp.get_canvas_transform().affine_inverse()
@@ -159,14 +124,23 @@ func _process(delta: float) -> void:
 	# with a zoomed camera the visible world area is smaller than the viewport
 	var size := vp.get_visible_rect().size / vp.get_canvas_transform().get_scale()
 	var want := Vector2i(int(ceil(size.x)) + 2, int(ceil(size.y)) + 2)
-	if sv.size != want:
-		sv.size = want
-	sv.canvas_transform = Transform2D(0.0, -tl)
-	back.position = tl
-	front.position = tl
 	field.view_rect = Rect2(tl, Vector2(want))
-	_ease(delta, field.view_rect)
-	field.queue_redraw()
+	var bounds := _ease(delta, field.view_rect)
+	var margin := field.view_rect.grow(32)
+	for p in sim.drop_pos:
+		if margin.has_point(p):
+			var drop := Rect2(p - Vector2.ONE * 8, Vector2.ONE * 16)
+			bounds = bounds.merge(drop) if bounds.has_area() else drop
+	var area := field.update_field(sv, bounds)
+	field.show_region(back, area)
+	field.show_region(front, area)
+	if not area.has_area():
+		visible_water = 0
+		field.contacts.clear()
+	if _low != Settings.low_effects():
+		_low = Settings.low_effects()
+		back_mat.set_shader_parameter("low_effects", _low)
+		front_mat.set_shader_parameter("low_effects", _low)
 	_mask_t -= delta
 	if _mask_dirty and _mask_t <= 0.0:
 		_mask_t = 0.1
@@ -174,94 +148,63 @@ func _process(delta: float) -> void:
 		mask_tex.update(mask_img)
 
 
-func _ease(delta: float, r: Rect2) -> void:
-	var x0 := maxi(0, int(r.position.x / 16.0) - 2)
-	var y0 := maxi(0, int(r.position.y / 16.0) - 2)
-	var x1 := mini(grid.w - 1, int(r.end.x / 16.0) + 2)
-	var y1 := mini(grid.h - 1, int(r.end.y / 16.0) + 2)
-	var k := clampf(delta * 12.0, 0.0, 1.0)
-	# Read packed data once per pass. A level already at its target
-	# needs neither interpolation nor a write, even on a solid cell.
-	var levels := grid.water
-	var width := grid.w
-	for y in range(y0, y1 + 1):
-		var row := y * width
-		for i in range(row + x0, row + x1 + 1):
-			var t := float(levels[i])
-			var d := disp[i]
-			if d == t:
-				continue
-			if absf(d - t) < 0.3 or absf(d - t) > 40.0:
-				disp[i] = t
-			else:
-				disp[i] = lerpf(d, t, k)
+func _ease(delta: float, r: Rect2) -> Rect2:
+	return FluidField.ease(grid, disp, r, delta, false)
 
 
 func resting(x: int, y: int) -> bool:
-	return grid.is_solid(x, y + 1) or grid.get_water(x, y + 1) >= Balance.WATER_MAX - 6
+	# WaterSim._open also stops a pour on half-full sand or on lava.
+	return grid.is_solid(x, y + 1) or grid.get_sand(x, y + 1) >= Balance.SAND_MAX / 2 \
+		or grid.get_lava(x, y + 1) > 0 or grid.get_water(x, y + 1) >= Balance.WATER_MAX - 6
 
 
-func pooled(x: int, y: int) -> bool:
-	## Resting water, or a drain column *inside* a pool: both sides must be
-	## resting water or rock. A cell with open air beside it and a drop below is
-	## a lip where water pours over, and is drawn as a stream instead of a lump.
-	if resting(x, y):
-		return true
-	var water_side := false
-	for dx in [-1, 1]:
-		var sx: int = x + dx
+func pool_height(x: int, y: int, level: float) -> float:
+	# Smooth a pressure deposit squeezed up over a pile. Clip only
+	# between two wet shoulders, never on an isolated pool or a wall.
+	if grid.get_sand(x, y + 1) >= Balance.SAND_MAX / 2:
+		if x > 0 and x + 1 < grid.w and grid.get_water(x, y - 1) < Balance.WATER_MAX / 4:
+			var i := y * grid.w + x
+			if minf(disp[i - 1], disp[i + 1]) >= 0.4:
+				level = minf(level, maxf(disp[i - 1], disp[i + 1]) + 12.0)
+		return clampf(level * 16.0 / Balance.WATER_MAX, 3.0, 16.0)
+	return clampf(level * 16.0 / Balance.WATER_MAX, 0.5, 16.0)
+
+
+func feeder(x: int, y: int) -> int:
+	## Draw the bend from the wetter supported neighbour, if one exists.
+	var side := 0
+	var best := 0.4
+	for dx: int in [-1, 1]:
+		var sx := x + dx
 		if grid.is_solid(sx, y):
 			continue
-		if grid.get_water(sx, y) >= Balance.WATER_MAX / 4 and resting(sx, y):
-			water_side = true
-			continue
-		return false
-	return water_side
+		var level := disp[y * grid.w + sx]
+		if level > best and resting(sx, y):
+			side = dx
+			best = level
+	return side
 
 
-func source_side(x: int, y: int) -> int:
-	## -1 if the water feeding this lip comes from the left, +1 from the right
-	var l := grid.get_water(x - 1, y) if not grid.is_solid(x - 1, y) else -1
-	var r := grid.get_water(x + 1, y) if not grid.is_solid(x + 1, y) else -1
-	if l == r:
-		return 0
-	return -1 if l > r else 1
+func clear_path(a: Vector2, b: Vector2) -> bool:
+	# A valve can shut between two releases from the same source.
+	var steps := ceili(a.distance_to(b) / Balance.WATER_DROP_SWEEP)
+	for j in range(1, steps):
+		var c := grid.world_to_cell(a.lerp(b, float(j) / steps))
+		if grid.is_solid(c.x, c.y) or grid.get_sand(c.x, c.y) >= Balance.SAND_MAX / 2 or grid.get_lava(c.x, c.y) > 0:
+			return false
+	return true
 
 
-class FieldDrawer extends Node2D:
+class FieldDrawer extends FluidField:
 	var r: WaterRenderer
-	var soft9: Texture2D
-	var blob: Texture2D
-	var view_rect := Rect2()
-
-	func _soft_rect(rect: Rect2) -> void:
-		## 9-slice soft rectangle: ramps of width 2M centred on each edge.
-		var m := float(M)
-		var xs := [rect.position.x - m, rect.position.x + m, rect.end.x - m, rect.end.x + m]
-		var ys := [rect.position.y - m, rect.position.y + m, rect.end.y - m, rect.end.y + m]
-		var tx := [0.0, 2.0 * m, 2.0 * m + 1.0, 2.0 * m + 2.0, 4.0 * m + 3.0]
-		# texture spans per slice: ramp [0,2M), plateau texel [2M+1,2M+2), ramp [2M+3, 4M+3)
-		var src_x := [Vector2(0, 2 * M), Vector2(2 * M + 1, 1), Vector2(2 * M + 3, 2 * M)]
-		var src_y := src_x
-		for iy in 3:
-			var hy: float = ys[iy + 1] - ys[iy]
-			if hy <= 0.0:
-				continue
-			for ix in 3:
-				var wx: float = xs[ix + 1] - xs[ix]
-				if wx <= 0.0:
-					continue
-				var sx: Vector2 = src_x[ix]
-				var sy: Vector2 = src_y[iy]
-				draw_texture_rect_region(soft9, Rect2(xs[ix], ys[iy], wx, hy), Rect2(sx.x, sy.x, sx.y, sy.y))
+	var contacts: Dictionary[int, Vector2] = {}
 
 	func _draw() -> void:
 		var g := r.grid
-		var mx := float(Balance.WATER_MAX)
-		var x0 := maxi(0, int(view_rect.position.x / 16.0) - 1)
-		var y0 := maxi(0, int(view_rect.position.y / 16.0) - 1)
-		var x1 := mini(g.w - 1, int(view_rect.end.x / 16.0) + 1)
-		var y1 := mini(g.h - 1, int(view_rect.end.y / 16.0) + 1)
+		var x0 := maxi(0, int(draw_rect.position.x / 16.0) - 1)
+		var y0 := maxi(0, int(draw_rect.position.y / 16.0) - 1)
+		var x1 := mini(g.w - 1, int(draw_rect.end.x / 16.0) + 1)
+		var y1 := mini(g.h - 1, int(draw_rect.end.y / 16.0) + 1)
 		var count := 0
 		var min_h := 2.0 * M
 		for y in range(y0, y1 + 1):
@@ -276,18 +219,22 @@ class FieldDrawer extends Node2D:
 					var lv := r.disp[y * g.w + x]
 					if lv >= 0.4:
 						count += 1
-						if r.pooled(x, y):
-							var above := g.get_water(x, y - 1) > 0 and not g.is_solid(x, y - 1) and r.pooled(x, y - 1)
-							var h := 16.0 if above else clampf(lv / mx * 16.0, 0.5, 16.0)
-							top = snappedf(by - h, 0.5)
+						if r.resting(x, y):
+							# A thin overflow above a momentary sand pressure crest
+							# drains with the crest, not as a second raised pool.
+							if lv < Balance.WATER_MAX / 4 and g.get_water(x, y + 1) > 0 \
+									and g.get_sand(x, y + 2) >= Balance.SAND_MAX / 2 \
+									and r.pool_height(x, y + 1, r.disp[(y + 1) * g.w + x]) < 15.0:
+								lv = 0.0
+							var h := r.pool_height(x, y, lv)
+							top = snappedf(by - h, 0.5) if lv > 0.0 else -1.0
 							bottom = maxf(by, top + min_h)
+							# Meet the sloping sand beneath the nominal tile boundary.
+							if g.get_sand(x, y + 1) >= Balance.SAND_MAX / 2:
+								_sand_edge(x, y, top)
+								bottom = maxf(bottom, by + 16.0 - g.get_sand(x, y + 1) + 3.0)
 						else:
-							# water tipping off an edge: a soft stream segment that hugs the
-							# side it pours from, so it stays attached to the pool's lip
-							var f := clampf(lv / mx, 0.0, 1.0)
-							var w := 3.5 + 6.0 * sqrt(f)
-							var cx := x * 16.0 + 8.0 + float(r.source_side(x, y)) * (8.0 - w * 0.6)
-							draw_texture_rect(blob, Rect2(cx - w, by - 16.0 - w, w * 2.0, 16.0 + w * 2.0), false)
+							_spill(x, y, lv)
 				# merge horizontal runs with the same top/bottom into one soft rect
 				if run_start >= 0 and (top != run_top or bottom != run_bottom):
 					_soft_rect(Rect2(run_start * 16.0, run_top, (x - run_start) * 16.0, run_bottom - run_top))
@@ -296,33 +243,110 @@ class FieldDrawer extends Node2D:
 					run_start = x
 					run_top = top
 					run_bottom = bottom
-		# falling droplets: stretched blobs along their velocity, and a soft bridge
-		# to the previous droplet from the same spout so a thin trickle draws as
-		# one continuous thread instead of separate floating blobs
-		var sim := r.sim
-		var n := sim.drop_count()
-		var last: Dictionary = {}   # src cell -> [pos, radius]
-		for i in n:
-			var p: Vector2 = sim.drop_pos[i]
-			if not view_rect.grow(16.0).has_point(p):
-				continue
-			var v: Vector2 = sim.drop_vel[i]
-			var sideways := absf(v.x) > absf(v.y)
-			var src: int = sim.drop_src[i] + r.grid.w if sideways else sim.drop_src[i] % r.grid.w
-			var rad0 := BLOB_R * (0.62 + 0.38 * clampf(float(sim.drop_vol[i]) / float(Balance.WATER_DROP_UNITS), 0.0, 1.5))
-			if last.has(src):
-				var q: Vector2 = last[src][0]
-				var seg := q - p
-				var dist := seg.length()
-				if dist > 1.0 and dist < 48.0 and ((seg.y > 0.0 and absf(seg.x) < 12.0) or (sideways and seg.x * v.x > 0.0 and absf(seg.y) < 12.0)):
-					var br := minf(rad0, float(last[src][1])) * 0.85
-					draw_set_transform((p + q) * 0.5, seg.angle() - PI * 0.5, Vector2(1.0, (dist * 0.5 + br) / br))
-					draw_texture_rect(blob, Rect2(-br, -br, br * 2.0, br * 2.0), false)
-			last[src] = [p, rad0]
-			# small trickles draw as thin threads, full pours as thick ribbons
-			var rad := BLOB_R * (0.62 + 0.38 * clampf(float(sim.drop_vol[i]) / float(Balance.WATER_DROP_UNITS), 0.0, 1.5))
-			var stretch := 1.5 + clampf(v.length() / 160.0, 0.0, 2.0)
-			draw_set_transform(p - v * 0.012, v.angle() - PI * 0.5 if v.length() > 1.0 else 0.0, Vector2(1.0, stretch))
-			draw_texture_rect(blob, Rect2(-rad, -rad, rad * 2.0, rad * 2.0), false)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		_drops()
 		r.visible_water = count
+
+	func _sand_edge(x: int, y: int, top: float) -> void:
+		var g := r.grid
+		for side: int in [-1, 1]:
+			var nx := x + side
+			if g.is_solid(nx, y) or g.get_water(nx, y + 1) == 0:
+				continue
+			var lower := r.disp[(y + 1) * g.w + nx]
+			if lower < 0.4 or lower >= Balance.WATER_MAX - 6:
+				continue
+			# Follow the sloping toe of the pile to a shallower pool below.
+			var edge := x * 16.0 + 8.0
+			var base := (y + 2) * 16.0 - lower * 16.0 / Balance.WATER_MAX
+			_ribbon(Vector2(edge + side * 4, top + 3), Vector2(edge + side * 14, base + 2), 4)
+
+	func _spill(x: int, y: int, level: float) -> void:
+		var g := r.grid
+		# Once a thin top cell has drained, its eased tail belongs to
+		# the pool below. Drawing it at its old height creates a spike.
+		if g.get_water(x, y) == 0 and g.get_water(x, y + 1) > 0:
+			return
+		var side := r.feeder(x, y)
+		var width := 2.4 + 5.0 * sqrt(level / Balance.WATER_MAX)
+		var end := Vector2(x * 16 + 8, (y + 1) * 16)
+		var start := end - Vector2(0, level * 16.0 / Balance.WATER_MAX)
+		if side:
+			var incoming := r.pool_height(x + side, y, r.disp[y * g.w + x + side])
+			start = end + Vector2(side * 9, -incoming + width * 0.6)
+			start.y = minf(start.y, end.y)
+		elif g.get_water(x, y - 1) > 0:
+			start.y = end.y - 16.0
+		var below := g.get_water(x, y + 1)
+		if below > 0:
+			end.y += 16.0 * (1.0 - float(below) / Balance.WATER_MAX)
+		_ribbon(start, end, width)
+		_round(end, width)
+
+	func _drops() -> void:
+		var sim := r.sim
+		var g := r.grid
+		var bounds := view_rect.grow(32)
+		var last: Dictionary[int, int] = {}
+		var heads: Dictionary[int, int] = {}
+		var tips: Dictionary[int, int] = {}
+		for i in sim.drop_count():
+			var p := sim.drop_pos[i]
+			if not bounds.has_point(p):
+				continue
+			var v := sim.drop_vel[i]
+			var src := sim.drop_src[i]
+			var origin := Vector2(src % g.w * 16 + 8, (src / g.w + 1) * 16)
+			# Terrain can squeeze a drop into a cell above its emitter with
+			# zero momentum. Do not draw that relocation as an upward jet.
+			if p.y < origin.y and is_zero_approx(v.x):
+				continue
+			var width := BLOB_R * (0.6 + 0.4 * float(sim.drop_vol[i]) / Balance.WATER_DROP_UNITS)
+			# Ordinary pours carry at most 42 px/s horizontally. A pressure
+			# jet keeps its own key even as gravity turns it downwards.
+			var jet := signi(int(v.x)) if absf(v.x) > 42.0 else 0
+			var key := 3 * src + jet
+			if last.has(key):
+				var q := sim.drop_pos[last[key]]
+				var diff := q - p
+				var across := absf(diff.cross(v.normalized()))
+				if diff.length_squared() < 56.0 * 56.0 and across < 12.0 and r.clear_path(p, q):
+					_ribbon(p, q, width * 0.87)
+			last[key] = i
+			if jet == 0 and p.y >= origin.y and p.y - origin.y < 26.0 and absf(p.x - origin.x) < 12.0:
+				if not heads.has(src) or p.y < sim.drop_pos[heads[src]].y:
+					heads[src] = i
+			if jet == 0 and (not tips.has(src) or p.y > sim.drop_pos[tips[src]].y):
+				tips[src] = i
+			_round(p, width)
+		# Droplets are consumed on contact. Keep the end of an established
+		# fall at its last wet landing until the next batch arrives. Forget
+		# it immediately on a dry receiver, a closed path or a broken stream.
+		var wet: Dictionary[int, Vector2] = {}
+		for src in tips:
+			var i := tips[src]
+			var p := sim.drop_pos[i]
+			var point := p + sim.drop_vel[i] * Balance.WATER_TICK
+			var cell := g.world_to_cell(point)
+			if g.get_water(cell.x, cell.y) == 0 and contacts.has(src):
+				point = contacts[src]
+				cell = g.world_to_cell(point)
+			if point.y < p.y or point.y - p.y > 56.0 or absf(point.x - p.x) > 14.0:
+				continue
+			if g.get_water(cell.x, cell.y) > 0 and r.clear_path(p, point):
+				_ribbon(p, point, BLOB_R)
+				wet[src] = point
+		contacts = wet
+		for src in heads:
+			var x := src % g.w
+			var y := src / g.w
+			if g.is_solid(x, y) or g.get_sand(x, y) >= Balance.SAND_MAX / 2:
+				continue
+			var start := Vector2(x * 16 + 8, (y + 1) * 16)
+			if r.disp[src] < 0.4:
+				var side := r.feeder(x, y)
+				if not side:
+					continue
+				start.x += 9 * side
+			var p := sim.drop_pos[heads[src]]
+			if r.clear_path(start, p):
+				_ribbon(start, p, BLOB_R)

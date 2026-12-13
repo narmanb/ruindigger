@@ -19,6 +19,7 @@ var lava: LavaSim
 var steam: SteamField
 var glow_tex: Texture2D
 var sv: SubViewport
+var _low := false
 var field: Field
 var body: Sprite2D
 var body_mat: ShaderMaterial
@@ -47,12 +48,7 @@ func setup(g: TerrainGrid, l: LavaSim, s: SteamField, glow_root: Node2D) -> void
 	add_child(sv)
 	field = Field.new()
 	field.r = self
-	var add := CanvasItemMaterial.new()
-	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	field.material = add
-	field.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	field.soft9 = _make_soft9()
-	field.blob = _make_blob()
+	field.setup(M)
 	sv.add_child(field)
 	body_mat = ShaderMaterial.new()
 	body_mat.shader = load("res://src/fx/lava_composite.gdshader")
@@ -80,36 +76,6 @@ func _exit_tree() -> void:
 		glow.queue_free()
 
 
-static func _ramp(i: int) -> float:
-	var n := 4 * M + 3
-	if i < 2 * M:
-		return (i + 0.5) / (2.0 * M)
-	if i < 2 * M + 3:
-		return 1.0
-	return (n - i - 0.5) / (2.0 * M)
-
-
-func _make_soft9() -> ImageTexture:
-	var n := 4 * M + 3
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	for y in n:
-		for x in n:
-			var v := _ramp(x) * _ramp(y)
-			img.set_pixel(x, y, Color(v, v, v, 1.0))
-	return ImageTexture.create_from_image(img)
-
-
-func _make_blob() -> ImageTexture:
-	var n := 32
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	for y in n:
-		for x in n:
-			var d := Vector2(x + 0.5 - n * 0.5, y + 0.5 - n * 0.5).length() / (n * 0.5)
-			var v := clampf(1.0 - d, 0.0, 1.0)
-			img.set_pixel(x, y, Color(v, v, v, 1.0))
-	return ImageTexture.create_from_image(img)
-
-
 func _process(delta: float) -> void:
 	t += delta
 	var vp := get_viewport()
@@ -117,39 +83,24 @@ func _process(delta: float) -> void:
 	var tl: Vector2 = inv * Vector2.ZERO
 	var size := vp.get_visible_rect().size / vp.get_canvas_transform().get_scale()
 	var want := Vector2i(int(ceil(size.x)) + 2, int(ceil(size.y)) + 2)
-	if sv.size != want:
-		sv.size = want
-	sv.canvas_transform = Transform2D(0.0, -tl)
-	body.position = tl
 	field.view_rect = Rect2(tl, Vector2(want))
-	_ease(delta, field.view_rect)
-	field.queue_redraw()
+	var bounds := _ease(delta, field.view_rect)
+	var area := field.update_field(sv, bounds)
+	field.show_region(body, area)
+	if not area.has_area():
+		visible_lava = 0
+	glow.visible = body.visible
+	if _low != Settings.low_effects():
+		_low = Settings.low_effects()
+		body_mat.set_shader_parameter("low_effects", _low)
 	vapour.queue_redraw()
-	glow.queue_redraw()
+	if glow.visible:
+		glow.queue_redraw()
 
 
 ## Lava moves in chunks on a slow tick; ease what is drawn so it oozes.
-func _ease(delta: float, r: Rect2) -> void:
-	var x0 := maxi(0, int(r.position.x / 16.0) - 2)
-	var y0 := maxi(0, int(r.position.y / 16.0) - 2)
-	var x1 := mini(grid.w - 1, int(r.end.x / 16.0) + 2)
-	var y1 := mini(grid.h - 1, int(r.end.y / 16.0) + 2)
-	var k := clampf(delta * 5.0, 0.0, 1.0)
-	# Read packed data once per pass. A level already at its target
-	# needs neither interpolation nor a write, even on a solid cell.
-	var levels := grid.lava
-	var width := grid.w
-	for y in range(y0, y1 + 1):
-		var row := y * width
-		for i in range(row + x0, row + x1 + 1):
-			var target := float(levels[i])
-			var d := disp[i]
-			if d == target:
-				continue
-			if absf(d - target) < 0.3 or grid.mat[i] != Cell.AIR:
-				disp[i] = target
-			else:
-				disp[i] = lerpf(d, target, k)
+func _ease(delta: float, r: Rect2) -> Rect2:
+	return FluidField.ease(grid, disp, r, delta, true)
 
 
 func view_cells() -> Rect2i:
@@ -165,41 +116,21 @@ func view_cells() -> Rect2i:
 
 
 func resting(x: int, y: int) -> bool:
-	return grid.is_solid(x, y + 1) or grid.get_lava(x, y + 1) >= Balance.LAVA_MAX - 4
+	return grid.is_solid(x, y + 1) or grid.get_sand(x, y + 1) >= Balance.SAND_MAX / 2 \
+		or grid.get_water(x, y + 1) > 0 or grid.get_lava(x, y + 1) >= Balance.LAVA_MAX - 4 \
+		or lava.keep_out.has(Vector2i(x, y + 1))
 
 
-class Field extends Node2D:
+class Field extends FluidField:
 	var r: LavaRenderer
-	var soft9: Texture2D
-	var blob: Texture2D
-	var view_rect := Rect2()
-
-	func _soft_rect(rect: Rect2) -> void:
-		## 9-slice soft rectangle: ramps of width 2M centred on each edge, so
-		## neighbouring cells sum to a seamless field (see WaterRenderer).
-		var m := float(M)
-		var xs := [rect.position.x - m, rect.position.x + m, rect.end.x - m, rect.end.x + m]
-		var ys := [rect.position.y - m, rect.position.y + m, rect.end.y - m, rect.end.y + m]
-		var src := [Vector2(0, 2 * M), Vector2(2 * M + 1, 1), Vector2(2 * M + 3, 2 * M)]
-		for iy in 3:
-			var hy: float = ys[iy + 1] - ys[iy]
-			if hy <= 0.0:
-				continue
-			for ix in 3:
-				var wx: float = xs[ix + 1] - xs[ix]
-				if wx <= 0.0:
-					continue
-				var sx: Vector2 = src[ix]
-				var sy: Vector2 = src[iy]
-				draw_texture_rect_region(soft9, Rect2(xs[ix], ys[iy], wx, hy), Rect2(sx.x, sy.x, sx.y, sy.y))
 
 	func _draw() -> void:
 		var g := r.grid
 		var mx := float(Balance.LAVA_MAX)
-		var x0 := maxi(0, int(view_rect.position.x / 16.0) - 1)
-		var y0 := maxi(0, int(view_rect.position.y / 16.0) - 1)
-		var x1 := mini(g.w - 1, int(view_rect.end.x / 16.0) + 1)
-		var y1 := mini(g.h - 1, int(view_rect.end.y / 16.0) + 1)
+		var x0 := maxi(0, int(draw_rect.position.x / 16.0) - 1)
+		var y0 := maxi(0, int(draw_rect.position.y / 16.0) - 1)
+		var x1 := mini(g.w - 1, int(draw_rect.end.x / 16.0) + 1)
+		var y1 := mini(g.h - 1, int(draw_rect.end.y / 16.0) + 1)
 		var count := 0
 		var min_h := 2.0 * M
 		for y in range(y0, y1 + 1):
@@ -212,25 +143,20 @@ class Field extends Node2D:
 				var bottom := 0.0
 				if x <= x1 and not g.is_solid(x, y):
 					var lv := r.disp[y * g.w + x]
-					if lv >= 0.5:
+					var target := int(g.lava[y * g.w + x])
+					if target >= Balance.LAVA_BURN_MIN:
+						lv = maxf(lv, Balance.LAVA_BURN_MIN)
+					if lv >= 0.5 and target > 0:
 						count += 1
-						var above := g.get_lava(x, y - 1) > 0 and not g.is_solid(x, y - 1)
+						var above := g.get_lava(x, y - 1) > 0
 						if r.resting(x, y):
-							var h := 16.0 if above else clampf(lv / mx * 16.0, 1.0, 16.0)
+							var h := clampf(lv / mx * 16.0, 1.0, 16.0)
 							top = snappedf(by - h, 0.5)
 							bottom = maxf(by, top + min_h)
-							if not above:
-								# a slow, heavy bulge on the open surface
-								var bulge := 6.0 + 2.5 * sin(r.t * 1.1 + x * 1.7) * (0.5 + 0.5 * sin(r.t * 0.37 + x))
-								var cx := x * 16.0 + 8.0 + 2.0 * sin(r.t * 0.6 + x * 2.3)
-								draw_texture_rect(blob, Rect2(cx - bulge * 1.4, top - bulge * 0.35, bulge * 2.8, bulge * 1.4), false)
+							if above and h < 16.0:
+								_ribbon(Vector2(x * C + 8, by - C), Vector2(x * C + 8, top + 2), 8)
 						else:
-							# pouring: a thick rounded stream, wider when more is flowing
-							var f := clampf(lv / mx, 0.0, 1.0)
-							var w := 5.0 + 6.0 * sqrt(f)
-							var cx2 := x * 16.0 + 8.0
-							var top2 := by - 16.0 - (w if not above else 0.0)
-							draw_texture_rect(blob, Rect2(cx2 - w, top2 - w * 0.5, w * 2.0, by - top2 + w * 1.5), false)
+							_pour(x, y, above, target, lv)
 				if run_start >= 0 and (top != run_top or bottom != run_bottom):
 					_soft_rect(Rect2(run_start * 16.0, run_top, (x - run_start) * 16.0, run_bottom - run_top))
 					run_start = -1
@@ -239,6 +165,34 @@ class Field extends Node2D:
 					run_top = top
 					run_bottom = bottom
 		r.visible_lava = count
+
+	func _pour(x: int, y: int, above: bool, target: int, level: float) -> void:
+		var g := r.grid
+		var center := Vector2(x * C + 8, y * C)
+		var width := 6.0 + 6.0 * sqrt(level / Balance.LAVA_MAX)
+		# Interpolate the leading edge through its new cell over the flow tick.
+		# Interior segments stay joined even as the volume changes.
+		var reach := 1.0
+		if g.get_lava(x, y + 1) == 0:
+			reach = clampf(r.disp[y * g.w + x] / target * 1.35, 0.25, 1.0)
+		var end := center + Vector2(0, reach * C)
+		var start := center
+		if not above:
+			var left := g.get_lava(x - 1, y)
+			var right := g.get_lava(x + 1, y)
+			var side := -1 if left > right else 1
+			if maxi(left, right) > 0 and r.resting(x + side, y):
+				var depth := r.disp[y * g.w + x + side] * C / Balance.LAVA_MAX
+				var lip := center + Vector2(side * 10, C - depth + 3)
+				end.y = maxf(end.y, lip.y)
+				start = Vector2(center.x, minf(lip.y + 5, end.y))
+				_ribbon(lip, start, width + 1.0)
+			else:
+				start.y = maxf(start.y, end.y - 5.0 - level * C / Balance.LAVA_MAX)
+			_round(start, width)
+		_ribbon(start, end, width)
+		if g.get_lava(x, y + 1) == 0:
+			_round(end, width)
 
 
 class Vapour extends Node2D:
