@@ -82,6 +82,10 @@ SIL Open Font License fonts (see *Credits*).
   Some mines have a direct descent from the relay or two lower crossings.
   Look for the layout name on the survey map and signposts at the shortcuts.
   On the fault descent, press Down and Jump together to drop one ledge.
+* **First Civilization** is a one-way descent from the Forgotten Engine.
+  Follow the PLANT sign at the wreck and use both valves to power the gate.
+  Check upper galleries for cracked seals and the Shrine of Dawn for First
+  Light. See the [city guide and generator notes](docs/first-civilization-v2.md).
 * **Springs** in the Spore Veins have a cracked dam and a lower basin. Break
   the lowest crack to drain the pool and expose the seam beneath it.
 * **Map:** tap the minimap (or press M) for the full survey map. Pinch or use
@@ -136,6 +140,7 @@ missing result line. Use `GODOT=/path/to/godot`, `TEST_TIMEOUT=<s>` and
 | `stress` | practice and saves, load paths and warnings, bolts, boulders, ore, erosion, blasts, ladder and enemy hits, bounded bursts and post-collapse escape in all three V4 layouts |
 | `world` | V4 plan bounds, existing save compatibility, V2 fingerprints, both directions of each link, spring breaches and real player movement |
 | `loading`, `quit_loading` | worker parity, stale stage rejection and shutdown during generation |
+| `city` | City plans and room placement, backup paths after ladder loss, player-controlled journeys through the plant to extraction, levers, finds and sealed caches |
 | `deep`, `fun`, `lava`, `physics` | deep stage, missions, modifiers and environmental simulation |
 
 See [Generation V4](docs/generation-v4.md) for current checks and the seed atlas.
@@ -328,14 +333,14 @@ device:
 ## Known limitations
 * **No on-device testing yet.** Nothing has been measured on a phone or the RP5,
   including FPS, touch feel and thermals.
-* The locally built APK was signed with Google's `apksig` 2.3.0 library through
-  a small `apksigner`-compatible shim, because the Android SDK download host is
-  blocked in the build sandbox. It is v2-signed (verified), arm64, minSdk 24. CI
-  signs with the real SDK `apksigner`.
+* The 0.24.0 Android test build targets arm64 and uses a debug signing
+  key. An existing installation signed with a different key cannot update
+  in place. Preserve saved progress before changing installations.
 * Crawler pathfinding is grid-based and deliberately simple. Crawlers can get
   stuck behind basalt; that is intended, and they lose interest.
-* Collapse only applies to LOOSE material, so there is no general structural
-  simulation, by design.
+* Rock stress depends on the setting selected. Classic retains loose rubble
+  and boulders. Full and Lite also model unsupported roofs outside protected
+  routes and landmarks.
 * No music beyond the four generated ambient drones. Audio is synthesised and
   intentionally lo-fi.
 * No mid-run save: a run is a single session. Upgrades and settings persist.

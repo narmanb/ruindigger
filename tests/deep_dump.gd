@@ -1,14 +1,17 @@
 extends Node
 ## Colour-coded PNG of a generated First Civilization map.
-##   godot --headless res://tests/deep_dump.tscn -- seed=7 out=/tmp/deep.png [norepair]
+##   godot --headless res://tests/deep_dump.tscn -- seed=7 out=/tmp/deep.png [norepair] [plan=/tmp/deep.json]
 ## `seed` is the RUN seed (the deep seed is derived from it, as in the game).
 
 func _ready() -> void:
 	var run_seed := 7
 	var out := "user://deep.png"
+	var plan := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("seed="):
 			run_seed = int(a.substr(5))
+		elif a.begins_with("plan="):
+			plan = a.substr(5)
 		elif a.begins_with("out="):
 			out = a.substr(4)
 	var gen := FirstCivGenerator.new()
@@ -46,5 +49,33 @@ func _ready() -> void:
 		img.set_pixelv(e["cell"], col)
 	img.set_pixelv(d["spawn"], Color(0, 1, 0))
 	img.resize(g.w * 4, g.h * 4, Image.INTERPOLATE_NEAREST)
-	img.save_png(out)
-	get_tree().quit(0)
+	var ok := img.save_png(out) == OK
+	if not plan.is_empty() and d.valid:
+		var file := FileAccess.open(plan, FileAccess.WRITE)
+		if file:
+			file.store_string(JSON.stringify(_survey(run_seed, d), "  "))
+			file.close()
+		else:
+			ok = false
+	get_tree().quit(0 if ok and d.valid else 1)
+
+
+## Machine-readable feet cells for plotting the real transit graph on a dump.
+func _survey(run_seed: int, d: Dictionary) -> Dictionary:
+	var stops := {}
+	for id: String in d.city.nodes:
+		var c: Vector2i = d.city.nodes[id].cell
+		stops[id] = {"x": c.x, "y": c.y}
+	for v in d.city.districts:
+		stops[v.id]["name"] = v.name
+		stops[v.id]["kind"] = v.kind
+	var links := []
+	for edge in d.city.links:
+		links.append({"from": edge.from, "to": edge.to, "kind": edge.kind,
+			"x0": edge.a.x, "x1": edge.b.x, "y": edge.a.y})
+	var valves := []
+	for c: Vector2i in d.power_route.consoles:
+		valves.append({"x": c.x, "y": c.y})
+	return {"seed": run_seed, "version": d.version, "name": d.city.name,
+		"stops": stops, "shafts": d.city.shafts, "links": links, "valves": valves,
+		"gate_s": d.dig_to_gate_s, "powered_s": d.power_route.seconds}

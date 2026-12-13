@@ -202,6 +202,20 @@ func _process(_d: float) -> void:
 			if lm.has("name"):
 				names.append(lm["name"])
 		print("VAULTS ", names, " furnished ", mine.data.get("furnished", 0))
+		for district in mine.data.get("city", {}).get("districts", []):
+			if district.kind != args.get("district", ""):
+				continue
+			var r: Rect2i = district.rect
+			var at := Vector2i(r.get_center().x - 3, r.end.y - 1)
+			for bridge in mine.data.bridges:
+				if bridge.id == district.id:
+					at = bridge.controls[0]
+			mine.player.global_position = Vector2((at.x + 0.5) * 16, (at.y + 1) * 16 - Player.HALF.y - 0.5)
+			mine.player.velocity = Vector2.ZERO
+			mine.player.invuln = 1e9
+			mine.camera.reset_smoothing()
+	if frame == 32 and mine and args.has("deploy"):
+		mine.player_interact(mine.player)
 	if frame == 20 and mine and args.has("runrelic") and mine.get("data") != null and not mine.data.get("run_relics", []).is_empty():
 		var rc: Vector2i = mine.data["run_relics"][int(args["runrelic"]) % mine.data["run_relics"].size()]["cell"]
 		mine.player.global_position = Vector2((rc.x - 2) * 16 + 8, (rc.y + 1) * 16 - Player.HALF.y - 0.5)
