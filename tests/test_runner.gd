@@ -37,6 +37,8 @@ func section(n: String) -> void:
 func _run() -> void:
 	var suite: String = args.get("suite", "all")
 	var t0 := Time.get_ticks_msec()
+	if suite == "stress":
+		await load("res://tests/structural.gd").run(self)
 	if suite == "world":
 		await load("res://tests/world_v4.gd").run(self)
 	if suite == "loading":

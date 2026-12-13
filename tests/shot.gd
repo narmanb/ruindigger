@@ -35,7 +35,13 @@ func _ready() -> void:
 		for k: String in Progress.slots:
 			if k != "":
 				Progress.explosives[k] = 3
-	if screen == "mission":
+	if screen == "practice":
+		Settings.path = "user://practice_shot.cfg"
+		Settings.set_value("structural_physics", int(args.get("stress", 2)))
+		await get_tree().process_frame
+		await Game.goto("title", true)
+		Game.start_practice()
+	elif screen == "mission":
 		for need: String in Balance.mission(String(args.get("mission", "lake"))).get("needs", {}).get("after", []):
 			if not Progress.mission_done(need):
 				Progress.missions_done.append(need)
@@ -78,6 +84,18 @@ func _process(_d: float) -> void:
 			physics_times.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 		previous_us = now
 	var mine: Node = Game.current
+	if args.has("cut") and mine.get("stage") == "practice":
+		var roof := RockPractice.FIRST
+		if frame >= int(args.cut):
+			if mine.grid.is_solid(roof.x, roof.y + 1):
+				mine.player.input_override = {"drill": true, "x": 1.0}
+			elif mine.player.global_position.x > (roof.x - 2) * Balance.CELL:
+				mine.player.input_override = {"x": -1.0}
+			else:
+				mine.player.input_override = {"x": 0.0}
+		if frame == target:
+			var stress: StructuralStress = mine.collapse.stress
+			print("PRACTICE mode=%d checks=%d warnings=%s drops=%d hp=%.1f" % [stress.level, stress.checks, stress.warnings, stress.dropped, mine.player.hp])
 	# allrelics=1: hold every run relic; cargo_open=1: show the cargo manifest
 	if frame == 15 and mine and mine.get("player") != null and args.has("allrelics"):
 		for info: Dictionary in Balance.RUN_RELICS:
@@ -261,6 +279,10 @@ func _process(_d: float) -> void:
 		elif mine.get("pause_menu") != null:
 			mine.pause_menu.open()
 			mine.pause_menu._settings()
+	if mine and args.has("stress_settings") and frame == 30:
+		for button in mine.find_children("*", "Button", true, false):
+			if button.text == "TRY ROCK STRESS":
+				button.grab_focus()
 	if mine and args.has("waterfall") and frame == 20:
 		var g: TerrainGrid = mine.grid
 		var ox := 22
@@ -571,6 +593,9 @@ func _process(_d: float) -> void:
 			physics_times.sort()
 			var p95 := mini(wall_times.size() - 1, int(wall_times.size() * 0.95))
 			print("GL software scene: frame median %.2f ms, p95 %.2f ms; physics median %.2f ms, p95 %.2f ms" % [wall_times[wall_times.size() / 2], wall_times[p95], physics_times[physics_times.size() / 2], physics_times[p95]])
+			if args.has("cut"):
+				var p99 := int(wall_times.size() * 0.99)
+				print("PRACTICE samples=%d wall p99 %.2f ms worst %.2f ms, physics p99 %.2f ms worst %.2f ms" % [wall_times.size(), wall_times[p99], wall_times.back(), physics_times[p99], physics_times.back()])
 			if mine and mine.has_method("water_diagnostics"):
 				print("WATER DIAGNOSTICS: ", mine.water_diagnostics(), "; total erosion calls: ", mine.erosion.total_edits)
 		if args.has("quench") and mine and mine.get("lava") != null:

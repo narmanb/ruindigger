@@ -7,7 +7,7 @@ Compatibility renderer), built Android-first (landscape) with keyboard and gamep
 support for desktop and handhelds such as the Retroid Pocket 5.
 
 You start at a dusk-lit surface outpost, take a contract, ride the lift into a
-seeded three-stratum mine, carve your own tunnels, crack ore seams, survive
+seeded five-zone mine, carve your own tunnels, crack ore seams, survive
 crawlers, sentries, gas pockets and crumbling ceilings, take the relic from a
 sealed ruin vault, then ride a lift out and spend the credits on upgrades.
 
@@ -46,6 +46,11 @@ SIL Open Font License fonts (see *Credits*).
   floor) and in underground lakes. Breach a pocket and the water floods your
   tunnels. Underwater you sink slowly, swim up with JUMP, and your drill cools
   faster.
+* **Rock stress** makes thin, damaged spans give way in stages. When a crack
+  grows from amber to orange, step clear or aim a bolt at it (B on keyboard).
+  Try the three roofs in **Title → Settings → Try Rock Stress** without
+  spending supplies. See [structural destruction](docs/structural-destruction.md)
+  for the Full, Lite and Classic settings.
 * **Basalt boulders** (the dark rock): a basalt mass of up to 36 cells that is
   neither attached to sediment (or any other anchoring rock) nor resting on
   something falls after a short shake. Hanging boulders on a thin sediment "neck"
@@ -128,6 +133,7 @@ missing result line. Use `GODOT=/path/to/godot`, `TEST_TIMEOUT=<s>` and
 | `ui` | touch controls never overlap each other or the HUD across 5 aspect ratios × 3 scales × 3 movement modes; d-pad maps 8 directions; floating stick spawns under the finger and only in its zone; two-finger move + jump; layout editor drags and resets; settings panel centred |
 | `gen` | 60 seeds, contracts rotating: dig-first guarantee via `DigCheck` (relic door reachable and the way back within the fairness budgets, both wing gates reachable, zero softlock traps), the Dustworks shaft walkable without digging, the bedrock shelf unbreakable except at its two gates, nothing placed in the bedrock between zones, every lift on a solid protected floor, the two wings measurably different, open standing spawn, no sealed pockets, protected alloy relic shell, crawlers never in rock and under the cap, no ore in protected cells, generated water at rest, no basalt starting unsupported, full-grid determinism, zero repair fallbacks; plus the v2 structure checks (no footprint overlaps, ≥4 archetypes, branches and loops, landmarks off the route, a contained Spore Veins water body, ore budget, no gas by the route, no crawler near spawn) |
 | `game` | live mine: player lands safely; drilling down removes the floor and the player drops into the hole; ore collected; the same cell never pays twice; collision rebuilt; blasts spare alloy and bedrock but clear sediment; rubble is telegraphed and never lands inside the player; the gas warning comes before the cloud and a blast ignites it; crawler investigates noise, chases on sight, never enters rock, loses interest, is stunned by rubble; sentry warns, fires, goes dormant, dies when its power module dies; upward drilling reaches the ceiling; the drill kills a crawler within a second, with at most one bite taken; cutting a boulder's neck drops it onto a crawler; a broken dam floods; a breached floodgate drains and the route survives with no new traps; a Rubble Ladder fills a shaft to the ceiling, builds partially when energy is short and costs nothing where a ladder already stands; the full-screen map pauses, clamps zoom and pan; camera zoom follows the setting; the player swims; extraction banks credits; a new run starts clean; death banks nothing; 900-frame random-input soak |
+| `stress` | practice and saves, load paths and warnings, bolts, boulders, ore, erosion, blasts, ladder and enemy hits, bounded bursts and post-collapse escape in all three V4 layouts |
 | `world` | V4 plan bounds, existing save compatibility, V2 fingerprints, both directions of each link, spring breaches and real player movement |
 | `loading`, `quit_loading` | worker parity, stale stage rejection and shutdown during generation |
 | `deep`, `fun`, `lava`, `physics` | deep stage, missions, modifiers and environmental simulation |
