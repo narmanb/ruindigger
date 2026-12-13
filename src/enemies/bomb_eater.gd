@@ -115,16 +115,11 @@ func _forage(delta: float) -> void:
 	if _scan_t <= 0.0:
 		_scan_t = 0.4
 		_bomb = _find_bomb()
-		if _bomb != null:
-			target_cell = grid.world_to_cell(_bomb.global_position)
-			if path.is_empty() or path[path.size() - 1] != target_cell:
-				_plan(target_cell)
 	if _bomb == null or not edible(_bomb):
 		_bomb = null
 		return
 	# a bomb comes before anything else, even a chase
-	state = S.INVESTIGATE
-	forget_t = Balance.CRAWLER_FORGET
+	_investigate(grid.world_to_cell(_bomb.global_position))
 	if _bomb.global_position.distance_to(global_position) <= Balance.EATER_GULP:
 		_swallow(_bomb)
 

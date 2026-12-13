@@ -33,15 +33,7 @@ func hit_rect() -> Rect2:
 func diggable(c: Vector2i) -> bool:
 	if not grid.in_bounds(c.x, c.y) or not Balance.BURROWER_DIG.has(grid.get_mat(c.x, c.y)):
 		return false
-	if grid.has_flag(c.x, c.y, Cell.F_PROTECTED) or grid.get_ore(c.x, c.y) != 0:
-		return false
-	if mine.has_method("is_anchored") and mine.is_anchored(c):
-		return false
-	# never open a way for water or lava
-	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-		if grid.get_water(c.x + d.x, c.y + d.y) > 0 or grid.get_lava(c.x + d.x, c.y + d.y) > 0:
-			return false
-	return true
+	return mine.enemy_can_dig(c)
 
 
 ## Open ground along a surface, as for a crawler.
@@ -60,12 +52,12 @@ func _begin_tunnel() -> void:
 
 func _wander() -> void:
 	var opts: Array[Vector2i] = []
-	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+	for d: Vector2i in GridPath.STEPS:
 		var n: Vector2i = cell + d
 		if open_walk(n) and (n - home).length() < 10:
 			opts.append(n)
 	if not opts.is_empty():
-		path = [opts[randi() % opts.size()]]
+		path = [opts[rng.randi() % opts.size()]]
 
 
 ## Blind: it feels you only when you are very close, through rock or not.

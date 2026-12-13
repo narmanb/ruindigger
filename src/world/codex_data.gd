@@ -8,7 +8,7 @@ const CAT_NAMES := {"creature": "CREATURES", "hazard": "HAZARDS", "explosive": "
 
 const CREATURES := [
 	{"id": "crawler", "name": "Burrow Crawler",
-		"text": "Clings to floors, walls and ceilings and goes wherever it hears noise: drilling, blasts and lures. Once it sees you it gives chase, and it will chew through soft sediment to reach you (never basalt).\n\nFalling rock and blasts stun it. Water drowns it. Without sight or fresh noise it loses interest after a while.\n\nTip: a lure pulls it off a chase. Lead it under loose rock or into a flooded hole."},
+		"text": "Clings to floors, walls and ceilings and goes wherever it hears noise: drilling, blasts and lures. Once it sees you it gives chase, and it will chew through soft sediment to reach you (never basalt).\n\nA gold V means it is returning to its nest. A cyan arrow means it is moving into a new tunnel. Twin chevrons signal flight from water, loose roofs or hungry fliers.\n\nLures pull it off a chase. Falling rock and blasts stun it. Trap it underwater and it drowns."},
 	{"id": "breaker", "name": "Breaker",
 		"text": "A heavier crawler that goes for the ground instead of you. When it sees you under a roof it braces and gnaws: dust rains over your head for a few seconds, then the roof comes down.\n\nWhile it gnaws it is planted and takes double damage. Bolted rock can't be gnawed, and a stun breaks its grip.\n\nFound in the Forgotten Engine and the Drowned Aqueducts."},
 	{"id": "sentry", "name": "Ruin Sentry",
@@ -16,7 +16,7 @@ const CREATURES := [
 	{"id": "brute", "name": "Shielded Brute",
 		"text": "A big, slow walker behind a tall front plate. Drill and blast damage from the front mostly glances off. Its back is soft, and it turns slowly.\n\nFalling rock, lava, gas and water ignore the plate. If it charges into rock it can't break, it stuns itself and the plate drops.\n\nIt smashes through soft rock, steps up one-cell ledges and falls off edges, but it can't climb."},
 	{"id": "flier", "name": "Flier",
-		"text": "A rare moth-drone. It hunts like a crawler, by sight, noise and lures, but it flies: shafts, caverns and open water don't stop it.\n\nIt's fragile and never tunnels."},
+		"text": "A rare moth-drone. It hunts like a crawler, by sight, noise and lures, but it flies: shafts, caverns and open water don't stop it.\n\nIt is fragile and never tunnels. A gold ring means it is hunting a healthy crawler. The ring fills just before it feeds. A red circle warns of a strike against you. Like crawlers, fliers flee floods and loose roofs."},
 	{"id": "burrower", "name": "Burrower",
 		"text": "A blind, armoured mole-worm. It hears drilling and blasts from twice as far as a crawler, and feels you through rock when you're close.\n\nRock is no shelter: it chews through sediment, rubble, cracked rock and basalt, leaving a tunnel. The rock cracks and spills dust before it breaks through. It won't dig alloy, bedrock, ore, gas sacs, or rock holding back water or lava.\n\nStay quiet and it loses you."},
 	{"id": "eater", "name": "Bomb-eater",

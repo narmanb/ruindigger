@@ -14,10 +14,17 @@ extends Node2D
 ##  STUNNED     hit by falling rubble or a blast -> stops for a few seconds.
 ##  Loses interest after CRAWLER_FORGET s with no sight and no fresh noise.
 
-enum S { PATROL, INVESTIGATE, CHASE, ATTACK, TUNNEL, STUNNED, DEAD }
+enum S { PATROL, INVESTIGATE, CHASE, ATTACK, TUNNEL, STUNNED, DEAD, FLEE }
 
 var mine: Node
 var grid: TerrainGrid
+var eco: Ecosystem
+var habitat: Habitat
+var rng := RandomNumberGenerator.new()
+var slot: int
+var species: String
+var chew_cd := 0.0
+var investigating := false
 var cell := Vector2i.ZERO
 var next_cell := Vector2i.ZERO
 var move_t := 1.0
@@ -60,6 +67,13 @@ func _ready() -> void:
 	cell = grid.world_to_cell(global_position)
 	next_cell = cell
 	home = cell
+	eco = mine.ecosystem
+	species = mine.codex_kind(self)
+	slot = eco.slots
+	eco.slots += 1
+	rng.seed = hash([mine.seed_value, home, slot, species])
+	if eco.ambient and species in ["crawler", "flier"]:
+		habitat = Habitat.new(self)
 	global_position = grid.cell_center(cell)
 	spr = Sprite2D.new()
 	spr.texture = load("res://assets/gen/crawler.png")
@@ -88,10 +102,8 @@ func hit_rect() -> Rect2:
 func walkable(c: Vector2i) -> bool:
 	if grid.is_solid(c.x, c.y) or not grid.in_bounds(c.x, c.y):
 		return false
-	for d in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
-		if grid.is_solid(c.x + d.x, c.y + d.y):
-			return true
-	return false
+	return grid.is_solid(c.x, c.y + 1) or grid.is_solid(c.x + 1, c.y) \
+		or grid.is_solid(c.x - 1, c.y) or grid.is_solid(c.x, c.y - 1)
 
 
 func _physics_process(delta: float) -> void:
@@ -108,6 +120,7 @@ func _physics_process(delta: float) -> void:
 		delta = _sleep_acc
 		_sleep_acc = 0.0
 	flash = maxf(0.0, flash - delta * 5.0)
+	chew_cd = maxf(0.0, chew_cd - delta)
 	attack_cd = maxf(0.0, attack_cd - delta)
 	hitstun = maxf(0.0, hitstun - delta)
 	if water_hurts and grid.get_water(cell.x, cell.y) >= Balance.WATER_MAX / 2:
@@ -116,12 +129,24 @@ func _physics_process(delta: float) -> void:
 		if state == S.DEAD:
 			return
 	anim_t += delta
-	if not walkable(cell) and grid.is_solid(cell.x, cell.y):
+	if grid.is_solid(cell.x, cell.y):
 		# terrain changed under us (rubble landed): pop to a free neighbour
 		_unstick()
 	elif _falls(delta):
 		_visual()
 		return
+	if asleep:
+		# Advance damage, falls and status clocks, never a distant search.
+		if state in [S.CHASE, S.INVESTIGATE, S.TUNNEL]:
+			forget_t -= delta
+			if forget_t <= 0.0:
+				state = S.PATROL
+				path.clear()
+		if state != S.STUNNED:
+			_current(delta)
+			return
+	if habitat and state != S.STUNNED:
+		habitat.sense()
 	match state:
 		S.STUNNED:
 			stun_t -= delta
@@ -131,16 +156,27 @@ func _physics_process(delta: float) -> void:
 			if _sees_player():
 				_alert()
 			elif _arrived():
-				_wander()
+				if habitat:
+					habitat.patrol()
+				else:
+					_wander()
 		S.INVESTIGATE:
 			if _sees_player():
 				_alert()
 			else:
 				forget_t -= delta
+				repath_t -= delta
 				if forget_t <= 0.0:
 					state = S.PATROL
+					path.clear()
 				elif _arrived():
-					if cell == target_cell or path.is_empty():
+					if investigating and repath_t <= 0.0:
+						if _plan(target_cell):
+							investigating = false
+							repath_t = Balance.CRAWLER_REPATH
+					# Pause to listen after an empty search. A stream of new
+					# sounds must not let early actors monopolise the budget.
+					if not investigating and repath_t <= 0.0 and (cell == target_cell or path.is_empty()):
 						state = S.PATROL
 		S.CHASE, S.TUNNEL:
 			if _sees_player():
@@ -153,11 +189,11 @@ func _physics_process(delta: float) -> void:
 				if forget_t <= 0.0:
 					state = S.INVESTIGATE
 					forget_t = 2.0
+					investigating = true
 			repath_t -= delta
-			if repath_t <= 0.0 and _arrived():
+			if state == S.CHASE and repath_t <= 0.0 and _arrived() and _plan(target_cell):
 				repath_t = Balance.CRAWLER_REPATH
-				_plan(target_cell)
-				if path.is_empty() and state == S.CHASE:
+				if path.is_empty() and chew_cd <= 0.0:
 					_begin_tunnel()
 			if state == S.TUNNEL:
 				_tunnel(delta)
@@ -169,6 +205,7 @@ func _physics_process(delta: float) -> void:
 			if windup > 0.0:
 				windup -= delta
 				if windup <= 0.0:
+					queue_redraw()
 					attack_cd = Balance.CRAWLER_ATTACK_COOLDOWN
 					if pl and not pl.dead and global_position.distance_to(pl.global_position) < 26.0 and hitstun <= 0.0:
 						pl.take_damage(bite, global_position, bite_name)
@@ -200,8 +237,7 @@ func _current(delta: float) -> void:
 	cell = n
 	next_cell = n
 	move_t = 1.0
-	path.clear()
-	repath_t = 0.0
+	_blocked()
 	windup = 0.0
 	global_position = grid.cell_center(n)
 
@@ -251,10 +287,12 @@ func _sees_player() -> bool:
 		return false
 	if d > Balance.DUST_CLOAK_NEAR * Balance.CELL and mine.has_method("cloaked") and mine.cloaked():
 		return false
-	return grid.line_clear(global_position, pl.global_position + Vector2(0, -4))
+	return eco.visible(global_position, pl.global_position + Vector2(0, -4))
 
 
 func _alert() -> void:
+	if habitat:
+		habitat.interrupt()
 	if state != S.CHASE:
 		Audio.play_at("crawler_alert", global_position, -2.0)
 	state = S.CHASE
@@ -264,28 +302,38 @@ func _alert() -> void:
 
 
 func hear(pos: Vector2, radius_cells: float) -> void:
-	if state in [S.DEAD, S.STUNNED, S.CHASE, S.TUNNEL]:
+	if state in [S.DEAD, S.STUNNED, S.CHASE, S.TUNNEL, S.FLEE]:
 		return
 	if pos.distance_to(global_position) <= radius_cells * Balance.CELL:
-		state = S.INVESTIGATE
-		forget_t = Balance.CRAWLER_FORGET + 2.0
-		target_cell = grid.world_to_cell(pos)
-		_plan(target_cell)
+		_investigate(grid.world_to_cell(pos))
 
 
-## A lure pinged nearby: drop everything (even a chase) and go to it.
-func lure(pos: Vector2) -> void:
-	if state in [S.DEAD, S.STUNNED]:
-		return
+## React immediately but coalesce repeated drilling while crossing a cell.
+func _investigate(goal: Vector2i) -> void:
+	if habitat:
+		habitat.interrupt()
+	if state != S.INVESTIGATE:
+		repath_t = 0.0
+		path.clear()
+		investigating = true
+	elif target_cell != goal or path.is_empty():
+		investigating = true
 	state = S.INVESTIGATE
+	if windup > 0.0:
+		queue_redraw()
+	windup = 0.0
 	forget_t = Balance.CRAWLER_FORGET + 2.0
-	target_cell = grid.world_to_cell(pos)
-	_plan(target_cell)
+	target_cell = goal
+
+
+func lure(pos: Vector2) -> void:
+	if state not in [S.DEAD, S.STUNNED, S.FLEE]:
+		_investigate(grid.world_to_cell(pos))
 
 
 func _wander() -> void:
 	var opts: Array[Vector2i] = []
-	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+	for d: Vector2i in GridPath.STEPS:
 		var n: Vector2i = cell + d
 		if walkable(n) and (n - home).length() < 10:
 			opts.append(n)
@@ -293,14 +341,14 @@ func _wander() -> void:
 		return
 	# prefer continuing forward along the surface
 	var fwd := cell + Vector2i(facing, 0)
-	if opts.has(fwd) and randf() < 0.7:
+	if opts.has(fwd) and rng.randf() < 0.7:
 		path = [fwd]
 	else:
-		path = [opts[randi() % opts.size()]]
+		path = [opts[rng.randi() % opts.size()]]
 
 
-func _plan(goal: Vector2i) -> void:
-	path = GridPath.find(grid, cell, goal, Balance.CRAWLER_PATH_RADIUS, walkable)
+func _plan(goal: Vector2i) -> bool:
+	return eco.plan(self, goal)
 
 
 ## The pathfinder stops at the first walkable cell near the goal, which can
@@ -331,20 +379,22 @@ func _begin_tunnel() -> void:
 	var to := grid.world_to_cell(pl.global_position) - cell
 	var step := Vector2i(signi(to.x), 0) if absi(to.x) >= absi(to.y) else Vector2i(0, signi(to.y))
 	var c := cell + step
-	if grid.get_mat(c.x, c.y) == Cell.SOFT and not grid.has_flag(c.x, c.y, Cell.F_PROTECTED) and grid.get_ore(c.x, c.y) == 0:
+	if grid.get_mat(c.x, c.y) == Cell.SOFT and mine.enemy_can_dig(c):
 		state = S.TUNNEL
 		tunnel_cell = c
 		tunnel_t = Balance.CRAWLER_TUNNEL_TIME
 
 
 func _tunnel(delta: float) -> void:
-	if tunnel_cell.x < 0 or grid.get_mat(tunnel_cell.x, tunnel_cell.y) != Cell.SOFT:
+	if tunnel_cell.x < 0 or grid.get_mat(tunnel_cell.x, tunnel_cell.y) != Cell.SOFT \
+			or not mine.enemy_can_dig(tunnel_cell) or cell.distance_squared_to(tunnel_cell) != 1:
 		state = S.CHASE
 		return
 	tunnel_t -= delta
 	if randf() < 0.2:
 		mine.fx.chips(grid.cell_center(tunnel_cell), Vector2(cell - tunnel_cell), Cell.debris_color(Cell.SOFT, grid.get_stratum(cell.x, cell.y)))
 	if tunnel_t <= 0.0:
+		chew_cd = Balance.ECO_CHEW_REST
 		mine.damage_cell(tunnel_cell, 99.0, 0, false, "crawler")
 		Audio.play_at("break_soft", grid.cell_center(tunnel_cell), -4.0)
 		path = [tunnel_cell]
@@ -354,39 +404,56 @@ func _tunnel(delta: float) -> void:
 
 ## Cells per second right now (subclasses may slow down, e.g. on a ladder).
 func move_speed() -> float:
-	return speed_chase if state in [S.CHASE, S.INVESTIGATE] else speed_patrol
+	return speed_chase if state in [S.CHASE, S.INVESTIGATE, S.FLEE] else speed_patrol
 
 
 func _step(delta: float) -> void:
 	var speed := move_speed()
 	if state in [S.STUNNED, S.TUNNEL] or hitstun > 0.0 or windup > 0.0:
 		speed = 0.0
+	if move_t < 1.0 and grid.is_solid(next_cell.x, next_cell.y):
+		next_cell = cell
+		move_t = 1.0
+		_blocked()
 	if move_t < 1.0:
 		move_t = minf(1.0, move_t + speed * delta)
 		if move_t >= 1.0:
 			cell = next_cell
+			if habitat and state == S.PATROL:
+				# Let wildlife reconsider moving prey and changing hazards.
+				global_position = grid.cell_center(cell)
+				return
 	# a chase is re-planned every CRAWLER_REPATH seconds: when a re-plan is
 	# due, wait at this cell for it instead of starting the next step of the
 	# old route (otherwise the route is only renewed once it runs out)
-	if state == S.CHASE and repath_t <= 0.0 and move_t >= 1.0:
+	if (state == S.CHASE or (state == S.INVESTIGATE and investigating)) and repath_t <= 0.0 and move_t >= 1.0:
 		pass
 	elif move_t >= 1.0 and not path.is_empty() and speed > 0.0:
 		var n: Vector2i = path.pop_front()
 		if n == cell:
-			return
-		if walkable(n) and (absi(n.x - cell.x) + absi(n.y - cell.y)) == 1:
+			_blocked()
+		elif walkable(n) and (absi(n.x - cell.x) + absi(n.y - cell.y)) == 1:
 			next_cell = n
 			move_t = 0.0
 			if n.x != cell.x:
 				facing = signi(n.x - cell.x)
+			if habitat and habitat.intent == Habitat.Intent.MOVE:
+				queue_redraw()
 		else:
-			path.clear()
+			_blocked()
 	var a := grid.cell_center(cell)
 	var b := grid.cell_center(next_cell)
 	global_position = a.lerp(b, move_t)
 
 
+func _blocked() -> void:
+	path.clear()
+	repath_t = 0.0
+	investigating = state == S.INVESTIGATE
+
+
 func _unstick() -> void:
+	_blocked()
 	for d in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1)]:
 		if not grid.is_solid(cell.x + d.x, cell.y + d.y):
 			cell += d
@@ -446,7 +513,7 @@ func hit(dmg: float, from: Vector2, knock: bool = true) -> void:
 		hitstun = Balance.DRILL_HITSTUN
 		windup = 0.0
 		_knockback(from)
-	if state == S.PATROL or state == S.INVESTIGATE:
+	if (state == S.PATROL or state == S.INVESTIGATE) and last_hit != "water":
 		_alert()
 	if hp <= 0.0:
 		die()
@@ -465,6 +532,8 @@ func _knockback(from: Vector2) -> void:
 
 
 func _draw() -> void:
+	if habitat and state in [S.PATROL, S.FLEE]:
+		habitat.draw()
 	if hp < max_hp and state != S.DEAD:
 		var w := 18.0
 		var f := clampf(hp / max_hp, 0.0, 1.0)
@@ -477,6 +546,10 @@ func _draw() -> void:
 func stun(t: float) -> void:
 	if state == S.DEAD:
 		return
+	if habitat:
+		habitat.interrupt()
+	windup = 0.0
+	queue_redraw()
 	state = S.STUNNED
 	stun_t = t
 	path.clear()
@@ -491,6 +564,8 @@ func crushed() -> void:
 
 
 func die() -> void:
+	if state == S.DEAD:
+		return
 	state = S.DEAD
 	Audio.play_at("crawler_die", global_position)
 	mine.fx.burst(global_position, Color(0.55, 0.5, 0.6), 14)

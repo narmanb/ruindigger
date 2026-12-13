@@ -85,7 +85,7 @@ func _sees() -> bool:
 	var e := _eye_pos()
 	if e.distance_to(pl.global_position) > Balance.SENTRY_RANGE * Balance.CELL:
 		return false
-	return grid.line_clear(e, pl.global_position + Vector2(0, -4))
+	return mine.ecosystem.visible(e, pl.global_position + Vector2(0, -4))
 
 
 func _physics_process(delta: float) -> void:
@@ -313,7 +313,7 @@ class Bolt extends Node2D:
 		var c: Vector2i = mine.grid.world_to_cell(global_position)
 		if mine.grid.is_solid(c.x, c.y):
 			var m: int = mine.grid.get_mat(c.x, c.y)
-			if m == Cell.SOFT or m == Cell.LOOSE:
+			if m in [Cell.SOFT, Cell.LOOSE] and mine.enemy_can_dig(c):
 				mine.damage_cell(c, 0.5, 0, false, "bolt")
 			_pop()
 			return

@@ -4,20 +4,26 @@ extends RefCounted
 ## per second per enemy; returns the cell sequence excluding the start.
 
 const MAX_NODES := 1600
+const STEPS := [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]
 
 
-static func find(g: TerrainGrid, start: Vector2i, goal: Vector2i, radius: int, ok: Callable) -> Array[Vector2i]:
+static func find(g: TerrainGrid, start: Vector2i, goal: Vector2i, radius: int, ok: Callable, exact := false) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	if start == goal:
 		return out
 	# if the goal itself is not walkable (player standing in mid-air), aim for the
 	# nearest walkable cell around it
 	var targets: Dictionary = {}
-	for dy in range(-2, 3):
-		for dx in range(-1, 2):
-			var t := goal + Vector2i(dx, dy)
-			if ok.call(t):
-				targets[t] = true
+	if exact:
+		if not ok.call(goal):
+			return out
+		targets[goal] = true
+	else:
+		for dy in range(-2, 3):
+			for dx in range(-1, 2):
+				var t := goal + Vector2i(dx, dy)
+				if ok.call(t):
+					targets[t] = true
 	if targets.is_empty():
 		return out
 	var came: Dictionary = {start: start}
@@ -30,7 +36,7 @@ static func find(g: TerrainGrid, start: Vector2i, goal: Vector2i, radius: int, o
 		if targets.has(c):
 			found = c
 			break
-		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		for d: Vector2i in STEPS:
 			var n: Vector2i = c + d
 			if came.has(n):
 				continue

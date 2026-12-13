@@ -677,6 +677,10 @@ class Collapse extends Node2D:
 	func owns(c: Vector2i) -> bool:
 		return pending.has(c) or _claimed.has(c) or _boulder_checks.has(c)
 
+	## Inspections reserve work but have not committed to a falling mass.
+	func warns(c: Vector2i) -> bool:
+		return pending.has(c) or _claimed.has(c) or stress.warnings.has(c)
+
 	func release_rubble(c: Vector2i, structural := false) -> void:
 		falling.append({"x": c.x, "y": c.y * 16.0, "vy": 0.0, "s": mine.grid.get_stratum(c.x, c.y), "stress": structural})
 

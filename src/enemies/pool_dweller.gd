@@ -11,7 +11,6 @@ var dry_limit := 4.0
 var last_pool := Vector2i(-1, -1)
 var speed_wet: Array = [2.0, 4.0]
 var speed_dry: Array = [1.0, 1.5]
-var _home_t := 0.0
 
 
 ## Does this cell hold enough of its fluid to swim in? (subclasses decide)
@@ -37,9 +36,11 @@ func walkable(c: Vector2i) -> bool:
 
 
 ## Swim (or crawl) right to the goal cell, not just near it.
-func _plan(goal: Vector2i) -> void:
-	super._plan(goal)
+func _plan(goal: Vector2i) -> bool:
+	if not super._plan(goal):
+		return false
 	_finish_approach(goal)
+	return true
 
 
 func _begin_tunnel() -> void:
@@ -49,13 +50,13 @@ func _begin_tunnel() -> void:
 func _wander() -> void:
 	var opts: Array[Vector2i] = []
 	var here := wet()
-	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+	for d: Vector2i in GridPath.STEPS:
 		var n: Vector2i = cell + d
 		# it does not leave its pool for no reason
 		if walkable(n) and (n - home).length() < 10 and (in_pool(n) or not here):
 			opts.append(n)
 	if not opts.is_empty():
-		path = [opts[randi() % opts.size()]]
+		path = [opts[rng.randi() % opts.size()]]
 
 
 func _physics_process(delta: float) -> void:
@@ -69,13 +70,7 @@ func _physics_process(delta: float) -> void:
 	_tune()
 	# out too long: forget the chase and go home
 	if parched() and state != S.STUNNED and last_pool.x >= 0 and not asleep:
-		state = S.INVESTIGATE
-		forget_t = Balance.CRAWLER_FORGET
-		target_cell = last_pool
-		_home_t -= delta
-		if _home_t <= 0.0 and _arrived():
-			_home_t = 0.5
-			_plan(last_pool)
+		_investigate(last_pool)
 	super._physics_process(delta)
 
 

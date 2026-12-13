@@ -34,6 +34,7 @@ var _water_fx_t := 0.0
 var _water_fx_cursor := 0
 var hud: Node
 var pause_menu: Node
+var ecosystem: Ecosystem
 var enemies: Array = []
 var lifts: Array = []
 var relic: Node2D
@@ -66,6 +67,7 @@ func _ready() -> void:
 	depth_offset = int(Game.run.get("depth_offset", 0))
 	grid = data["grid"]
 	_build_world()
+	ecosystem = Ecosystem.new(self)
 	_spawn_entities()
 	if gate and engine:
 		gate.powered = false      # the Thermal Engine decides
@@ -590,6 +592,7 @@ var _ladder_t := 0.0
 
 
 func _physics_process(delta: float) -> void:
+	ecosystem.advance()
 	_grow_ladders(delta)
 	_glutton_rattle(delta)
 	_dust_cloak(delta)
@@ -1658,6 +1661,18 @@ func _tick_anchors(delta: float) -> void:
 			collapse.anchor_released(c)
 
 
+## Rechecked at impact as a bolt, a deposit or a new fluid front can
+## invalidate even a recent route. Callers enforce their own material rules.
+func enemy_can_dig(c: Vector2i) -> bool:
+	if grid.has_flag(c.x, c.y, Cell.F_PROTECTED | Cell.F_WATER_SAFE | Cell.F_NO_RUBBLE) \
+			or grid.get_ore(c.x, c.y) != 0 or is_anchored(c):
+		return false
+	for d: Vector2i in Ecosystem.DIRECTIONS:
+		if grid.get_water(c.x + d.x, c.y + d.y) > 0 or grid.get_lava(c.x + d.x, c.y + d.y) > 0:
+			return false
+	return true
+
+
 ## Can a collapse, a tremor or a breaker take this cell?
 func breakable_support(c: Vector2i) -> bool:
 	if not grid.in_bounds(c.x, c.y) or grid.has_flag(c.x, c.y, Cell.F_PROTECTED) or is_anchored(c):
@@ -1669,12 +1684,12 @@ func breakable_support(c: Vector2i) -> bool:
 ## Loosen ground that has nothing under it any more, around a cut: soft
 ## ground slumps as rubble (after a short warning), hard rock goes to the
 ## boulder system as a falling mass. Returns how many cells were set to fall.
-func drop_unsupported(c: Vector2i, reach: Vector2i, warn: float) -> int:
+func drop_unsupported(c: Vector2i, reach: Vector2i, warn: float, enemy := false) -> int:
 	var n := 0
 	for y in range(c.y, c.y - reach.y - 1, -1):
 		for x in range(c.x - reach.x, c.x + reach.x + 1):
 			var cc := Vector2i(x, y)
-			if not breakable_support(cc) or grid.is_solid(x, y + 1):
+			if not breakable_support(cc) or grid.is_solid(x, y + 1) or (enemy and not enemy_can_dig(cc)):
 				continue
 			var m := grid.get_mat(x, y)
 			if m == Cell.HARD:

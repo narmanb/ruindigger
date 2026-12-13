@@ -33,9 +33,11 @@ func walkable(c: Vector2i) -> bool:
 
 
 ## Fliers finish their approach right to the goal cell (see Crawler).
-func _plan(goal: Vector2i) -> void:
-	super._plan(goal)
+func _plan(goal: Vector2i) -> bool:
+	if not super._plan(goal):
+		return false
 	_finish_approach(goal)
+	return true
 
 
 func _begin_tunnel() -> void:
@@ -44,12 +46,12 @@ func _begin_tunnel() -> void:
 
 func _wander() -> void:
 	var opts: Array[Vector2i] = []
-	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+	for d: Vector2i in GridPath.STEPS:
 		var n: Vector2i = cell + d
 		if walkable(n) and (n - home).length() < 8 and grid.get_water(n.x, n.y) == 0:
 			opts.append(n)
 	if not opts.is_empty():
-		path = [opts[randi() % opts.size()]]
+		path = [opts[rng.randi() % opts.size()]]
 
 
 func _visual() -> void:

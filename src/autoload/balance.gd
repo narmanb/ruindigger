@@ -491,6 +491,30 @@ const CRAWLER_CAP := 20
 const CRAWLER_FALL_STEP := 0.05      # s per cell while falling
 const CRAWLER_FALL_SAFE := 3         # a drop shorter than this many cells does no harm
 const CRAWLER_FALL_DAMAGE := 8.0     # per cell from there on (a long fall can kill)
+# One ecosystem per live mine. All schedules use simulation ticks, never wall time.
+const ECO_SEARCHES := 3              # BFS starts per physics tick, including escapes
+const ECO_ROUTES := 96
+const ECO_RAYS := 128
+const ECO_HISTORY := 32             # material edits retained for local invalidation
+const ECO_ROUTE_TICKS := 48
+const ECO_DYNAMIC_TICKS := 6        # swimming and burrowing depend on fluids
+const ECO_SENSOR_TICKS := 6
+const ECO_IDLE_TICKS := 30
+const ECO_ESCAPE_NODES := 40
+const ECO_ESCAPE_ROOF := 6
+const ECO_ESCAPE_RETRY := 12
+const ECO_NEST_RADIUS := 4
+const ECO_OPENINGS := 16
+const ECO_OPEN_TICKS := 720
+const ECO_MIGRATE_RANGE := 9
+const ECO_MIGRATE_REST := 900
+const ECO_HUNT_RANGE := 7
+const ECO_FEED_TICKS := 24
+const ECO_FED_TICKS := 1200
+const ECO_FEED_DAMAGE := 6.0
+const ECO_FLEE_TICKS := 90
+const ECO_CHEW_REST := 3.0
+
 
 # --- Shielded Brute: a big, slow walker behind a front plate ---
 const BRUTE_HP := 180.0

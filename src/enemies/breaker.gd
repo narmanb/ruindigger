@@ -58,7 +58,7 @@ func try_gnaw() -> bool:
 	var cells: Array[Vector2i] = []
 	for dx in range(-1, 2):
 		var c := Vector2i(pc.x + dx, roof)
-		if grid.is_solid(c.x, c.y) and mine.breakable_support(c):
+		if grid.is_solid(c.x, c.y) and mine.breakable_support(c) and mine.enemy_can_dig(c):
 			cells.append(c)
 	if cells.size() < 2:
 		return false
@@ -89,7 +89,7 @@ func _gnaw_step(delta: float) -> void:
 			Audio.play_at("hit_soft", global_position, -6.0, 0.2, 0.05)
 	# the bolted roof cannot be gnawed: give up on cells that got anchored
 	for c in gnaw_cells.duplicate():
-		if not mine.breakable_support(c) or not grid.is_solid(c.x, c.y):
+		if not mine.breakable_support(c) or not mine.enemy_can_dig(c) or not grid.is_solid(c.x, c.y):
 			gnaw_cells.erase(c)
 	if gnaw_cells.is_empty():
 		_stop()
@@ -102,12 +102,12 @@ func _gnaw_step(delta: float) -> void:
 
 func _drop() -> void:
 	for c in gnaw_cells:
-		if grid.is_solid(c.x, c.y) and mine.breakable_support(c):
+		if grid.is_solid(c.x, c.y) and mine.breakable_support(c) and mine.enemy_can_dig(c):
 			grid.set_mat(c.x, c.y, Cell.LOOSE)
 			mine.collapse.pending[c] = Balance.BREAKER_DROP_WARN
 	if not gnaw_cells.is_empty():
 		var mid: Vector2i = gnaw_cells[gnaw_cells.size() / 2]
-		mine.drop_unsupported(Vector2i(mid.x, mid.y - 1), Vector2i(2, 3), Balance.BREAKER_DROP_WARN + 0.3)
+		mine.drop_unsupported(Vector2i(mid.x, mid.y - 1), Vector2i(2, 3), Balance.BREAKER_DROP_WARN + 0.3, true)
 		Audio.play_at("rumble", grid.cell_center(mid), 0.0, 0.1, 0.2)
 		mine.shake(0.3)
 	gnaws += 1

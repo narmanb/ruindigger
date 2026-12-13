@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.25.0
+**Underground ecosystem**
+- Watch the signs over ordinary crawlers and fliers. Twin cyan chevrons mean danger nearby. Rising water and cracking roofs can send creatures running.
+- A gold V marks a crawler heading home. A cyan arrow marks a move into freshly opened rock. Drilling and lures can interrupt both.
+- Fliers with gold rings are hunting crawlers. A filled ring means a bite is coming. The red warning still means the creature is attacking you.
+
 ## 0.24.0
 **First Civilization**
 - Descend into the Hanging Gardens, Brass Kilns or Drowned Archive. Two main shafts link the wreck and gate. Break through damaged freight passages to cross between districts.

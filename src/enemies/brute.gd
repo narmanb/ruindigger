@@ -94,7 +94,7 @@ func _blocking(dir: int) -> Array[Vector2i]:
 
 func _smashable(c: Vector2i) -> bool:
 	var m := grid.get_mat(c.x, c.y)
-	return m in [Cell.SOFT, Cell.LOOSE, Cell.CRACKED, Cell.GAS] and not grid.has_flag(c.x, c.y, Cell.F_PROTECTED)
+	return m in [Cell.SOFT, Cell.LOOSE, Cell.CRACKED, Cell.GAS] and mine.enemy_can_dig(c)
 
 
 func _player_rect() -> Rect2:
@@ -111,7 +111,7 @@ func _sees_player() -> bool:
 		return false
 	if d > Balance.DUST_CLOAK_NEAR * Balance.CELL and mine.has_method("cloaked") and mine.cloaked():
 		return false
-	return grid.line_clear(global_position + Vector2(0, -HALF.y + 3.0), pl.global_position + Vector2(0, -4))
+	return mine.ecosystem.visible(global_position + Vector2(0, -HALF.y + 3.0), pl.global_position + Vector2(0, -4))
 
 
 ## Drilling and blasts draw it, like the crawlers.
