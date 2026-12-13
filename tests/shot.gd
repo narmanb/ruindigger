@@ -45,7 +45,7 @@ func _ready() -> void:
 		for need: String in Balance.mission(String(args.get("mission", "lake"))).get("needs", {}).get("after", []):
 			if not Progress.mission_done(need):
 				Progress.missions_done.append(need)
-		Game.start_mission.call_deferred(String(args.get("mission", "lake")))
+		Game.start_mission.call_deferred(String(args.get("mission", "lake")), int(args.get("seed", 0)))
 	elif screen == "mine":
 		Game.contract = Game.contract_offers[0]
 		Game.contract["seed"] = int(args.get("seed", "7"))
@@ -84,6 +84,15 @@ func _process(_d: float) -> void:
 			physics_times.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 		previous_us = now
 	var mine: Node = Game.current
+	if args.has("relay") and frame == 4:
+		mine._open_panel(mine._works_panel())
+	if args.has("pour") and frame == 6:
+		var rig: WorksRig = mine.works
+		for x in mine.data.witnesses[0].turns:
+			rig.use(x)
+		rig.use(WorksPlan.LAUNCH[1])
+		if args.has("bonus"):
+			mine.player.position.x = 46.5 * Balance.CELL
 	if args.has("wildlife") and frame == 24:
 		_wildlife(mine, args.wildlife)
 	if args.has("wildlife") and frame == target:

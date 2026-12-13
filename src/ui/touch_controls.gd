@@ -50,6 +50,7 @@ var bar_buttons: Array = [
 	{"name": "BOLT", "action": "bolt", "finger": -1, "count": "bolts", "per_run": "BOLTS_PER_RUN"},
 ]
 var _tab_finger := -1
+var _menu_open := false
 var show_bar := true          # the outpost has no gadgets: it turns the toolbar off
 
 
@@ -58,7 +59,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_two = _two_slots()
 	_diag = bool(Settings.get_value("touch_diag"))
-	buttons = default_buttons(_two, _diag)
+	buttons = _buttons_for_stage()
 	bar_open = bool(Settings.get_value("gadget_bar_open"))
 	bar_t = 1.0 if bar_open else 0.0
 	Settings.changed.connect(func() -> void:
@@ -109,7 +110,18 @@ static func layout_name(b: Dictionary) -> String:
 	return String(b.get("layout", b["action"]))
 
 
+## A finger on the terminal must never operate the controls behind it.
+func set_menu_open(open: bool) -> void:
+	_menu_open = open
+	_update_visible()
+
+
 func _update_visible() -> void:
+	if _menu_open:
+		if visible:
+			_release_all()
+		hide()
+		return
 	if edit_mode:
 		visible = true
 		return
@@ -194,6 +206,8 @@ func _hit(b: Dictionary, p: Vector2) -> bool:
 
 
 func _bar() -> Dictionary:
+	if not show_bar:
+		return {}
 	var top := INF
 	var right := -INF
 	for b in buttons:
@@ -236,6 +250,16 @@ static func move_rest_pos(sr: Rect2, radius: float, user_off: Vector2) -> Vector
 func float_zone() -> Rect2:
 	var vp := get_viewport_rect().size
 	return Rect2(0, 138, vp.x * 0.45, vp.y - 138)
+
+
+func _buttons_for_stage() -> Array:
+	var all := default_buttons(_two, _diag)
+	if mine and mine.get("works") and not edit_mode:
+		for button in all:
+			if button.action == "interact":
+				button.off = Vector2(-48, -36)
+				return [button]
+	return all
 
 
 func _button_visible(b: Dictionary) -> bool:
@@ -386,7 +410,7 @@ func _process(delta: float) -> void:
 		_release_all()
 		_two = _two_slots()
 		_diag = bool(Settings.get_value("touch_diag"))
-		buttons = default_buttons(_two, _diag)
+		buttons = _buttons_for_stage()
 		queue_redraw()
 	if mine and mine.player:
 		var it: Dictionary = mine.nearest_interactable(mine.player)

@@ -173,7 +173,7 @@ func goto(screen: String, instant: bool = false) -> void:
 	if screen == "mine":
 		# Only consume the packed supplies once a new dive has a valid map.
 		# An interrupted load costs nothing; descent continues the same run.
-		if run.get("stage") not in ["deep", "practice"]:
+		if run.get("stage") not in ["deep", "practice"] and not run.get("works_retry", false):
 			for kind: String in run.slots:
 				if kind != "":
 					Progress.explosives[kind] = 0
@@ -251,10 +251,24 @@ func start_run(go: bool = true) -> void:
 		goto("mine")
 
 
-## Start a mission from the outpost's MISSIONS terminal: a fixed map with its
-## own goal. It is a dive like any other (explosives, gadgets, hull, cargo),
-## but it has no contract, no orders besides its goal, and no relic.
-func start_mission(id: String) -> bool:
+## Fixed missions retain their published seeds. The Works accepts a replay seed.
+func start_mission(id: String, works_seed := 0) -> bool:
+	return _start_mission(id, works_seed, false)
+
+
+func retry_works() -> bool:
+	if _busy or current_name != "mine" or not current.get("works") or current.ending:
+		return false
+	# A retry can come from player movement. Stop the pour now and retire the
+	# body after move_and_slide has finished the current physics tick.
+	current.ending = true
+	current.set_physics_process(false)
+	current.set_process(false)
+	current.set_deferred("process_mode", Node.PROCESS_MODE_DISABLED)
+	return _start_mission(run.mission, run.seed, true)
+
+
+func _start_mission(id: String, works_seed: int, retry: bool) -> bool:
 	if _busy:
 		return false
 	var m := Balance.mission(id)
@@ -267,6 +281,15 @@ func start_mission(id: String) -> bool:
 	run["contract"] = {"id": "mission", "name": m["name"]}
 	run["modifiers"] = []
 	run["no_pressure"] = not bool(m.get("pressure", true))
+	if m.get("map") == "works":
+		if works_seed != 0:
+			run.seed = clampi(works_seed, 1, Balance.WORKS_SEED_MAX)
+		run.works_retry = retry
+		run.no_pressure = true
+		run.slots = ["", ""]
+		run.loadout = {}
+		for item in ["charges", "charges2", "bolts", "lures", "shears", "scaffold"]:
+			run[item] = 0
 	run["mission_fill"] = 0
 	run["orders"] = [{"kind": "mission", "goal": m["goal"], "text": m["goal"], "need": int(round(float(m["target"]) * 100.0)),
 		"have": 0, "done": false, "reward": int(m["reward"]) / (2 if Progress.mission_done(id) else 1)}]

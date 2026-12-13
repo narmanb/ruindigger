@@ -176,14 +176,14 @@ static func records_text() -> String:
 		"Longest dive: %s" % clock(int(st.get("longest_run", 0))),
 	]
 	var missions: Array = []
-	for m: Dictionary in Balance.MISSIONS:
+	for m: Dictionary in Balance.MISSIONS + Balance.WORKS:
 		var id := String(m["id"])
 		if Progress.mission_done(id):
 			var best := "fastest %s" % clock(int(Progress.mission_best[id])) if Progress.mission_best.has(id) else "done"
 			missions.append("%s: %s" % [String(m["name"]).capitalize(), best])
 	if not missions.is_empty():
 		lines.append("")
-		lines.append("Missions (%d / %d):" % [missions.size(), Balance.MISSIONS.size()])
+		lines.append("Missions (%d / %d):" % [missions.size(), Balance.MISSIONS.size() + Balance.WORKS.size()])
 		lines.append_array(missions)
 	var fc := found_counts()
 	lines.append("")

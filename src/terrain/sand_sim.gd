@@ -15,6 +15,7 @@ var water: WaterSim
 var active: Dictionary = {}
 var occupied: Callable = Callable()
 var budget_scale := 1.0
+var fixed_level := 0  # validated machinery uses a fixed, worker-safe schedule
 var steps := 0
 var moves := 0
 var instant := 0
@@ -135,7 +136,7 @@ func _move(a: int, b: int, px: int) -> void:
 
 
 func update(delta: float) -> void:
-	var lv := level()
+	var lv := fixed_level if fixed_level else level()
 	if lv == 0 or active.is_empty():
 		_acc = 0.0
 		return
@@ -152,7 +153,7 @@ func step() -> void:
 	if active.is_empty():
 		return
 	var t0 := Time.get_ticks_usec()
-	var lv := maxi(1, level())
+	var lv := fixed_level if fixed_level else maxi(1, level())
 	var cap := maxi(20, int(float(Balance.SAND_LEVELS[lv]["budget"]) * budget_scale))
 	var cells: Array = active.keys()
 	active = {}
@@ -205,6 +206,8 @@ func step() -> void:
 			_settle_now(extra[k])
 	steps += 1
 	last_us = Time.get_ticks_usec() - t0
+	if fixed_level:
+		return
 	if last_us > Balance.SAND_STEP_MAX_US:
 		budget_scale = maxf(0.25, budget_scale * 0.5)
 	else:

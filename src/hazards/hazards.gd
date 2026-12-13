@@ -644,6 +644,14 @@ class FractureMarks extends Node2D:
 ## (cracks + dust + rumble), then drop as falling rubble that stuns/damages
 ## whatever it lands on. Bounded: max falling count and per-trigger cascade.
 class Collapse extends Node2D:
+	signal rubble_landed(cell: Vector2i)
+
+	## Shared by falling debris and the worker's clear-shaft probe.
+	static func advance_piece(f: Dictionary, delta: float) -> int:
+		f.vy = minf(f.vy + 900.0 * delta, 420.0)
+		f.y += f.vy * delta
+		return floori((f.y + Balance.CELL) / Balance.CELL)
+
 	var mine: Node
 	var stress: StructuralStress
 	var pending: Dictionary = {}   # Vector2i -> time left
@@ -953,9 +961,8 @@ class Collapse extends Node2D:
 						g.set_mat(c.x, c.y, Cell.AIR, false)
 					release_rubble(c)
 		for f in falling.duplicate():
-			f["vy"] = minf(f["vy"] + 900.0 * delta, 420.0)
-			var ny: float = f["y"] + f["vy"] * delta
-			var below_cell := int(floor((ny + 16.0) / 16.0))
+			var below_cell := advance_piece(f, delta)
+			var ny: float = f.y
 			var rect := Rect2(f["x"] * 16 + 1, ny, 14, 16)
 			if not f.get("nodmg", false) and _hit_entities(rect):
 				falling.erase(f)
@@ -966,7 +973,6 @@ class Collapse extends Node2D:
 				falling.erase(f)
 				_land(f["x"], land_y, f["s"], f.get("stress", false))
 				continue
-			f["y"] = ny
 		queue_redraw()
 
 	func _hit_entities(rect: Rect2) -> bool:
@@ -1002,6 +1008,7 @@ class Collapse extends Node2D:
 			_shatter(r.get_center(), s)
 			return
 		landed += 1
+		rubble_landed.emit(Vector2i(x, y))
 		if mine.get("sand") != null and SandSim.enabled():
 			# the ceiling comes down as a heap of rubble that slumps into a pile
 			mine.spray_sand(Vector2i(x, y), Balance.SAND_RUBBLE_AMOUNT, 7, 45.0, 0.45)

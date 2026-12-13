@@ -33,6 +33,12 @@ SIL Open Font License fonts (see *Credits*).
 | Cargo manifest | I | Pause → CARGO MANIFEST | CARGO button below depth panel, or tap the cargo meter |
 | Pause / map | Esc, P / M, Tab | Start / Back | II button / tap the minimap |
 
+**Physics puzzles** are available from **Outpost → Missions → Relay Works**.
+Choose Twin Sluices, Sand Scales or Basalt Foundry. Walk to a wheel, use
+Interact to change it, then press either RUN switch. You can retry from Pause
+or use the west lift at any time. See the [Relay Works guide](docs/relay-works.md)
+for the optional pressure lock, replay seeds and validation commands.
+
 * **Drill** hits only the cells touching your body (with aim assist and corner
   brackets that show the targets). It builds **heat**; when the heat bar fills, the
   drill vents and locks until it has cooled to 35%. Drilling up reaches the
@@ -145,6 +151,7 @@ missing result line. Use `GODOT=/path/to/godot`, `TEST_TIMEOUT=<s>` and
 | `stress` | practice and saves, load paths and warnings, bolts, boulders, ore, erosion, blasts, ladder and enemy hits, bounded bursts and post-collapse escape in all three V4 layouts |
 | `world` | V4 plan bounds, existing save compatibility, V2 fingerprints, both directions of each link, spring breaches and real player movement |
 | `loading`, `quit_loading` | worker parity, stale stage rejection and shutdown during generation |
+| `works` | Generated proofs, both exact loads, wrong settings, real movement and touch controls, retries, pressure plates, extraction and save reload |
 | `eco` | Terrain edits, staggered pathfinding, replay, wildlife encounters, alarms and kill credit |
 | `city` | City plans and room placement, backup paths after ladder loss, player-controlled journeys through the plant to extraction, levers, finds and sealed caches |
 | `deep`, `fun`, `lava`, `physics` | deep stage, missions, modifiers and environmental simulation |
@@ -339,7 +346,7 @@ device:
 ## Known limitations
 * **No on-device testing yet.** Nothing has been measured on a phone or the RP5,
   including FPS, touch feel and thermals.
-* The 0.25.0 Android test build targets arm64 and uses a debug signing
+* The 0.26.0 Android test build targets arm64 and uses a debug signing
   key. An existing installation signed with a different key cannot update
   in place. Preserve saved progress before changing installations.
 * Crawler pathfinding is grid-based and deliberately simple. Crawlers can get

@@ -26,6 +26,8 @@ var pressure: WaterPressure
 # Only generation runs on fixed geometry. No scene consumes currents or
 # splash positions until Mine creates a fresh runtime sim.
 var _drops_rng: RandomNumberGenerator
+# A repeatable live pour still needs dynamic passability, grid signals and currents.
+var pour_rng: RandomNumberGenerator
 var _passable := PackedByteArray()
 
 
@@ -52,12 +54,16 @@ func _init(g: TerrainGrid, drops_rng: RandomNumberGenerator = null) -> void:
 # a different PCG draw count. Math::randf rounds to float32; RandomPCG::randd
 # uses a leading-zero exponent followed by two words of significand.
 func _unit() -> float:
+	if pour_rng:
+		return pour_rng.randf()
 	if not _drops_rng:
 		return randf()
 	return Vector2(float(_drops_rng.randi()) / 4294967296.0, 0).x
 
 
 func _range(low: float, high: float) -> float:
+	if pour_rng:
+		return pour_rng.randf_range(low, high)
 	if not _drops_rng:
 		return randf_range(low, high)
 	var exponent := _drops_rng.randi()

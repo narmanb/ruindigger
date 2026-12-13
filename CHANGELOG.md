@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.26.0
+**Relay Works**
+- Visit Missions in the outpost to try three seeded machines. Divert water, weigh sand or cast basalt with linked coolant valves.
+- Walk up to a wheel and use it to change the setting. Release the load from a RUN panel. You can restart the same layout or take the west lift home.
+- After restoring power, look beyond the east lift for a bonus chamber. Drop two rocks onto the marked pressure plates for extra credits.
+
 ## 0.25.0
 **Underground ecosystem**
 - Watch the signs over ordinary crawlers and fliers. Twin cyan chevrons mean danger nearby. Rising water and cracking roofs can send creatures running.

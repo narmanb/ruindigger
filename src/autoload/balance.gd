@@ -825,6 +825,26 @@ const MISSION_FILL_TICK := 0.25      # s between measurements of the lake bed
 const MISSION_FULL := 0.98           # share of a lake bed that counts as full (the top row never lies quite level); a mission's "full" overrides it
 const SAND_MISSION_LEVEL := 1        # missions built on sand keep Sand physics at least this high
 
+# The separate catalogue keeps saved fixed missions and replay ordering intact.
+const WORKS := [
+	{"id": "split", "map": "works", "name": "TWIN SLUICES", "short": "TANKS", "seed": 4317, "reward": 160,
+		"desc": "Route three tanks into two basins. Meet both minimum marks. A tank aimed at a SPILL chute wastes its water.",
+		"goal": "Fill both basins", "target": 1.0, "done_banner": "BASINS FULL"},
+	{"id": "weigh", "map": "works", "name": "SAND SCALES", "short": "SAND", "seed": 6721, "reward": 180, "fill": "sand",
+		"desc": "Select a combination of sand bins that adds up to the exact load. The scale trips if you drop too much.",
+		"goal": "Match the sand load", "target": 1.0, "done_banner": "SCALES BALANCED"},
+	{"id": "cast", "map": "works", "name": "BASALT FOUNDRY", "short": "CAST", "seed": 8371, "reward": 200,
+		"desc": "Cool every lava tray into a solid slab. Each wheel flips the coolant shutters marked on its plate. Get all three flowing together.",
+		"goal": "Cast all three slabs", "target": 1.0, "done_banner": "SLABS CAST"},
+]
+const WORKS_ATTEMPTS := 4
+const WORKS_TICKS := 420             # 7 seconds at the standard physics rate
+const WORKS_HOLD := 18               # stable result before powering the lift
+const WORKS_BONUS := 65
+const WORKS_DROP_TICKS := 150
+const WORKS_SEED_MAX := 999999
+const WORKS_SAND_LEVEL := 1
+
 # --- Contextual hints and the codex ------------------------------------------------
 const HINT_SHOW := 5.0               # s a hint stays up
 const HINT_GAP := 15.0               # s between hints
@@ -890,7 +910,7 @@ func hull(level: int) -> float:
 
 
 func mission(id: String) -> Dictionary:
-	for m: Dictionary in MISSIONS:
+	for m: Dictionary in MISSIONS + WORKS:
 		if m["id"] == id:
 			return m
 	return {}

@@ -22,6 +22,7 @@ var hints: HintStrip
 var _toast_t := 0.0
 var stations: Array = []   # {name, x, label}
 var panel: Control
+var touch: TouchControls
 var lifts: Array = []
 var relic = null
 var enemies: Array = []
@@ -246,7 +247,7 @@ func _build_ui() -> void:
 	hints.top = 66.0
 	ui_root.add_child(hints)
 	hints.hint("outpost")
-	var touch := TouchControls.new()
+	touch = TouchControls.new()
 	touch.mine = self
 	touch.show_bar = false
 	ui_root.add_child(touch)
@@ -364,6 +365,7 @@ func player_interact(pl: Player) -> void:
 func _open_panel(p: Control) -> void:
 	_close_panel()
 	panel = p
+	touch.set_menu_open(true)
 	player.controls_enabled = false
 	ui_root.add_child(p)
 	p.anchor_left = 0.5
@@ -392,6 +394,7 @@ func _close_panel() -> void:
 	if panel:
 		panel.queue_free()
 		panel = null
+		touch.set_menu_open(false)
 	player.controls_enabled = true
 
 
@@ -656,7 +659,59 @@ func _missions_panel() -> Control:
 			Audio.play("ui_deny"), 160)
 	start.disabled = not locks.is_empty()
 	go.add_child(start)
+	go.add_child(UIKit.button("RELAY WORKS", func() -> void: _open_panel(_works_panel()), 132))
 	go.add_child(UIKit.button("CLOSE", _close_panel, 110))
+	return fr[0]
+
+
+var _works_id := "split"
+var _works_number := 0
+
+
+func _works_panel() -> Control:
+	if _works_number == 0:
+		_works_number = randi_range(1, Balance.WORKS_SEED_MAX)
+	var fr := _frame("RELAY WORKS")
+	var v: VBoxContainer = fr[1]
+	var row := HBoxContainer.new()
+	v.add_child(row)
+	for entry: Dictionary in Balance.WORKS:
+		var id: String = entry.id
+		row.add_child(UIKit.button(("> " if id == _works_id else "") + entry.name, func() -> void:
+			_works_id = id
+			_open_panel(_works_panel()), 145))
+	var m := Balance.mission(_works_id)
+	var desc := UIKit.label(m.desc, 11)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.custom_minimum_size.x = 430
+	v.add_child(desc)
+	v.add_child(UIKit.label("Walk to each wheel and use TURN. Use either RUN switch to release.", 10))
+	v.add_child(UIKit.label("West lift always open. Retry from Pause. Packed supplies stay here.", 10, UIKit.MUTED))
+	var done := Progress.mission_done(_works_id)
+	v.add_child(UIKit.label("%d CR %s     +%d CR optional pressure lock" % [m.reward / (2 if done else 1),
+		"on repeat" if done else "first clear", Balance.WORKS_BONUS], 11, UIKit.TEAL))
+	var seed_row := HBoxContainer.new()
+	v.add_child(seed_row)
+	seed_row.add_child(UIKit.label("SEED ", 10, UIKit.AMBER, true))
+	var field := LineEdit.new()
+	field.text = str(_works_number)
+	field.max_length = 6
+	field.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+	field.custom_minimum_size.x = 82
+	seed_row.add_child(field)
+	seed_row.add_child(UIKit.button("NEW SEED", func() -> void:
+		_works_number = randi_range(1, Balance.WORKS_SEED_MAX)
+		field.text = str(_works_number)
+		field.text_changed.emit(field.text), 96))
+	var start := UIKit.button("START", func() -> void:
+		if not Game.start_mission(_works_id, _works_number):
+			Audio.play("ui_deny"), 102)
+	seed_row.add_child(start)
+	field.text_changed.connect(func(value: String) -> void:
+		start.disabled = not value.is_valid_int() or int(value) < 1
+		if not start.disabled:
+			_works_number = int(value))
+	seed_row.add_child(UIKit.button("BACK", func() -> void: _open_panel(_missions_panel()), 74))
 	return fr[0]
 
 

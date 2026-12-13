@@ -21,6 +21,8 @@ func _init(run: Dictionary) -> void:
 	contract = run.get("contract", {}).duplicate(true)
 	if stage == "mission":
 		mission = Balance.mission(run.get("mission", "")).duplicate(true)
+		if mission.get("map") == "works":
+			mission.seed = seed_value
 
 
 func matches(run: Dictionary) -> bool:
@@ -71,6 +73,8 @@ func _generate() -> Dictionary:
 
 
 static func mission_map(m: Dictionary) -> Dictionary:
+	if m.get("map") == "works":
+		return WorksPlan.generate(m.id, m.seed)
 	if String(m.get("map", "lake")) == "dock":
 		return DockGenerator.new().generate(m)
 	return LakeGenerator.new().generate(m)

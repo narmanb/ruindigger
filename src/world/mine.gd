@@ -22,8 +22,9 @@ var gas: Hazards.GasSystem
 var keepsakes: Array[ZoneKeepsake] = []
 var run_relics: Array[RunRelic] = []
 var collapse: Hazards.Collapse
+var works: WorksRig
 var water: WaterSim
-var lava: LavaSim                 # deep stage only (null where there is no lava)
+var lava: LavaSim                 # deep stage and Basalt Foundry
 var steam: SteamField
 var _burn_t := 0.0
 var _scald_t := 0.0
@@ -74,6 +75,13 @@ func _ready() -> void:
 	_spawn_player()
 	_spawn_roamers()
 	_spawn_water_props()
+	if data.has("works"):
+		works = WorksRig.new()
+		works.mine = self
+		add_child(works)
+		move_child(works, player.get_index())  # keep the digger in front of each console
+		_camera(0.0)
+		camera.reset_smoothing()
 	_build_ui()
 	compass = OreCompass.new()
 	compass.mine = self
@@ -91,6 +99,8 @@ func _ready() -> void:
 		shake(0.5)
 	elif stage == "practice":
 		toast("Drill the post. Step back.")
+	elif works:
+		Audio.play("lift_ding")
 	elif stage == "mission":
 		var mi := Balance.mission(String(Game.run.get("mission", "")))
 		Audio.play("lift_ding")
@@ -139,11 +149,13 @@ func _build_world() -> void:
 	SandSim.min_level = Balance.SAND_MISSION_LEVEL if stage == "mission" and mission_info().get("fill", "water") == "sand" else 0
 	sand = SandSim.new(grid, water)
 	sand.occupied = _cell_occupied
+	if data.has("works"):
+		WorksPlan.configure(water, sand, seed_value)
 	sand_drops = SandDrops.new()
 	sand_drops.sim = sand
 	sand_drops.grid = grid
 	add_child(sand_drops)
-	if stage == "deep":
+	if stage == "deep" or data.get("mission") == "cast":
 		steam = SteamField.new(grid)
 		lava = LavaSim.new(grid, water, steam)
 		for c in data.get("lava_keep_out", []):
@@ -172,6 +184,7 @@ func _build_world() -> void:
 	fx.setup(glow_root)
 	# foreground cables (in front of everything, parallax > 1)
 	var fore := Parallax2D.new()
+	fore.visible = not data.has("works")
 	fore.scroll_scale = Vector2(1.25, 1.1)
 	fore.repeat_size = Vector2(512, 256)
 	fore.repeat_times = 3
@@ -573,6 +586,8 @@ func _build_ui() -> void:
 	descent_prompt = load("res://src/ui/descent_prompt.gd").new()
 	descent_prompt.mine = self
 	add_child(descent_prompt)
+	if works:
+		return
 	hud.hints.busy = hints_busy
 	hud.hints.avoid = player_screen_rect
 	if stage == "practice":
@@ -599,6 +614,8 @@ func _physics_process(delta: float) -> void:
 	_dowse(delta)
 	_greedy_light()
 	Perf.physics_tick()
+	if works and works.state == WorksRig.READY:
+		return  # start every pour from the same simulation clock
 	var t0 := Time.get_ticks_usec()
 	if lava:
 		lava.update(delta)
@@ -627,6 +644,8 @@ func _physics_process(delta: float) -> void:
 			fx.splash(sp)
 			if randf() < 0.2:
 				Audio.play_at("step", sp, -14.0, 0.4, 0.05)
+	if works:
+		works.after_step()
 
 
 ## Is a player, enemy or prop in this cell? New rock must never form there.
@@ -796,15 +815,21 @@ func _process(delta: float) -> void:
 		if _alarm_t <= 0.0:
 			_alarm_t = 7.0
 			noise(player.global_position, 20.0)
-	_hints(delta)
+	if not works:
+		_hints(delta)
 
 
 func _apply_zoom() -> void:
 	var z: float = Settings.get_value("camera_zoom")
-	camera.zoom = Vector2(z, z)
+	camera.zoom = Vector2.ONE if data.has("works") else Vector2(z, z)
 
 
 func _camera(delta: float) -> void:
+	if works:
+		var shift := smoothstep(29.0, 42.0, player.position.x / C)
+		camera.global_position = Vector2(lerpf(21.5, 39.0, shift) * C, 184.0)
+		_rockfall_flush()
+		return
 	# look ahead in the direction of travel / drilling so a close camera never
 	# hides what is coming (eased, so turning around does not snap the view)
 	var view := get_viewport().get_visible_rect().size / camera.zoom
@@ -917,7 +942,7 @@ func _atmosphere(delta: float) -> void:
 	var mid := camera.get_screen_center_position() / C
 	var y := mid.y
 	var s := maxi(0, presented_zone)
-	var target: Color = AMBIENT[s]
+	var target: Color = Color(0.72, 0.72, 0.81) if works else AMBIENT[s]
 	var dark := float(Game.run.get("contract", {}).get("dark", 1.0))
 	if dark < 1.0:
 		target = Color(target.r * dark, target.g * dark, target.b * dark)
@@ -932,7 +957,7 @@ func _atmosphere(delta: float) -> void:
 	if s != current_stratum:
 		current_stratum = s
 		Audio.music(MUSIC[s])
-		if hud:
+		if hud and not works:
 			hud.banner(Balance.STRATUM_NAMES[s])
 		if stage != "mission":
 			codex_unlock("zone:%d" % s, _hint_t > 2.0)    # the zone you start in opens quietly
@@ -2020,6 +2045,11 @@ func spawn_crawler(cell: Vector2i, breaker: bool = false) -> Crawler:
 	return cr
 
 
+func refresh_orders() -> void:
+	_orders_t = 0.0
+	_update_orders(0.0)
+
+
 func _update_orders(delta: float) -> void:
 	_orders_t -= delta
 	if _orders_t > 0.0:
@@ -2043,6 +2073,8 @@ func mission_info() -> Dictionary:
 ## How full the mission's bed is (water in a lake bed, sand in the dock pit),
 ## in whole percent (0..100).
 func mission_fill() -> int:
+	if works:
+		return 100 if works.state == WorksRig.WON else mini(99, WorksPlan.progress(works.plan, works.held))
 	if not data.has("bed") or int(data.get("bed_capacity", 0)) <= 0:
 		return 0
 	var sand_fill := String(mission_info().get("fill", "water")) == "sand"
@@ -2062,6 +2094,8 @@ func _mission_goal_met(o: Dictionary) -> void:
 			l.unlock()
 	Audio.play("relic")
 	shake(0.3)
+	if works:
+		return  # persistent readout on the rig
 	var mi := mission_info()
 	if hud:
 		hud.banner(String(mi.get("done_banner", "LAKE FILLED")))
@@ -2086,6 +2120,10 @@ func _on_cell_changed(x: int, y: int, old_m: int, new_m: int) -> void:
 # Interaction & run end
 func nearest_interactable(pl: Player) -> Dictionary:
 	var pc := pl.global_position
+	if works:
+		var control := works.nearby(pc)
+		if not control.is_empty():
+			return control
 	for l in lifts:
 		if l.global_position.distance_to(pc + Vector2(0, 13)) < 26.0:
 			return {"kind": "lift", "node": l, "label": "EXTRACT" if l.active else ("NO POWER" if l.locked else "ACTIVATE")}
@@ -2118,10 +2156,14 @@ func player_interact(pl: Player) -> void:
 	if ending:
 		return
 	if it.is_empty():
+		if works:
+			return
 		# nothing to use here: throw a lure instead
 		pl.throw_lure()
 		return
 	match it["kind"]:
+		"works":
+			works.use(it.x)
 		"find":
 			it["node"].take()
 		"run_relic":
@@ -2141,7 +2183,9 @@ func player_interact(pl: Player) -> void:
 		"lift":
 			var l: Entities.Lift = it["node"]
 			if l.locked:
-				if mission_info().has("locked_toast"):
+				if works:
+					toast("Power the machine first. The west lift is always open.")
+				elif mission_info().has("locked_toast"):
 					toast(String(mission_info()["locked_toast"]) % mission_fill())
 				else:
 					toast("NO POWER - fill the lake bed to %d%% first (now %d%%)" % [int(round(float(data.get("bed_target", 0.6)) * 100.0)), mission_fill()])

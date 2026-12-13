@@ -129,6 +129,16 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_apply_safe_area)
 	touch = TouchControls.new()
 	touch.mine = mine
+	if mine.get("works"):
+		for widget in [diag, cargo_btn, mframe, minimap, depth_panel, orders_panel]:
+			widget.hide()
+		touch.show_bar = false
+		var header := WorksRig.Readout.new()
+		header.rig = mine.works
+		header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panels.add_child(header)
+		header.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		header.offset_bottom = 34
 	root.add_child(touch)
 
 
