@@ -375,6 +375,9 @@ func _open_panel(p: Control) -> void:
 	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	p.grow_vertical = Control.GROW_DIRECTION_BOTH
 	await get_tree().process_frame
+	# A touch or cancel action can replace the panel before layout finishes.
+	if not is_instance_valid(p) or panel != p:
+		return
 	var btn := _first_button(p)
 	if btn:
 		btn.grab_focus()

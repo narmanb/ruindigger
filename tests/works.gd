@@ -111,6 +111,12 @@ static func _terminal(t: Node) -> Node:
 	Settings.values.touch_mode = 1
 	await Game.goto("outpost", true)
 	var hub: Node = Game.current
+	# Back during the same frame, before the pending focus callback runs.
+	hub._open_panel(hub._works_panel())
+	hub._close_panel()
+	await t.get_tree().process_frame
+	await t.get_tree().process_frame
+	t.check(hub.panel == null and hub.touch.visible and hub.player.controls_enabled, "rapid back cancels pending focus and restores movement")
 	await hub._open_panel(hub._missions_panel())
 	var start := _button(hub.panel, "RELAY WORKS")
 	t.check(start != null, "separate terminal entry from fixed missions")
