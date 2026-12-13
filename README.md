@@ -42,6 +42,11 @@ SIL Open Font License fonts (see *Credits*).
   drill hit staggers and shoves a crawler, cancelling its bite. Crawlers rear up
   with a red ring for 0.4 s before biting, so either back off or keep drilling.
   They also hate water, and falling basalt crushes them.
+* **Wildlife** gives away changes in the mine. Twin cyan chevrons mean a
+  creature is fleeing. Watch the ceiling and the water. A gold V marks a
+  return to the nest, and a cyan arrow marks a move into a fresh tunnel.
+  A flier with a gold ring is hunting a crawler. See the
+  [field guide](docs/underground-ecosystem.md) for tactics and replay tools.
 * **Water** sits in sealed flooded pockets (often with cobalt or aetherite on the
   floor) and in underground lakes. Breach a pocket and the water floods your
   tunnels. Underwater you sink slowly, swim up with JUMP, and your drill cools
@@ -140,6 +145,7 @@ missing result line. Use `GODOT=/path/to/godot`, `TEST_TIMEOUT=<s>` and
 | `stress` | practice and saves, load paths and warnings, bolts, boulders, ore, erosion, blasts, ladder and enemy hits, bounded bursts and post-collapse escape in all three V4 layouts |
 | `world` | V4 plan bounds, existing save compatibility, V2 fingerprints, both directions of each link, spring breaches and real player movement |
 | `loading`, `quit_loading` | worker parity, stale stage rejection and shutdown during generation |
+| `eco` | Terrain edits, staggered pathfinding, replay, wildlife encounters, alarms and kill credit |
 | `city` | City plans and room placement, backup paths after ladder loss, player-controlled journeys through the plant to extraction, levers, finds and sealed caches |
 | `deep`, `fun`, `lava`, `physics` | deep stage, missions, modifiers and environmental simulation |
 
@@ -333,7 +339,7 @@ device:
 ## Known limitations
 * **No on-device testing yet.** Nothing has been measured on a phone or the RP5,
   including FPS, touch feel and thermals.
-* The 0.24.0 Android test build targets arm64 and uses a debug signing
+* The 0.25.0 Android test build targets arm64 and uses a debug signing
   key. An existing installation signed with a different key cannot update
   in place. Preserve saved progress before changing installations.
 * Crawler pathfinding is grid-based and deliberately simple. Crawlers can get

@@ -37,6 +37,8 @@ func section(n: String) -> void:
 func _run() -> void:
 	var suite: String = args.get("suite", "all")
 	var t0 := Time.get_ticks_msec()
+	if suite == "eco":
+		await load("res://tests/ecosystem.gd").run(self)
 	if suite == "city":
 		await load("res://tests/city.gd").run(self)
 	if suite == "stress":

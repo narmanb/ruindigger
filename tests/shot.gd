@@ -84,6 +84,11 @@ func _process(_d: float) -> void:
 			physics_times.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 		previous_us = now
 	var mine: Node = Game.current
+	if args.has("wildlife") and frame == 24:
+		_wildlife(mine, args.wildlife)
+	if args.has("wildlife") and frame == target:
+		for e: Crawler in mine.enemies:
+			print("WILDLIFE ", e.species, " ", Habitat.Intent.keys()[e.habitat.intent], " ", e.cell)
 	if args.has("cut") and mine.get("stage") == "practice":
 		var roof := RockPractice.FIRST
 		if frame >= int(args.cut):
@@ -617,3 +622,45 @@ func _process(_d: float) -> void:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(args.get("out", "/tmp/claude-0/shot.png"))
 		get_tree().quit()
+
+
+## Staged sightlines for checking intent glyphs at handheld scale. The
+## creatures decide what to do through their normal physics updates.
+func _wildlife(m: Node, scene: String) -> void:
+	var g: TerrainGrid = m.grid
+	var floor_cell: Vector2i = m.data.spawn + Vector2i(0, 12)
+	for e in m.enemies:
+		if is_instance_valid(e):
+			e.queue_free()
+	m.enemies.clear()
+	for dx in range(-10, 15):
+		for dy in range(-5, 2):
+			var c := floor_cell + Vector2i(dx, dy)
+			g.set_flag(c.x, c.y, Cell.F_PROTECTED | Cell.F_WATER_SAFE | Cell.F_NO_RUBBLE, false)
+			g.set_mat(c.x, c.y, Cell.HARD if dy in [-5, 1] else Cell.AIR, true)
+			g.set_water(c.x, c.y, 0)
+	m.ecosystem.openings.clear()
+	m.player.global_position = g.cell_center(floor_cell) + Vector2(0, 7.5 - Player.HALF.y)
+	m.player.invuln = 1e9
+	m.player.input_override = {"x": 0.0}
+	m.cloak_t = 3.0
+	m.camera.global_position = m.player.global_position
+	m.camera.reset_smoothing()
+	var guard: Crawler = m.spawn_crawler(floor_cell + Vector2i(-5, 0))
+	guard.habitat.guard = true
+	guard.home = floor_cell + Vector2i(-9, 0)
+	guard.habitat.idle_due = 0
+	var rover: Crawler = m.spawn_crawler(floor_cell + Vector2i(5, 0))
+	rover.habitat.guard = false
+	rover.habitat.idle_due = 0
+	if scene == "move":
+		var cut := floor_cell + Vector2i(11, 0)
+		g.set_mat(cut.x, cut.y, Cell.SOFT)
+		m.damage_cell(cut, 99.0, 0, false, "drill")
+	else:
+		var roof := guard.cell + Vector2i(0, -5)
+		g.set_mat(roof.x, roof.y, Cell.LOOSE)
+		m.collapse.pending[roof] = 1.5
+		guard.habitat.danger_due = 0
+		var f: Flier = m.spawn_flier(rover.cell + Vector2i(1, -1))
+		f.habitat.idle_due = 0

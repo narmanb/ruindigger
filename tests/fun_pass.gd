@@ -1506,7 +1506,8 @@ static func _roofed_room(mine: Node, pc: Vector2i) -> Array[Vector2i]:
 	var roof: Array[Vector2i] = []
 	for x in range(pc.x - 1, pc.x + 12):
 		for y in range(pc.y - 8, pc.y + 2):
-			g.set_flag(x, y, Cell.F_PROTECTED | Cell.F_NO_RUBBLE, false)
+			g.set_flag(x, y, Cell.F_PROTECTED | Cell.F_NO_RUBBLE | Cell.F_WATER_SAFE, false)
+			g.ore[g.idx(x, y)] = 0
 			g.set_water(x, y, 0)
 			if y == pc.y + 1 or x == pc.x - 1 or x == pc.x + 11:
 				g.set_mat(x, y, Cell.HARD)
@@ -1751,6 +1752,8 @@ static func roamers(t: Node) -> void:
 		mine.enemies.erase(fc)
 	# --- its charge: through sediment, but basalt stuns it ---
 	for y in range(pc.y - 5, pc.y + 1):
+		g.set_flag(pc.x + 9, y, Cell.F_NO_RUBBLE | Cell.F_WATER_SAFE, false)
+		g.ore[g.idx(pc.x + 9, y)] = 0
 		g.set_mat(pc.x + 9, y, Cell.SOFT)
 		g.set_mat(pc.x + 14, y, Cell.HARD)
 		g.set_mat(pc.x + 15, y, Cell.HARD)
@@ -1778,6 +1781,9 @@ static func roamers(t: Node) -> void:
 	for x in range(pc.x + 4, pc.x + 7):
 		g.set_mat(x, pc.y, Cell.HARD)       # a one-cell step up
 	for y in range(pc.y - 5, pc.y + 1):
+		# A new unprotected wall, independent of the generated lift flags.
+		g.set_flag(pc.x + 3, y, Cell.F_NO_RUBBLE | Cell.F_WATER_SAFE, false)
+		g.ore[g.idx(pc.x + 3, y)] = 0
 		g.set_mat(pc.x + 3, y, Cell.SOFT)   # and a sediment wall at the far end of the ledge
 	var b4: Brute = mine.spawn_brute(Vector2i(pc.x + 10, pc.y))
 	b4.facing = -1
@@ -1887,6 +1893,15 @@ static func roamers_b(t: Node) -> void:
 	var bw: Burrower = mine.spawn_kin("burrower", Vector2i(pc.x + 13, pc.y))
 	var cw: Crawler = mine.spawn_crawler(Vector2i(pc.x + 15, pc.y))
 	await t._frames(2)
+	# The artificial wall replaces part of the reserved spawn platform.
+	# Check the guard first, then make a plain basalt wall for the chase.
+	var edge := Vector2i(pc.x + 10, pc.y)
+	print("Basalt fixture inherited flags ", g.get_flags(edge.x, edge.y))
+	g.set_flag(edge.x, edge.y, Cell.F_WATER_SAFE)
+	t.check(not bw.diggable(edge), "a burrower leaves reserved route supports intact")
+	for x in range(pc.x + 6, pc.x + 11):
+		for y in range(pc.y - 8, pc.y + 1):
+			g.set_flag(x, y, Cell.F_NO_RUBBLE | Cell.F_WATER_SAFE, false)
 	t.check(bw.diggable(Vector2i(pc.x + 10, pc.y)) and bw.walkable(Vector2i(pc.x + 10, pc.y)) and not cw.walkable(Vector2i(pc.x + 10, pc.y)), "basalt is a way through for a burrower, not for a crawler")
 	g.set_mat(pc.x + 20, pc.y - 3, Cell.ALLOY)
 	g.set_mat(pc.x + 21, pc.y - 3, Cell.SOFT)
