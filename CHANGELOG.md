@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.26.4
+**Android performance validation**
+- Carry forward the water, lava and simulation optimizations from builds 42–44.
+- Include renderer, live water, platform and cargo checks in the standard regression run.
+
 ## 0.26.3
 **Water and lava visuals**
 - Water follows sand piles and bends over ledges. Falling streams meet the receiving pool without jumping back up when a drop lands.

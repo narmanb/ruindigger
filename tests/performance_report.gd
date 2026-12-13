@@ -1,6 +1,7 @@
 extends Node
 ## Run with --fixed-fps 60. Use actual wall intervals, never simulated delta,
 ## for the host comparison. No per-frame disk writes in the measured loop.
+## Repeat with -- low_effects=1 and compare the end-state hashes by scenario.
 const SEED := 572950
 const DT := 1.0 / 60.0
 const N := 240
@@ -15,7 +16,7 @@ func _ready() -> void:
 	Settings.values.camera_zoom = 1.4
 	Settings.values.sand_physics = 2
 	Settings.values.structural_physics = 2
-	Settings.values.low_effects = false
+	Settings.values.low_effects = "low_effects=1" in OS.get_cmdline_user_args()
 	_run.call_deferred()
 
 
@@ -33,7 +34,7 @@ func _record(label: String, samples: Array[int], counters: Dictionary) -> void:
 	var sorted := samples.duplicate()
 	sorted.sort()
 	var n := samples.size()
-	var report := {"scenario": label, "n": n, "seed": SEED, "elapsed_us": samples,
+	var report := {"scenario": label, "low_effects": Settings.low_effects(), "n": n, "seed": SEED, "elapsed_us": samples,
 		"median_us": sorted[ceili(n * 0.50) - 1], "p95_us": sorted[ceili(n * 0.95) - 1],
 		"p99_us": sorted[ceili(n * 0.99) - 1], "max_us": sorted.back(), "counters": counters}
 	print("PROFILE ", JSON.stringify(report))
@@ -144,6 +145,15 @@ func _scene(label: String) -> void:
 		times.append(end - begin)
 		begin = end
 	counters.end_bytes = OS.get_static_memory_usage()
+	# Hash outside the timed window. This catches quality settings changing
+	# terrain or airborne liquid even if a puzzle still reports success.
+	var grid: TerrainGrid = m.grid
+	var water: WaterSim = m.water
+	var digest := HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	digest.update(var_to_bytes([grid.mat, grid.hp, grid.ore, grid.water, grid.lava, grid.sand,
+			water.drop_pos, water.drop_vel, water.drop_src, water.drop_vol]))
+	counters.terrain_sha256 = digest.finish().hex_encode()
 	counters.enemies = m.enemies.size()
 	counters.edits = m.grid.edits - changes
 	counters.rebuilds = m.view.collision_rebuilds - collisions

@@ -9,13 +9,16 @@ LOG_DIR="${LOG_DIR:-build/test-logs}"
 mkdir -p "$LOG_DIR"
 
 echo "== import"
-timeout "$TIMEOUT" "$GODOT" --headless --import > "$LOG_DIR/import.log" 2>&1
+if ! timeout "$TIMEOUT" "$GODOT" --headless --import > "$LOG_DIR/import.log" 2>&1; then
+  echo "import failed or timed out, see $LOG_DIR/import.log"
+  exit 1
+fi
 if grep -E "SCRIPT ERROR|Parse Error" "$LOG_DIR/import.log"; then
   echo "import reported script errors"; exit 1
 fi
 
 status=0
-for suite in terrain physics save ui gen game lava deep fun loading quit_loading world stress city eco works; do
+for suite in terrain physics fluid_visuals save ui gen game lava deep fun loading quit_loading world stress city eco works water_live structures cargo; do
   log="$LOG_DIR/$suite.log"
   timeout "$TIMEOUT" "$GODOT" --headless res://tests/test_runner.tscn -- suite="$suite" seeds="${SEEDS:-60}" > "$log" 2>&1
   code=$?
