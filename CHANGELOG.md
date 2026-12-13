@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.0
+**First Civilization**
+- Descend into the Hanging Gardens, Brass Kilns or Drowned Archive. Two main shafts link the wreck and gate. Break through damaged freight passages to cross between districts.
+- Look above the streets for cracked seals, mineral seams and supply caches. The Shrine of Dawn holds First Light.
+- Use the striped bridge controls beside cooling pools and hot pits. Follow the plant signs and open both valves to power the Transit Gate.
+
 ## 0.23.0
 **Structural destruction**
 - Undercut a thin roof and you may see cracks grow along the weakest section. Watch for dust, move clear or use an anchor bolt before the rock falls.

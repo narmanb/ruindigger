@@ -32,6 +32,8 @@ const CYAN := Color(0.43, 0.95, 0.82)
 const EMBER := Color(1.0, 0.55, 0.2)
 const RED := Color(1.0, 0.3, 0.22)
 const ANIMATED := ["furnace", "conduit", "lift_wreck", "signal", "shelves", "pylon", "cables", "husk", "junction", "colossus"]
+const RELIEFS := ["alcoves", "trellis", "observatory", "impeller", "bellows", "clock", "codex", "sundial"]
+const RELIEF_TEX := preload("res://assets/gen/first_city.png")
 const GLOW_TEX := preload("res://assets/gen/glow.png")
 
 
@@ -179,7 +181,43 @@ func _draw() -> void:
 	draw_set_transform_matrix(_base)
 	var W := w * C
 	var H := h * C
+	var slot := RELIEFS.find(kind)
+	if slot >= 0:
+		var src := Rect2(slot % 4 * 96, slot / 4 * 96, 96, 96)
+		draw_texture_rect_region(RELIEF_TEX, Rect2(0, -H, W, H), src)
+		if variant == 1:
+			for x in [19, 60]:
+				var p := Vector2(x, H * 0.72)
+				for step in [Vector2(6, -8), Vector2(-3, -5), Vector2(9, -7)]:
+					_line(p, p + step, Color("222229"), 2)
+					p += step
+		return
 	match kind:
+		"gallery":
+			for j in range(8, int(W) - 5, 19):
+				_r(j - 6, 0, 14, 30, STONE_D)
+				_circ(Vector2(j + 1, 30), 7, BRONZE)
+				_r(j - 4, 3, 10, 27, DARK)
+				_circ(Vector2(j + 1, 30), 5, DARK)
+				if j != 27 or variant == 0:
+					_r(j - 2, 8, 5, 19, PATINA)
+					_r(j - 2, 25, 4, 2, BRONZE_L)
+				_r(j - 7, 0, 16, 3, BRONZE)
+		"hoist":
+			for x in [3, int(W) - 6]:
+				_r(x, 0, 3, H, DARK)
+				_r(x, 0, 1, H, BRONZE)
+			for j in range(0, int(H), 32):
+				_line(Vector2(4, j), Vector2(W - 5, mini(j + 32, int(H))), STONE_D, 2)
+				_r(2, j, W - 4, 3, DARK)
+				_r(2, j, W - 4, 1, BRONZE)
+		"dais":
+			for i in range(3):
+				_r(i * 6, i * 4, W - i * 12, 4, BRONZE_D)
+				_r(i * 6, i * 4 + 3, W - i * 12, 1, BRONZE_L)
+			for x in [10, int(W) - 15]:
+				_r(x, 8, 5, 22, STONE_D)
+				_r(x - 2, 28, 9, 3, BRONZE_L)
 		"colossus": _draw_colossus(W, H)
 		"fallen_head": _draw_fallen_head(W, H)
 		"furnace": _draw_furnace(W, H)

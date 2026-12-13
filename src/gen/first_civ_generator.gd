@@ -3,22 +3,21 @@ extends RefCounted
 ## Seeded generator for THE FIRST CIVILIZATION: a separate, one-way stage far
 ## below the Forgotten Engine (working title in the spec: the Primordial Vault).
 ## It builds its own 200x120 map and returns the same data contract as
-## MineGenerator, so Mine runs it unchanged.
+## MineGenerator, plus the plan and directed route through both valves.
 ##
 ## PASS ORDER (load-bearing):
 ##  1 base rock + bedrock rim          2 natural caves
 ##  3 arrival shaft and hall (spawn)   4 Transit Gate hall at the bottom
 ##  4b Thermal Plant hall: lava tank over a heat basin, water tank over a
 ##     coolant basin, the engine between; valve consoles release the tanks
-##  5 great vaults                     6 buried monoliths of ancient composite
-##  7 link tunnels arrival -> vaults -> gate (parts left as cracked rock)
-##  8 long transit tunnels             9 ore
+##  5 city grammar, district envelopes, rooms and port-to-shaft links
+##  6 buried monoliths clear of the transport lines, then ore
 ## 10 water pockets and cooling basins, settled with the water sim
-## 10b lava: pits in lower vault floors, sealed pockets, and quench pairs (a
+## 10b lava: sealed pockets and quench pairs (a
 ##    water pocket over a lava pocket); never touching water; settled
 ## 11 basalt stabilisation            12 guardians, lamps, records
 ## 13 hit points                      14 validation: seal every cell that
-##    cannot reach the gate, then prove arrival -> gate within the dig budget
+##    cannot reach the gate, then price the gate and both valve stops
 ## 15 furnishing: background structures for each named vault, the wrecked
 ##    lift, rails in the transit tunnels, gate pylons. Entities only, placed
 ##    on the final terrain; never edits a cell (own RNG stream, deco_rng)
@@ -26,7 +25,7 @@ extends RefCounted
 ## There is no lift and no way back up: fairness here means "from anywhere you
 ## can get into, you can still reach the Transit Gate" (DigCheck, starting gear).
 
-const VERSION := 1
+const VERSION := 2
 
 var g: TerrainGrid
 var W: int
@@ -35,14 +34,13 @@ var data: Dictionary
 var space: GenSpace
 var reserved: Dictionary = {}      # cells later passes must never fill or seal
 var no_feature: Dictionary = {}    # cells where ore / water / enemies must not appear
-var repairs := 0
-var no_repair := false
+var no_repair := false             # diagnostic mode rejects any trap without sealing it
 var topo := RandomNumberGenerator.new()
 var ore_rng := RandomNumberGenerator.new()
 var water_rng := RandomNumberGenerator.new()
 var enc_rng := RandomNumberGenerator.new()
 var deco_rng := RandomNumberGenerator.new()
-var vaults: Array = []             # [{rect, band}]
+var vaults: Array = []             # city districts, also used by the furnishing pass
 var _z := Balance.Z_FIRST
 
 
@@ -61,6 +59,9 @@ func generate(seed_value: int, _contract: Dictionary = {}) -> Dictionary:
 	water_rng.seed = seed_value ^ 0x33727477
 	enc_rng.seed = seed_value ^ 0x34636e65
 	deco_rng.seed = seed_value ^ 0x35636564
+	reserved.clear()
+	no_feature.clear()
+	vaults.clear()
 	space = GenSpace.new(W, H)
 	data = {"seed": seed_value, "stage": "deep", "entities": [], "grid": g, "route": [], "version": VERSION,
 		"landmarks": [], "water_features": [], "lava_features": [], "water_props": [], "finds": []}
@@ -72,23 +73,26 @@ func generate(seed_value: int, _contract: Dictionary = {}) -> Dictionary:
 	]
 	_base_fill(seed_value)
 	_caves(seed_value)
-	_arrival()
-	_gate_hall()
-	_thermal_plant()
-	_great_vaults()
+	var city := FirstCity.new(self, seed_value)
+	_arrival(city.arrival_x)
+	_gate_hall(city.gate_x)
+	_thermal_plant(city.plant_rect)
+	city.build()
+	# Two service chambers below the lower wings. Reserve the mandatory
+	# pair of each type before a monolith or groundwater can claim its site.
+	var quench := _reservoir(city, "dawn", "quench", 9)
+	var sluice := _reservoir(city, "south", "sluice", 11)
 	_monoliths()
-	_link_tunnels()
-	_transit_tunnels()
 	_ore()
 	_water()
-	_lava()
+	_lava(quench, sluice)
 	_stabilize_basalt()
 	_guardians_and_records()
 	for i in g.mat.size():
 		g.hp[i] = Cell.max_hp(g.mat[i])
 	_validate()
 	_furnish()
-	data["repairs"] = repairs
+	data["repairs"] = int(data.get("traps_sealed", 0))
 	data["plan"] = {"vaults": vaults.size(), "monoliths": int(data.get("monoliths", 0)), "plugs": int(data.get("plugs", 0)),
 		"overlaps": space.overlaps()}
 	return data
@@ -112,11 +116,6 @@ func writable(x: int, y: int) -> bool:
 		return false
 	var m := g.get_mat(x, y)
 	return m != Cell.ALLOY and m != Cell.BEDROCK and m != Cell.LADDER and m != Cell.PLATFORM
-
-
-func _air(x: int, y: int) -> void:
-	if writable(x, y):
-		g.put(x, y, Cell.AIR)
 
 
 func _fill(r: Rect2i, m: int, flags_on: int = 0) -> void:
@@ -210,8 +209,7 @@ func _caves(seed_value: int) -> void:
 # --- 3 arrival -----------------------------------------------------------------
 ## The receiving shaft the dead elevator dropped into, and the hall under it.
 ## The shaft ends in bedrock: there is nothing to climb back to.
-func _arrival() -> void:
-	var ax := topo.randi_range(40, W - 41)
+func _arrival(ax: int) -> void:
 	var hall := Rect2i(ax - 12, 9, 25, 7)          # interior
 	var shell := hall.grow(1)
 	_fill(shell, Cell.ALLOY)
@@ -244,10 +242,10 @@ func _arrival() -> void:
 
 
 # --- 4 transit gate ------------------------------------------------------------
-func _gate_hall() -> void:
+func _gate_hall(centre: int) -> void:
 	var w := 27
 	var h := 9
-	var x0 := topo.randi_range(24, W - w - 24)
+	var x0 := centre - w / 2
 	var y0 := H - 4 - h - 1 - topo.randi_range(1, 3)
 	var hall := Rect2i(x0, y0, w, h)               # interior
 	var shell := hall.grow(1)
@@ -284,19 +282,9 @@ func _plant_x(i: int, L: int, door_right: bool) -> int:
 	return L + i if door_right else L + Balance.PLANT_W - 1 - i
 
 
-func _thermal_plant() -> void:
+func _thermal_plant(r: Rect2i) -> void:
 	var w: int = Balance.PLANT_W
 	var h: int = Balance.PLANT_H
-	var r := Rect2i()
-	for attempt in 80:
-		var x0 := topo.randi_range(6, W - w - 7)
-		var y0 := topo.randi_range(Balance.DEEP_BAND_PLANT + 2, Balance.DEEP_BAND_TRANSIT - h - 3)
-		var cand := Rect2i(x0, y0, w, h)
-		if space.fits(cand.grow(5), 0):
-			r = cand
-			break
-	if r.size.x == 0:
-		r = Rect2i(W / 2 - w / 2, Balance.DEEP_BAND_PLANT + 4, w, h)
 	space.claim(r.grow(5), "anchor", "thermal_plant")
 	var door_right := r.get_center().x < W / 2      # the door faces the middle of the map
 	var L := r.position.x
@@ -321,6 +309,11 @@ func _thermal_plant() -> void:
 				g.put(x, fy + dy, Cell.AIR)
 				g.set_flag(x, fy + dy, Cell.F_PROTECTED, false)
 				basin.append(Vector2i(x, fy + dy))
+			# A permeable catwalk across the intake keeps the approach
+			# walkable even as the coolant tank empties through it.
+			if sys == "coolant":
+				g.put(x, fy + 1, Cell.PLATFORM)
+				g.set_flag(x, fy + 1, FirstCity.FIXED)
 			# the tank: three rows of fluid in a composite shell, valve in its floor
 			for dy in range(1, 4):
 				g.put(x, T + dy, Cell.AIR)
@@ -374,45 +367,6 @@ func _thermal_plant() -> void:
 	data["landmarks"].append({"kind": "thermal_plant", "rect": r})
 
 
-# --- 5 great vaults ------------------------------------------------------------
-## Huge multi-screen chambers. A band of ancient composite forms each ceiling,
-## and a hanging colonnade divides the hall without ever blocking the floor.
-func _great_vaults() -> void:
-	var want := topo.randi_range(Balance.DEEP_VAULTS[0], Balance.DEEP_VAULTS[1])
-	var tries := 0
-	while vaults.size() < want and tries < want * 8:
-		tries += 1
-		var w := topo.randi_range(Balance.DEEP_VAULT_W[0], Balance.DEEP_VAULT_W[1])
-		var h := topo.randi_range(Balance.DEEP_VAULT_H[0], Balance.DEEP_VAULT_H[1])
-		var r := space.place(topo, w, h, 22, H - 20, 4, 40, 5, W - 5)
-		if r.size.x == 0:
-			continue
-		space.claim(r.grow(1), "chamber", "vault%d" % vaults.size())
-		for y in range(r.position.y, r.end.y):
-			for x in range(r.position.x, r.end.x):
-				_air(x, y)
-				g.set_flag(x, y, Cell.F_NO_RUBBLE)
-		# ceiling band and a solid floor
-		for x in range(r.position.x - 1, r.end.x + 1):
-			if writable(x, r.position.y - 1) or g.is_solid(x, r.position.y - 1):
-				g.put(x, r.position.y - 1, Cell.ALLOY)
-			if not g.is_solid(x, r.end.y):
-				g.put(x, r.end.y, Cell.HARD)
-		# hanging colonnade: pillars stop three cells above the floor
-		var gap := topo.randi_range(7, 10)
-		var px := r.position.x + gap / 2 + topo.randi_range(0, 2)
-		while px < r.end.x - 2:
-			for y in range(r.position.y, r.end.y - 3):
-				g.put(px, y, Cell.ALLOY)
-			px += gap
-		_mark_no_feature(r.grow(1))
-		var v := {"rect": r, "band": band_of(r.get_center().y), "basin": []}
-		vaults.append(v)
-		data["landmarks"].append({"kind": "great_vault", "rect": r})
-	vaults.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return (a["rect"] as Rect2i).position.y < (b["rect"] as Rect2i).position.y)
-
-
 # --- 6 monoliths ---------------------------------------------------------------
 ## Buried machines: solid blocks of composite the drill cannot cut. They shape
 ## where you can dig; the trap audit makes sure they never box anything in.
@@ -427,6 +381,13 @@ func _monoliths() -> void:
 		var r := space.place(topo, w, h, 20, H - 16, 3, 30, 5, W - 5)
 		if r.size.x == 0:
 			continue
+		var crosses := false
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				if no_feature.has(Vector2i(x, y)):
+					crosses = true
+		if crosses:
+			continue
 		space.claim(r, "feature", "monolith%d" % made)
 		for y in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x):
@@ -435,127 +396,6 @@ func _monoliths() -> void:
 		data["landmarks"].append({"kind": "monolith", "rect": r})
 		made += 1
 	data["monoliths"] = made
-
-
-# --- 7 link tunnels ------------------------------------------------------------
-func _vault_port(r: Rect2i, toward_x: int) -> Vector2:
-	# a point on the vault floor at the side facing `toward_x`
-	var x := r.end.x - 2 if toward_x > r.get_center().x else r.position.x + 1
-	return Vector2(x + 0.5, r.end.y - 1.5)
-
-
-## Carve a wobbling passage from a to b. With `plug` a stretch in the middle is
-## left as cracked rock: the trail is readable, the digging is yours.
-func _passage(a: Vector2, b: Vector2, plug: bool) -> void:
-	var length := a.distance_to(b)
-	if length < 1.0:
-		return
-	var perp := (b - a).orthogonal().normalized()
-	var bend := topo.randf_range(-0.22, 0.22) * length
-	var mid := a.lerp(b, 0.5) + perp * bend
-	var steps := int(length * 2.0) + 4
-	var plug_lo := topo.randf_range(0.3, 0.45)
-	var plug_hi := plug_lo + topo.randf_range(0.12, 0.22)
-	var phase := topo.randf() * TAU
-	for i in steps + 1:
-		var t := float(i) / steps
-		var p := a.lerp(mid, t).lerp(mid.lerp(b, t), t)      # quadratic bezier
-		var c := Vector2i(int(p.x), int(p.y))
-		data["route"].append(c)
-		if plug and t > plug_lo and t < plug_hi:
-			if writable(c.x, c.y) and g.is_solid(c.x, c.y):
-				g.put(c.x, c.y, Cell.CRACKED)
-				no_feature[c] = true
-			continue
-		var rr := 1.5 + 0.5 * sin(phase + t * 9.0)
-		for yy in range(int(floor(p.y - rr * 1.15)), int(ceil(p.y + rr * 1.15)) + 1):
-			for xx in range(int(floor(p.x - rr)), int(ceil(p.x + rr)) + 1):
-				var dx := (xx + 0.5 - p.x) / rr
-				var dy := (yy + 0.5 - p.y) / (rr * 1.15)
-				if dx * dx + dy * dy <= 1.0 and writable(xx, yy):
-					g.put(xx, yy, Cell.AIR)
-					no_feature[Vector2i(xx, yy)] = true
-
-
-func _link_tunnels() -> void:
-	var spawn: Vector2i = data["spawn"]
-	var hall: Rect2i = data["arrival"]
-	var plugs := 0
-	# chain: arrival -> vaults by depth -> gate hall
-	var prev := Vector2(spawn.x, spawn.y - 0.5)
-	var prev_exit_left := Vector2(hall.position.x - 1.5, hall.end.y - 1.5)
-	var prev_exit_right := Vector2(hall.end.x + 1.5, hall.end.y - 1.5)
-	# the thermal plant joins the chain at its depth; it is a dead end with one
-	# door, so the chain enters and leaves through that door
-	var chain: Array = vaults.duplicate()
-	var plant: Dictionary = data["plant"]
-	var pr: Rect2i = plant["hall"]
-	var pin := 0
-	while pin < chain.size() and (chain[pin]["rect"] as Rect2i).position.y < pr.position.y:
-		pin += 1
-	chain.insert(pin, {"rect": pr, "plant": true})
-	var pdoor: Vector2i = plant["door"]
-	var plant_port := Vector2(pdoor.x + (1.5 if plant["door_right"] else -0.5), pdoor.y - 0.5)
-	for i in chain.size():
-		var r: Rect2i = chain[i]["rect"]
-		var is_plant: bool = chain[i].get("plant", false)
-		var to := plant_port if is_plant else _vault_port(r, int(prev.x))
-		var from := prev
-		if i == 0:
-			from = prev_exit_left if to.x < spawn.x else prev_exit_right
-		var plug := i > 0 and not is_plant and topo.randf() < Balance.DEEP_PLUG_CHANCE
-		_passage(from, to, plug)
-		if plug:
-			plugs += 1
-		if is_plant:
-			prev = to
-			continue
-		# leave each vault by its far side, so the chain crosses the hall
-		prev = Vector2(r.position.x + 1.5 if to.x > r.get_center().x else r.end.x - 1.5, r.end.y - 1.5)
-	var doors: Array = data["gate_doors"]
-	var door: Vector2i = doors[0] if absf(prev.x - doors[0].x) < absf(prev.x - doors[1].x) else doors[1]
-	var door_side := -1.0 if door == doors[0] else 1.0
-	_passage(prev, Vector2(door.x + door_side * 1.5 + 0.5, door.y - 0.5), false)
-	# the other gate door gets a short stub so both sides read as entrances
-	var other: Vector2i = doors[1] if door == doors[0] else doors[0]
-	_passage(Vector2(other.x - door_side * 1.5 + 0.5, other.y - 0.5), Vector2(other.x - door_side * 9.0, other.y - 3.0), false)
-	# a few cross links between vaults make loops
-	for k in mini(3, vaults.size() - 2):
-		var a: Rect2i = vaults[topo.randi_range(0, vaults.size() - 1)]["rect"]
-		var b: Rect2i = vaults[topo.randi_range(0, vaults.size() - 1)]["rect"]
-		if a == b:
-			continue
-		_passage(_vault_port(a, b.get_center().x), _vault_port(b, a.get_center().x), topo.randf() < Balance.DEEP_PLUG_CHANCE)
-	data["plugs"] = plugs
-
-
-# --- 8 transit tunnels ---------------------------------------------------------
-## Dead-straight transport tunnels in the lower level, floored with composite.
-func _transit_tunnels() -> void:
-	var made := 0
-	var runs: Array = []
-	for k in 2:
-		var y := topo.randi_range(Balance.DEEP_BAND_TRANSIT + 3, H - 22)
-		var x0 := topo.randi_range(6, W / 2 - 20)
-		var x1 := topo.randi_range(W / 2 + 20, W - 7)
-		var run_start := -1
-		for x in range(x0, x1 + 1):
-			var skip := x == x1 or space.kind_at(Vector2i(x, y)) != "" or space.kind_at(Vector2i(x, y - 2)) != "" or space.kind_at(Vector2i(x, y + 1)) != ""
-			if skip:
-				if run_start >= 0 and x - run_start >= 6:
-					runs.append({"y": y, "x0": run_start, "x1": x})
-				run_start = -1
-				continue
-			if run_start < 0:
-				run_start = x
-			for dy in range(-2, 1):
-				_air(x, y + dy)
-				no_feature[Vector2i(x, y + dy)] = true
-			if writable(x, y + 1):
-				g.put(x, y + 1, Cell.ALLOY if x % 6 < 4 else Cell.HARD)
-		made += 1
-	data["transit_tunnels"] = made
-	data["transit_runs"] = runs
 
 
 # --- 9 ore ---------------------------------------------------------------------
@@ -634,37 +474,6 @@ func _water() -> void:
 		_mark_no_feature(shell)
 		data["water_features"].append({"kind": "pocket", "rect": inner, "cells": cells, "volume": cells * Balance.WATER_MAX})
 		made += 1
-	# cooling basins sunk into the floor of plant-level vaults
-	for v in vaults:
-		if int(v["band"]) != 1 or water_rng.randf() > 0.75:
-			continue
-		var r: Rect2i = v["rect"]
-		var bw := mini(r.size.x - 10, water_rng.randi_range(8, 14))
-		var bx := r.position.x + (r.size.x - bw) / 2
-		var basin := Rect2i(bx, r.end.y, bw, 2)
-		var ok := true
-		for y in range(basin.position.y, basin.end.y + 1):
-			for x in range(basin.position.x - 1, basin.end.x + 1):
-				if not g.is_solid(x, y) or not writable(x, y):
-					ok = false
-		if not ok:
-			continue
-		var cells2: Array = []
-		for y in range(basin.position.y, basin.end.y):
-			for x in range(basin.position.x, basin.end.x):
-				g.put(x, y, Cell.AIR)
-				g.water[g.idx(x, y)] = Balance.WATER_MAX
-				cells2.append(Vector2i(x, y))
-		# line the basin so nothing drains it before the player does
-		for y in range(basin.position.y, basin.end.y + 1):
-			for x in [basin.position.x - 1, basin.end.x]:
-				g.put(x, y, Cell.HARD)
-				no_feature[Vector2i(x, y)] = true
-		for x in range(basin.position.x, basin.end.x):
-			g.put(x, basin.end.y, Cell.HARD)
-			no_feature[Vector2i(x, basin.end.y)] = true
-		v["basin"] = cells2
-		data["water_features"].append({"kind": "cooling_basin", "rect": basin, "cells": cells2.size(), "volume": cells2.size() * Balance.WATER_MAX})
 	var sim := WaterSim.for_generation(g, data.seed)
 	data["settle_steps"] = sim.settle(300)
 	data["water_total"] = sim.total()
@@ -693,30 +502,28 @@ func _fill_lava(inner: Rect2i, kind: String) -> int:
 	return cells
 
 
-func _lava() -> void:
-	# 1) shallow pits in the floors of plant and transit vaults: visible, glowing,
-	#    one cell deep so a careless step burns but is never a trap
-	for v in vaults:
-		if int(v["band"]) == 0 or not (v["basin"] as Array).is_empty() or water_rng.randf() > Balance.DEEP_LAVA_PITS:
-			continue
-		var r: Rect2i = v["rect"]
-		var pw := mini(r.size.x - 12, water_rng.randi_range(3, 7))
-		if pw < 3:
-			continue
-		var px := r.position.x + water_rng.randi_range(5, r.size.x - pw - 5)
-		var pit := Rect2i(px, r.end.y, pw, 1)
-		var ok := true
-		for y in range(pit.position.y, pit.end.y + 1):
-			for x in range(pit.position.x - 1, pit.end.x + 1):
-				if not g.is_solid(x, y) or not writable(x, y) or g.get_water(x, y) > 0 or g.get_water(x, y - 1) > 0:
-					ok = false
-		if not ok:
-			continue
-		_fill_lava(pit, "lava_pit")
-		for x in range(pit.position.x - 1, pit.end.x + 1):
-			g.put(x, pit.end.y, Cell.HARD)
-			no_feature[Vector2i(x, pit.end.y)] = true
-		data["landmarks"].append({"kind": "lava_pit", "rect": pit})
+func _reservoir(city: FirstCity, district: String, kind: String, height: int) -> Rect2i:
+	var width := water_rng.randi_range(5, 8) + 2
+	var centre: Vector2i = city.nodes[district].cell
+	var shell := Rect2i(centre.x - width / 2, H - 8 - height, width, height)
+	if not space.fits(shell) or not _tunnel_clear(shell):
+		city.errors.append("reservoir " + district)
+		return Rect2i()
+	space.claim(shell, "water", kind + "0")
+	_mark_no_feature(shell)
+	_fill(shell, Cell.SOFT)
+	return shell
+
+
+func _tunnel_clear(r: Rect2i) -> bool:
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if no_feature.has(Vector2i(x, y)) or not writable(x, y):
+				return false
+	return true
+
+
+func _lava(quench: Rect2i, sluice: Rect2i) -> void:
 	# 2) quench pairs: water sealed directly above lava, a thin rock divider
 	#    between. Drill the divider and the water pours down into a crust bridge.
 	var want_pairs := water_rng.randi_range(Balance.DEEP_QUENCH_PAIRS[0], Balance.DEEP_QUENCH_PAIRS[1])
@@ -724,14 +531,18 @@ func _lava() -> void:
 	var tries := 0
 	while pairs < want_pairs and tries < 500:
 		tries += 1
-		var w := water_rng.randi_range(5, 8)
-		var x0 := water_rng.randi_range(6, W - w - 7)
-		var y0 := water_rng.randi_range(Balance.DEEP_BAND_PLANT, H - 18)
-		var whole := Rect2i(x0 - 1, y0 - 1, w + 2, 9)     # water 3, divider 2, lava 2, shells
-		if not _dry_rock_box(whole):
-			continue
-		space.claim(whole, "water", "quench%d" % pairs)
-		_mark_no_feature(whole)
+		var whole := quench
+		if pairs > 0 or not whole.has_area():
+			var width := water_rng.randi_range(5, 8)
+			whole = Rect2i(water_rng.randi_range(5, W - width - 8),
+				water_rng.randi_range(Balance.DEEP_BAND_PLANT - 1, H - 19), width + 2, 9)
+			if not _dry_rock_box(whole):
+				continue
+			space.claim(whole, "water", "quench%d" % pairs)
+			_mark_no_feature(whole)
+		var x0 := whole.position.x + 1
+		var y0 := whole.position.y + 1
+		var w := whole.size.x - 2
 		var wet := Rect2i(x0, y0, w, 3)
 		var cells := 0
 		for y in range(wet.position.y, wet.end.y):
@@ -739,6 +550,7 @@ func _lava() -> void:
 				g.put(x, y, Cell.AIR)
 				g.water[g.idx(x, y)] = Balance.WATER_MAX
 				cells += 1
+		data.water_total += cells * Balance.WATER_MAX
 		data["water_features"].append({"kind": "quench_cistern", "rect": wet, "cells": cells, "volume": cells * Balance.WATER_MAX})
 		for x in range(x0, x0 + w):
 			g.put(x, y0 + 3, Cell.CRACKED)                   # the divider tells you where to drill
@@ -754,14 +566,18 @@ func _lava() -> void:
 	tries = 0
 	while sluices < want_sl and tries < 500:
 		tries += 1
-		var sw := water_rng.randi_range(5, 8)
-		var sx := water_rng.randi_range(6, W - sw - 7)
-		var sy := water_rng.randi_range(Balance.DEEP_BAND_PLANT, H - 20)
-		var box := Rect2i(sx - 1, sy - 1, sw + 2, 11)      # lava 2, divider 2, water 5, shells
-		if not _dry_rock_box(box):
-			continue
-		space.claim(box, "water", "sluice%d" % sluices)
-		_mark_no_feature(box)
+		var box := sluice
+		if sluices > 0 or not box.has_area():
+			var width := water_rng.randi_range(5, 8)
+			box = Rect2i(water_rng.randi_range(5, W - width - 8),
+				water_rng.randi_range(Balance.DEEP_BAND_PLANT - 1, H - 21), width + 2, 11)
+			if not _dry_rock_box(box):
+				continue
+			space.claim(box, "water", "sluice%d" % sluices)
+			_mark_no_feature(box)
+		var sx := box.position.x + 1
+		var sy := box.position.y + 1
+		var sw := box.size.x - 2
 		_fill_lava(Rect2i(sx, sy, sw, 2), "sluice_lava")
 		for x in range(sx, sx + sw):
 			g.put(x, sy + 2, Cell.SOFT)
@@ -773,6 +589,7 @@ func _lava() -> void:
 				g.put(x, y, Cell.AIR)
 				g.water[g.idx(x, y)] = Balance.WATER_MAX
 				pcells += 1
+		data.water_total += pcells * Balance.WATER_MAX
 		data["water_features"].append({"kind": "sluice_pool", "rect": pool, "cells": pcells, "volume": pcells * Balance.WATER_MAX})
 		data["landmarks"].append({"kind": "sluice", "rect": box})
 		sluices += 1
@@ -801,6 +618,10 @@ func _lava() -> void:
 	data["lava_total"] = ls.total()
 	# lava never enters the halls that hold the way in and the way out
 	var keep: Array = []
+	# Keep the mandatory transport lines traversable after a late breach.
+	for c: Vector2i in data.route:
+		keep.append(c)
+		keep.append(c + Vector2i.UP)
 	# the coolant basin must never hold lava, or the engine could never cool
 	for c in data["plant"]["coolant_basin"]:
 		keep.append(c)
@@ -831,8 +652,13 @@ func _stand_ok(x: int, y: int) -> bool:
 	var c := Vector2i(x, y)
 	if g.is_solid(x, y) or g.is_solid(x, y - 1) or not g.is_solid(x, y + 1) or reserved.has(c):
 		return false
-	if g.get_mat(x, y) != Cell.AIR or g.get_water(x, y) > 0 or g.get_water(x, y - 1) > 0:
+	if g.get_mat(x, y) != Cell.AIR or g.get_water(x, y) > 0 or g.get_water(x, y - 1) > 0 or g.get_lava(x, y) > 0:
 		return false
+	if c.distance_squared_to(data.first_light_seat) <= 4:
+		return false
+	for e in data.entities:
+		if e.type in ["crawler", "bridge_switch", "cache"] and c.distance_squared_to(e.cell) <= 2:
+			return false
 	var sp: Vector2i = data["spawn"]
 	return absi(x - sp.x) + absi(y - sp.y) >= 30
 
@@ -849,15 +675,8 @@ func _guardians_and_records() -> void:
 			crawlers += 1
 	# a ceiling sentry watches some of the great vaults
 	var sentries := 0
-	_assign_themes()
 	for i in vaults.size():
 		var r: Rect2i = vaults[i]["rect"]
-		var fy := r.end.y - 1
-		data["entities"].append({"type": "lamp", "cell": Vector2i(r.position.x + 2, r.position.y), "color": "6ff3d0"})
-		data["entities"].append({"type": "lamp", "cell": Vector2i(r.end.x - 3, r.position.y), "color": "6ff3d0"})
-		var sign_x := r.position.x + 3
-		if not g.is_solid(sign_x, fy) and g.is_solid(sign_x, fy + 1):
-			data["entities"].append({"type": "sign", "cell": Vector2i(sign_x, fy), "text": vaults[i]["name"]})
 		var sx := r.position.x + r.size.x / 2
 		if sentries < Balance.DEEP_SENTRIES and i > 0 and enc_rng.randf() < 0.6 \
 				and g.get_mat(sx, r.position.y - 1) == Cell.ALLOY and not g.is_solid(sx, r.position.y) \
@@ -875,12 +694,13 @@ func _audit() -> bool:
 	var dc: DigCheck
 	var from_spawn: PackedFloat32Array
 	var clean := false
+	var esc: PackedByteArray
 	for round in 3:
 		dc = DigCheck.new(g)
 		dc.allow_ladder = true
-		from_spawn = dc.costs_from(data["spawn"])
-		var escape := dc.escape_set(data["gate"])
-		var sealed_n := _seal_traps(from_spawn, escape)
+		esc = dc.escape_set(data.gate, 1, true)
+		from_spawn = dc.costs_from(data.spawn)
+		var sealed_n := _seal_traps(from_spawn, esc)
 		if sealed_n == 0:
 			clean = true
 			break
@@ -890,41 +710,54 @@ func _audit() -> bool:
 	if not clean:
 		return false
 	data["dig_to_gate_s"] = GenMetrics._near(dc, from_spawn, data["gate"])
-	var esc := dc.escape_set(data["gate"])
+	if not _powered_route(dc, from_spawn, esc):
+		return false
 	_place_first_light(from_spawn, esc)
 	var avoid: Array = []
 	for f in data["finds"]:
 		avoid.append(f["cell"])
 	data["run_relics"] = ZoneFinds.relics(g, from_spawn, esc, int(data["seed"]), Balance.RUN_RELICS_DEEP, data["entities"], avoid, false, true)
-	return data["dig_to_gate_s"] >= 0.0 and data["dig_to_gate_s"] <= Balance.DEEP_DIG_BUDGET
+	return data.finds.size() == 1 and data["dig_to_gate_s"] >= 0.0 and data["dig_to_gate_s"] <= Balance.DEEP_DIG_BUDGET
 
 
 ## The First Light: the zone's unique find, on a dry, safe standing cell in
 ## the lower transit level that you can reach and still get to the gate from.
 ## Deterministic from the seed; never edits terrain.
 func _place_first_light(from_spawn: PackedFloat32Array, escape: PackedByteArray) -> void:
-	var best := Vector2i(-1, -1)
-	var best_score := -1
-	var occupied: Dictionary = {}
-	for e in data["entities"]:
-		for dy in range(-2, 3):
-			for dx in range(-2, 3):
-				occupied[e["cell"] + Vector2i(dx, dy)] = true
-	for y in range(Balance.DEEP_BAND_TRANSIT, H - 5):
-		for x in range(4, W - 4):
-			var i := y * W + x
-			if from_spawn[i] >= DigCheck.UNREACHED or escape[i] == 0:
-				continue
-			if g.get_mat(x, y) != Cell.AIR or g.get_mat(x, y - 1) != Cell.AIR or not g.is_solid(x, y + 1):
-				continue
-			var c := Vector2i(x, y)
-			if reserved.has(c) or occupied.has(c) or g.water[i] > 0 or g.lava[i] > 0 or g.lava[i + W] > 0:
-				continue
-			var score: int = hash("%d:first-light:%d" % [data["seed"], i]) & 0x7fffffff
-			if score > best_score:
-				best_score = score
-				best = c
-	data["finds"] = [] if best.x < 0 else [{"id": Balance.Z_FIRST, "cell": best}]
+	var c: Vector2i = data.first_light_seat
+	var i := g.idx(c.x, c.y)
+	if from_spawn[i] < DigCheck.UNREACHED and escape[i] and g.get_mat(c.x, c.y) == Cell.AIR and g.is_solid(c.x, c.y + 1) and not g.water[i] and not g.lava[i]:
+		data.finds = [{"id": Balance.Z_FIRST, "cell": c}]
+
+
+## Price a visit to both valves and then the gate on the real, directed
+## DigCheck graph. The open exit alone is not a solution.
+func _powered_route(dc: DigCheck, start: PackedFloat32Array, escape: PackedByteArray) -> bool:
+	var controls: Array[Vector2i] = []
+	for e in data.entities:
+		if e.type == "valve":
+			controls.append(e.cell)
+	if controls.size() != 2:
+		return false
+	# Mirroring the plant also mirrors its console cells. Visit the one
+	# nearest the entrance first, independent of entity insertion order.
+	var door: Vector2i = data.plant.door
+	if door.distance_squared_to(controls[0]) > door.distance_squared_to(controls[1]):
+		controls.reverse()
+	var a := g.idx(controls[0].x, controls[0].y)
+	var b := g.idx(controls[1].x, controls[1].y)
+	if start[a] >= DigCheck.UNREACHED or start[b] >= DigCheck.UNREACHED or not escape[a] or not escape[b]:
+		return false
+	var leg := dc.costs_from(controls[0], b)
+	var end := dc.costs_from(controls[1], g.idx(data.gate.x, data.gate.y))
+	var onward := end[g.idx(data.gate.x, data.gate.y)]
+	var seconds := start[a] + leg[b] + onward + Balance.PLANT_SPINUP
+	data["power_route"] = {"consoles": controls, "to_first": start[a], "cross": leg[b], "to_gate": onward, "seconds": seconds}
+	return seconds <= Balance.DEEP_DIG_BUDGET
+
+
+func _can_seal(c: Vector2i) -> bool:
+	return not reserved.has(c) and not no_feature.has(c) and not g.has_flag(c.x, c.y, Cell.F_PROTECTED) and not g.get_water(c.x, c.y) and not g.get_lava(c.x, c.y)
 
 
 func _seal_traps(from_spawn: PackedFloat32Array, escape: PackedByteArray) -> int:
@@ -934,10 +767,11 @@ func _seal_traps(from_spawn: PackedFloat32Array, escape: PackedByteArray) -> int
 		if from_spawn[i] >= DigCheck.UNREACHED or escape[i] == 1:
 			continue
 		var c := Vector2i(i % W, i / W)
-		if reserved.has(c) or g.has_flag(c.x, c.y, Cell.F_PROTECTED):
+		if no_repair or not _can_seal(c):
 			return -1
 		g.put(c.x, c.y, Cell.ALLOY)
 		g.water[i] = 0
+		g.lava[i] = 0
 		filled[c] = true
 		n += 1
 	if n > 0:
@@ -945,10 +779,11 @@ func _seal_traps(from_spawn: PackedFloat32Array, escape: PackedByteArray) -> int
 		for c in RouteCheck.sealed_pockets(g, data["spawn"]):
 			if _in_container(c):
 				continue      # the plant's tanks are sealed on purpose
-			if reserved.has(c) or g.has_flag(c.x, c.y, Cell.F_PROTECTED):
+			if not _can_seal(c):
 				return -1
 			g.put(c.x, c.y, Cell.ALLOY)
 			g.water[g.idx(c.x, c.y)] = 0
+			g.lava[g.idx(c.x, c.y)] = 0
 			filled[c] = true
 			n += 1
 		for e in data["entities"].duplicate():
@@ -966,52 +801,13 @@ func _in_container(c: Vector2i) -> bool:
 
 
 func _validate() -> void:
-	for attempt in (0 if no_repair else 2):
-		if _audit():
-			data["valid"] = true
-			return
-		repairs += 1
-		# repair: a plain dug line from the arrival hall to a gate door
-		var sp: Vector2i = data["spawn"]
-		var door: Vector2i = data["gate_doors"][0]
-		_passage(Vector2(sp.x + 0.5, sp.y - 0.5), Vector2(door.x - 1.0, door.y - 0.5), false)
-		for i in g.mat.size():
-			g.hp[i] = Cell.max_hp(g.mat[i])
-	data["valid"] = _audit()
+	# Do not carve emergency tunnels through a tank or a building. Reject
+	# an invalid plan before the stage can consume the player's supplies.
+	data["valid"] = data.city.errors.is_empty() and space.overlaps().is_empty() \
+			and data.quench_pairs > 0 and data.sluices > 0 and _audit()
 
 
 # --- 15 furnishing -------------------------------------------------------------
-const THEME_PREF := [
-	["FIRST HALL", "STILL HALL", "ARCHIVE", "CONDUIT", "HEAT WORKS", "DEEP ROAD"],
-	["HEAT WORKS", "CONDUIT", "STILL HALL", "ARCHIVE", "FIRST HALL", "DEEP ROAD"],
-	["DEEP ROAD", "ARCHIVE", "CONDUIT", "STILL HALL", "HEAT WORKS", "FIRST HALL"],
-]
-
-
-## Each vault gets a theme that decides its name and what stands in it. The
-## shallowest vault, nearest the arrival, is always the FIRST HALL; the rest
-## prefer themes that suit their depth. Repeats get a numeral.
-func _assign_themes() -> void:
-	var used: Dictionary = {}
-	for i in vaults.size():
-		var theme := "FIRST HALL"
-		if i > 0:
-			var pref: Array = THEME_PREF[int(vaults[i]["band"])]
-			var free: Array = []
-			for n in pref:
-				if not used.has(n):
-					free.append(n)
-			if free.is_empty():
-				free = pref.duplicate()
-			theme = free[deco_rng.randi_range(0, mini(1, free.size() - 1))]
-		used[theme] = int(used.get(theme, 0)) + 1
-		vaults[i]["theme"] = theme
-		vaults[i]["name"] = theme if used[theme] == 1 else "%s %s" % [theme, ["", "I", "II", "III", "IV"][mini(used[theme], 4)]]
-		for lm in data["landmarks"]:
-			if lm["kind"] == "great_vault" and lm["rect"] == vaults[i]["rect"]:
-				lm["name"] = vaults[i]["name"]
-
-
 func _decor(kind: String, cell: Vector2i, ww: int, hh: int, flip: bool = false, variant: int = 0) -> void:
 	data["entities"].append({"type": "decor", "kind": kind, "cell": cell, "w": ww, "h": hh, "flip": flip, "variant": variant})
 
@@ -1040,24 +836,24 @@ func _place_ground(r: Rect2i, taken: Dictionary, kind: String, ww: int, hh: int,
 	for x: int in xs:
 		if placed.size() >= count:
 			break
-		# the floor is not flat everywhere (tunnels and pits cut it): try the
-		# vault floor first, then a few rows lower or higher
-		var base := -1
-		for y in [fy, fy + 1, fy + 2, fy + 3, fy - 1, fy + 4, fy - 2]:
-			var ok := true
-			for xx in range(x, x + ww):
-				if not _floor_ok(xx, y, taken):
-					ok = false
-					break
-			if ok:
-				base = y
+		# Each district has a known street level. Fit the decoration to
+		# actual headroom under galleries and stepped vaults.
+		var base := fy
+		var clearance := hh
+		for xx in range(x, x + ww):
+			if not _floor_ok(xx, fy, taken) or g.get_mat(xx, fy) != Cell.AIR:
+				clearance = 0
 				break
-		if base < 0:
+			for dy in range(2, clearance):
+				if g.is_solid(xx, fy - dy):
+					clearance = dy
+					break
+		if clearance < mini(3, hh):
 			continue
 		for xx in range(x - gap, x + ww + gap):
 			taken[xx] = true
 		var variant := 0 if not variant_fn.is_valid() else int(variant_fn.call(placed.size()))
-		_decor(kind, Vector2i(x, base), ww, hh + (base - fy if kind == "furnace" else 0), deco_rng.randf() < 0.5, variant)
+		_decor(kind, Vector2i(x, base), ww, clearance, deco_rng.randf() < 0.5, variant)
 		placed.append(Vector2i(x, base))
 	return placed
 
@@ -1067,6 +863,7 @@ func _furnish() -> void:
 	var per_vault: Array = []
 	for v in vaults:
 		var before := furnished
+		furnished += 1  # district back-wall relief
 		var r: Rect2i = v["rect"]
 		var fy := r.end.y - 1
 		var taken: Dictionary = {}
@@ -1104,7 +901,7 @@ func _furnish() -> void:
 			"ARCHIVE":
 				var hh2 := clampi(head - 3, 5, 8)
 				furnished += _place_ground(r, taken, "shelves", 3, hh2, 5, 1).size()
-				var cache_done := false
+				var cache_done: bool = v.has("cache")
 				for x in range(r.position.x + 2, r.end.x - 2):
 					for y in [fy, fy + 1, fy + 2, fy - 1]:
 						if not cache_done and _floor_ok(x, y, taken):

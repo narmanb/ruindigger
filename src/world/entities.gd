@@ -457,6 +457,55 @@ class TransitGate extends Node2D:
 			draw_rect(Rect2(-8 + k * 6, -3, 4, 2), col if on else Color(0.12, 0.1, 0.1))
 
 
+## The two levers read the same deck cells. Deployment is atomic, so a
+## player-built ladder or a blocked slot never gets removed by a lever.
+class BridgeSwitch extends Node2D:
+	var mine: Node
+	var deck: Array[Vector2i] = []
+	var hot := false
+
+	func extended() -> bool:
+		var g: TerrainGrid = mine.grid
+		for c in deck:
+			if g.get_mat(c.x, c.y) != Cell.PLATFORM:
+				return false
+		return true
+
+	func deploy() -> void:
+		if extended():
+			return
+		var g: TerrainGrid = mine.grid
+		for c in deck:
+			if g.get_mat(c.x, c.y) not in [Cell.AIR, Cell.PLATFORM] or g.get_water(c.x, c.y) or g.get_lava(c.x, c.y):
+				mine.toast("Clear the bridge span first")
+				Audio.play("ui_deny")
+				return
+		for c in deck:
+			g.set_mat(c.x, c.y, Cell.PLATFORM)
+			g.set_flag(c.x, c.y, Cell.F_WATER_SAFE | Cell.F_PROTECTED | Cell.F_NO_RUBBLE)
+		for lever in mine.bridge_switches:
+			if lever.deck == deck:
+				lever.queue_redraw()
+		mine.toast("Bridge extended")
+		Audio.play("lift_ding", -4.0)
+		Audio.play_at("rumble", global_position, -12.0)
+
+	func _draw() -> void:
+		var on := extended()
+		var ink := Color("101822")
+		var lamp := Color("79edc6") if on else Color("ffcf55")
+		var tip := Vector2(5 if on else -5, -15)
+		draw_rect(Rect2(-8, -10, 16, 10), ink)
+		draw_rect(Rect2(-6, -8, 12, 7), Color("74614b"))
+		draw_rect(Rect2(-5, -4, 10, 2), Color("fa7545") if hot else Color("59c5ff"))
+		draw_line(Vector2(0, -7), tip, ink, 5)
+		draw_line(Vector2(0, -7), tip, Color("dddbc0"), 2)
+		draw_rect(Rect2(tip - Vector2(4, 4), Vector2(8, 8)), ink)
+		draw_rect(Rect2(tip - Vector2(3, 3), Vector2(6, 6)), lamp)
+		for x in [-5, 0, 5]:
+			draw_line(Vector2(x - 1, -5), Vector2(x + 1, -8), lamp, 2)
+
+
 ## A valve console in the Thermal Plant. USE opens (or closes) the floor of its
 ## tank so the fluid pours into the basin below. Closing is always possible,
 ## so an early mistake can be undone.

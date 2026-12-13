@@ -45,8 +45,9 @@ func _ready() -> void:
 	var title := UIKit.label("SURVEY MAP", 12, UIKit.AMBER, true)
 	title.position = Vector2(10, 8)
 	root.add_child(title)
-	if mine.data.has("world_plan"):
-		var layout := String(mine.data.world_plan.name).to_upper()
+	var plan: Dictionary = mine.data.get("city", mine.data.get("world_plan", {}))
+	if plan.has("name"):
+		var layout := String(plan.name).to_upper()
 		var fit_heading := func() -> void:
 			var heading := "SURVEY MAP  /  " + layout
 			var width := UIKit.font_head().get_string_size(heading, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
@@ -190,7 +191,9 @@ class View extends Control:
 		for l in mine.data.get("landmarks", []):
 			var r: Rect2i = l["rect"]
 			if Rect2(r).grow(1.5).has_point(c) and _seen(r):
-				_picked = String(l["kind"]).replace("_", " ").to_upper()
+				_picked = String(l.name if l.has("district") else l.kind).replace("_", " ").to_upper()
+				if l.has("district"):
+					break
 		queue_redraw()
 
 	func _seen(r: Rect2i) -> bool:
@@ -232,6 +235,12 @@ class View extends Control:
 				if grid.has_flag(x, y, Cell.F_EXPLORED):
 					var point := to_screen(Vector2(x, y + 0.5))
 					draw_line(point, point + Vector2(s, 0), Color("ffc477"), 1.0)
+		# Mark only the liftways the player has actually surveyed.
+		for shaft in mine.data.get("city", {}).get("shafts", []):
+			for y in range(shaft.top, shaft.bottom + 1):
+				if grid.has_flag(shaft.x, y, Cell.F_EXPLORED):
+					var tick := to_screen(Vector2(shaft.x + 0.5, y))
+					draw_line(tick, tick + Vector2(0, s), Color("75d9ca"), 1.5)
 		# markers
 		for l in mine.lifts:
 			var lc: Vector2 = l.global_position / Balance.CELL
@@ -252,6 +261,12 @@ class View extends Control:
 			if _seen(r):
 				var p := to_screen(Vector2(r.get_center()) + Vector2(0.5, 0.5))
 				draw_arc(p, 4.0, 0, TAU, 12, Color(1.0, 0.8, 0.35, 0.9), 1.0)
+				if lm.has("district"):
+					var label_size := f.get_string_size(lm.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 8)
+					if label_size.x <= (r.size.x + 4) * s:
+						var at := p - Vector2(label_size.x * 0.5, 9)
+						draw_rect(Rect2(at - Vector2(2, 9), label_size + Vector2(4, 2)), Color("101120ee"))
+						draw_string(f, at, lm.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("ffda96"))
 		var pp := to_screen(mine.player.global_position / Balance.CELL)
 		_mark(pp, Color(1.0, 0.75, 0.3), 5.0)
 		draw_arc(pp, 8.0 + 2.0 * sin(Time.get_ticks_msec() / 200.0), 0, TAU, 20, Color(1.0, 0.75, 0.3, 0.7), 1.0)
@@ -261,6 +276,8 @@ class View extends Control:
 		var ly := size.y - 6.0
 		var lx := 10.0
 		var legend: Array = [["YOU", Color(1.0, 0.75, 0.3)], ["LIFT", Color(0.3, 1.0, 0.4)], ["DORMANT LIFT", Color(1.0, 0.5, 0.2)], ["RELIC", Color(0.4, 1.0, 1.0)], ["WATER", Color(0.2, 0.5, 0.9)]]
+		if mine.data.has("city"):
+			legend = [["YOU", Color("ffbf4d")], ["SHAFT", Color("75d9ca")], ["WATER", Color("337fe6")], ["LAVA", Color("fc7036")]]
 		if Game.has_relic("dowsing"):
 			legend.append(["SENSED WATER", Balance.DOWSE_COLOR])
 		legend.append(["LANDMARK (TAP)", Color(1.0, 0.8, 0.35)])

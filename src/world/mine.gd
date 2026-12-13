@@ -56,6 +56,7 @@ var gate: Node2D                  # Transit Gate (deep stage only)
 var descent_prompt: Node
 var engine: Node2D                # Thermal Engine (deep stage only)
 var valves: Array = []
+var bridge_switches: Array[Entities.BridgeSwitch] = []
 
 
 func _ready() -> void:
@@ -266,6 +267,14 @@ func _spawn_entities() -> void:
 				descent.mine = self
 				descent.position = pos
 				entity_root.add_child(descent)
+			"bridge_switch":
+				var lever := Entities.BridgeSwitch.new()
+				lever.mine = self
+				lever.deck = e.deck
+				lever.hot = e.hot
+				lever.position = pos
+				entity_root.add_child(lever)
+				bridge_switches.append(lever)
 			"thermal_engine":
 				engine = Entities.ThermalEngine.new()
 				engine.mine = self
@@ -925,17 +934,34 @@ func _atmosphere(delta: float) -> void:
 		if stage != "mission":
 			codex_unlock("zone:%d" % s, _hint_t > 2.0)    # the zone you start in opens quietly
 		Game.run["zone"] = s
-	if stage == "deep":
-		# the stage is one biome, so announce its three regions as the player moves
-		var py := int(player.global_position.y / C)
-		var region := 0 if py < Balance.DEEP_BAND_PLANT else (1 if py < Balance.DEEP_BAND_TRANSIT else 2)
-		if region != _deep_region:
-			if _deep_region >= 0 and hud:
-				hud.banner(Balance.DEEP_REGION_NAMES[region])
-			_deep_region = region
+	if stage == "deep" and hud:
+		_deep_location(player.feet_cell())
 
 
 var _deep_region := -1
+var _last_deep_cell := Vector2i(-1, -1)
+var _visited_districts := {}
+
+
+func _deep_location(c: Vector2i) -> void:
+	if c == _last_deep_cell:
+		return
+	_last_deep_cell = c
+	var region := 0 if c.y < Balance.DEEP_BAND_PLANT else (1 if c.y < Balance.DEEP_BAND_TRANSIT else 2)
+	if region != _deep_region:
+		if _deep_region >= 0:
+			hud.banner(Balance.DEEP_REGION_NAMES[region])
+		_deep_region = region
+	# Announce a discovery only once. Crossing a gallery threshold again
+	# should not cover the player with a new banner.
+	for v in data.get("city", {}).get("districts", []):
+		if not _visited_districts.has(v.id) and v.rect.has_point(c):
+			_visited_districts[v.id] = true
+			hud.banner(v.name)
+			return
+	if not _visited_districts.has("plant") and data.plant.hall.has_point(c):
+		_visited_districts.plant = true
+		hud.banner("THERMAL PLANT")
 
 
 func _explore() -> void:
@@ -2064,6 +2090,9 @@ func nearest_interactable(pl: Player) -> Dictionary:
 	for v in valves:
 		if v.global_position.distance_to(pc + Vector2(0, 13)) < 22.0:
 			return {"kind": "valve", "node": v, "label": v.label()}
+	for lever in bridge_switches:
+		if lever.global_position.distance_to(pc + Vector2(0, 13)) < 22.0 and not lever.extended():
+			return {"kind": "bridge", "node": lever, "label": "EXTEND BRIDGE"}
 	if gate and gate.global_position.distance_to(pc + Vector2(0, 13)) < 30.0:
 		return {"kind": "gate", "node": gate, "label": "TRANSIT" if gate.online else "GATE"}
 	return {}
@@ -2085,6 +2114,8 @@ func player_interact(pl: Player) -> void:
 		"descent":
 			# never a one-press action: the warning must be confirmed
 			descent_prompt.open()
+		"bridge":
+			it.node.deploy()
 		"valve":
 			it["node"].toggle()
 		"gate":
