@@ -128,9 +128,12 @@ func _process(_delta: float) -> void:
 func _flush_collision() -> void:
 	if _col_dirty.is_empty():
 		return
+	var start := Time.get_ticks_usec() if Perf.active else 0
 	for key in _col_dirty.keys():
 		_rebuild_collision(key)
 	_col_dirty.clear()
+	if Perf.active:
+		Perf.add_time("collision", Time.get_ticks_usec() - start)
 
 
 func _rebuild_collision(key: Vector2i) -> void:

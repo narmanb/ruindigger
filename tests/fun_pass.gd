@@ -2363,13 +2363,23 @@ static func perf(t: Node) -> void:
 			break
 	t.check(Perf.rows.size() >= 2 and Perf.frames >= 200, "it keeps a timeline (%d rows in %.1f s)" % [Perf.rows.size(), Perf.seconds])
 	t.check(float(Perf._sys_total["water"]) > 0.0, "it times the water update")
+	var times := PackedFloat32Array()
+	for i in range(1, 101):
+		times.append(float(i))
+	t.check(Perf._pct(times, 0.95) == 95.0 and Perf._pct(times, 0.99) == 99.0, "nearest-rank frame percentiles")
+	t.check(Perf._ticks > 0 and Perf._peak_bytes > 0, "record tick and sampled memory counts")
+	t.get_tree().paused = true
+	await t.get_tree().process_frame
+	await t.get_tree().process_frame
+	t.check(Perf._last_us == 0, "pause clears the wall-clock origin")
+	t.get_tree().paused = false
 	t.check(Perf.copy_report(), "a report can be copied in the middle of a dive")
 	t.check(is_instance_valid(mine) and mine.grid != null, "recording does not disturb the dive")
 	Game.goto("title", true)
 	await _settle(t)
 	var rep: String = Perf.last_report
 	var ok := not Perf.active and rep.begins_with("RUIN DIGGER PERFORMANCE REPORT") and rep.ends_with("END OF REPORT")
-	for part in ["device:", "load (ms): generation", "construction", "time to playable", "loading frames", "SUMMARY", "fps: average", "SLOW FRAMES", "TIMELINE", "t_s,zone,fps", str(ProjectSettings.get_setting("application/config/version"))]:
+	for part in ["wall intervals", "p95", "p99", "sampled peak", "collision rebuilds", "enemy paths", "device:", "load (ms): generation", "construction", "time to playable", "loading frames", "SUMMARY", "fps: average", "SLOW FRAMES", "TIMELINE", "t_s,zone,fps", str(ProjectSettings.get_setting("application/config/version"))]:
 		if not rep.contains(part):
 			ok = false
 	t.check(ok, "leaving the dive finishes the report: device, summary, slow frames and timeline (%d characters)" % rep.length())

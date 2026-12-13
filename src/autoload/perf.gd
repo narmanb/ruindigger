@@ -21,14 +21,17 @@ var frames := 0
 var rows: Array = []             # [t, zone, fps, avg_ms, worst_ms, phys_ms, water_ms, sand_ms, lava_ms, drops, wcells, sand, enemies, rocks, draws]
 var spikes: Array = []           # [t, ms, zone, drops, sand, enemies, rocks]
 var frame_ms: PackedFloat32Array = PackedFloat32Array()
+var _last_us := 0
+var _ticks := 0
+var _peak_bytes := 0
 var _acc := 0.0
 var _n := 0
 var _worst := 0.0
 var _phys := 0.0
-var _sys := {"water": 0.0, "sand": 0.0, "lava": 0.0, "stress": 0.0}     # usec in this interval
+var _sys := {"water": 0.0, "sand": 0.0, "lava": 0.0, "stress": 0.0, "collision": 0.0}     # usec in this interval
 var _sys_n := 0
-var _sys_total := {"water": 0.0, "sand": 0.0, "lava": 0.0, "stress": 0.0}
-var _sys_worst := {"water": 0.0, "sand": 0.0, "lava": 0.0, "stress": 0.0}
+var _sys_total := {"water": 0.0, "sand": 0.0, "lava": 0.0, "stress": 0.0, "collision": 0.0}
+var _sys_worst := {"water": 0.0, "sand": 0.0, "lava": 0.0, "stress": 0.0, "collision": 0.0}
 var _row_span := INTERVAL
 var _start := {}
 
@@ -51,6 +54,9 @@ func begin(m: Node) -> void:
 	active = true
 	seconds = 0.0
 	frames = 0
+	_ticks = 0
+	_last_us = 0
+	_peak_bytes = OS.get_static_memory_usage()
 	rows.clear()
 	spikes.clear()
 	frame_ms = PackedFloat32Array()
@@ -65,6 +71,9 @@ func begin(m: Node) -> void:
 		_sys_total[k] = 0.0
 		_sys_worst[k] = 0.0
 	_start = {
+		"bytes": _peak_bytes,
+		"rebuilds": m.view.collision_rebuilds,
+		"redraws": m.view.redraw_count,
 		"time": Time.get_datetime_string_from_system(),
 		"seed": int(Game.run.get("seed", 0)),
 		"stage": String(Game.run.get("stage", "mine")),
@@ -93,11 +102,28 @@ func add_time(system: String, usec: int) -> void:
 func physics_tick() -> void:
 	if active:
 		_sys_n += 1
+		_ticks += 1
 
 
-func _process(delta: float) -> void:
-	if not active or not is_instance_valid(mine) or get_tree().paused:
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_RESUMED:
+		_last_us = 0
+
+
+func _process(_delta: float) -> void:
+	if not active:
 		return
+	if get_tree().paused or not is_instance_valid(mine):
+		_last_us = 0
+		return
+	# Engine delta can be clamped during a stall. Measure actual intervals
+	# between callbacks, excluding the first frame and gaps over a pause.
+	var now := Time.get_ticks_usec()
+	var prior := _last_us
+	_last_us = now
+	if prior == 0:
+		return
+	var delta := (now - prior) / 1000000.0
 	var ms := delta * 1000.0
 	seconds += delta
 	frames += 1
@@ -135,6 +161,7 @@ func _counts() -> Array:
 
 
 func _flush_row() -> void:
+	_peak_bytes = maxi(_peak_bytes, OS.get_static_memory_usage())
 	var c := _counts()
 	var n := maxi(1, _n)
 	var pn := maxi(1, _sys_n)
@@ -180,6 +207,7 @@ func finish() -> String:
 		_flush_row()
 	active = false
 	if frames < 60:
+		mine = null
 		return last_report       # too short to mean anything
 	last_report = build_report()
 	last_path = _save(last_report)
@@ -190,17 +218,20 @@ func finish() -> String:
 func _pct(sorted: PackedFloat32Array, p: float) -> float:
 	if sorted.is_empty():
 		return 0.0
-	return sorted[clampi(int(float(sorted.size() - 1) * p), 0, sorted.size() - 1)]
+	return sorted[clampi(ceili(sorted.size() * p) - 1, 0, sorted.size() - 1)]
 
 
 func build_report() -> String:
 	var sorted := frame_ms.duplicate()
 	sorted.sort()
 	var total := 0.0
+	var over_budget := 0
 	var slow30 := 0
 	var slow20 := 0
 	for v in frame_ms:
 		total += v
+		if v > 1000.0 / 60.0:
+			over_budget += 1
 		if v > 33.4:
 			slow30 += 1
 		if v > 50.0:
@@ -223,7 +254,19 @@ func build_report() -> String:
 	lines.append("SUMMARY")
 	lines.append("fps: average %.1f | typical (median) %.1f | 1%% low %.1f | worst frame %.0f ms" % [1000.0 / maxf(0.01, avg), 1000.0 / maxf(0.01, _pct(sorted, 0.5)), 1000.0 / maxf(0.01, _pct(sorted, 0.99)), _pct(sorted, 1.0)])
 	lines.append("frames under 30 fps: %.2f%% (%d)   under 20 fps: %.2f%% (%d)" % [100.0 * slow30 / nf, slow30, 100.0 * slow20 / nf, slow20])
-	var ticks := maxf(1.0, seconds * float(Engine.physics_ticks_per_second))
+	lines.append("wall intervals (ms), first %d samples: p50 %.2f | p95 %.2f | p99 %.2f | max %.2f | over 16.67 ms %.1f%%" % [
+		frame_ms.size(), _pct(sorted, 0.5), _pct(sorted, 0.95), _pct(sorted, 0.99), _pct(sorted, 1.0), over_budget * 100.0 / nf])
+	var ticks := maxi(1, _ticks)
+	var current := OS.get_static_memory_usage()
+	lines.append("static memory (MiB) start %.2f | sampled peak %.2f | current %.2f" % [
+		_start.bytes / 1048576.0, maxi(_peak_bytes, current) / 1048576.0, current / 1048576.0])
+	if is_instance_valid(mine) and is_instance_valid(mine.view):
+		lines.append("terrain: %d ticks | %d chunk redraws | %d collision rebuilds | collision total %.2f ms, worst batch %.2f ms" % [
+			_ticks, mine.view.redraw_count - _start.redraws, mine.view.collision_rebuilds - _start.rebuilds,
+			_sys_total.collision / 1000.0, _sys_worst.collision / 1000.0])
+		var eco: Ecosystem = mine.ecosystem
+		lines.append("enemy paths: searches %d | cache hits %d | deferred %d | peak searches per tick %d" % [
+			eco.searches, eco.hits, eco.deferred, eco.peak])
 	lines.append("per physics tick, average / worst (ms): water %.2f / %.1f | sand %.2f / %.1f | lava %.2f / %.1f" % [
 		float(_sys_total["water"]) / ticks / 1000.0, float(_sys_worst["water"]) / 1000.0,
 		float(_sys_total["sand"]) / ticks / 1000.0, float(_sys_worst["sand"]) / 1000.0,

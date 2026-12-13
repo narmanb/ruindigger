@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.26.1
+**Performance baseline**
+- Record real frame intervals, high percentiles, time above the 60 FPS budget, sampled memory, terrain updates and enemy pathfinding counters.
+- Build the solid mask in one pass and avoid rewriting unchanged display levels for water and lava.
+
 ## 0.26.0
 **Relay Works**
 - Visit Missions in the outpost to try three seeded machines. Divert water, weigh sand or cast basalt with linked coolant valves.

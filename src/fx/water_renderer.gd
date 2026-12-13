@@ -46,8 +46,19 @@ func setup(g: TerrainGrid, s: WaterSim, parent: Node) -> void:
 	sim = s
 	disp = PackedFloat32Array()
 	disp.resize(g.w * g.h)
-	for i in g.water.size():
-		disp[i] = g.water[i]
+	# Build the single-channel mask in row order, avoiding a Color and an
+	# Image call per tile. Changes after setup still use the grid signal.
+	var solid := PackedByteArray()
+	solid.resize(256)
+	for m in solid.size():
+		solid[m] = 255 if Cell.is_solid(m) else 0
+	var mask := PackedByteArray()
+	mask.resize(g.mat.size())
+	var materials := g.mat
+	var levels := g.water
+	for i in levels.size():
+		disp[i] = levels[i]
+		mask[i] = solid[materials[i]]
 	sv = SubViewport.new()
 	sv.transparent_bg = true
 	sv.disable_3d = true
@@ -64,10 +75,7 @@ func setup(g: TerrainGrid, s: WaterSim, parent: Node) -> void:
 	sv.add_child(field)
 	field.soft9 = _make_soft9()
 	field.blob = _make_blob()
-	mask_img = Image.create(g.w, g.h, false, Image.FORMAT_L8)
-	for y in g.h:
-		for x in g.w:
-			mask_img.set_pixel(x, y, Color.WHITE if g.is_solid(x, y) else Color.BLACK)
+	mask_img = Image.create_from_data(g.w, g.h, false, Image.FORMAT_L8, mask)
 	mask_tex = ImageTexture.create_from_image(mask_img)
 	g.cell_changed.connect(_on_cell_changed)
 	var shader: Shader = load("res://src/fx/water_composite.gdshader")
@@ -75,6 +83,12 @@ func setup(g: TerrainGrid, s: WaterSim, parent: Node) -> void:
 	back_mat.shader = shader
 	front_mat = ShaderMaterial.new()
 	front_mat.shader = shader
+	# water is one colour everywhere (zone-tinted water read as a different liquid)
+	var c: Array = COLORS[Balance.WATER_TINT]
+	for m in [back_mat, front_mat]:
+		m.set_shader_parameter("shallow_color", c[0])
+		m.set_shader_parameter("deep_color", c[1])
+		m.set_shader_parameter("surface_color", c[2])
 	front_mat.set_shader_parameter("use_mask", true)
 	front_mat.set_shader_parameter("opacity", 0.32)
 	front_mat.set_shader_parameter("solid_mask", mask_tex)
@@ -153,12 +167,6 @@ func _process(delta: float) -> void:
 	field.view_rect = Rect2(tl, Vector2(want))
 	_ease(delta, field.view_rect)
 	field.queue_redraw()
-	# water is one colour everywhere (zone-tinted water read as a different liquid)
-	var c: Array = COLORS[Balance.WATER_TINT]
-	for m in [back_mat, front_mat]:
-		m.set_shader_parameter("shallow_color", c[0])
-		m.set_shader_parameter("deep_color", c[1])
-		m.set_shader_parameter("surface_color", c[2])
 	_mask_t -= delta
 	if _mask_dirty and _mask_t <= 0.0:
 		_mask_t = 0.1
@@ -172,11 +180,17 @@ func _ease(delta: float, r: Rect2) -> void:
 	var x1 := mini(grid.w - 1, int(r.end.x / 16.0) + 2)
 	var y1 := mini(grid.h - 1, int(r.end.y / 16.0) + 2)
 	var k := clampf(delta * 12.0, 0.0, 1.0)
+	# Read packed data once per pass. A level already at its target
+	# needs neither interpolation nor a write, even on a solid cell.
+	var levels := grid.water
+	var width := grid.w
 	for y in range(y0, y1 + 1):
-		for x in range(x0, x1 + 1):
-			var i := y * grid.w + x
-			var t := float(grid.water[i])
+		var row := y * width
+		for i in range(row + x0, row + x1 + 1):
+			var t := float(levels[i])
 			var d := disp[i]
+			if d == t:
+				continue
 			if absf(d - t) < 0.3 or absf(d - t) > 40.0:
 				disp[i] = t
 			else:

@@ -135,11 +135,17 @@ func _ease(delta: float, r: Rect2) -> void:
 	var x1 := mini(grid.w - 1, int(r.end.x / 16.0) + 2)
 	var y1 := mini(grid.h - 1, int(r.end.y / 16.0) + 2)
 	var k := clampf(delta * 5.0, 0.0, 1.0)
+	# Read packed data once per pass. A level already at its target
+	# needs neither interpolation nor a write, even on a solid cell.
+	var levels := grid.lava
+	var width := grid.w
 	for y in range(y0, y1 + 1):
-		for x in range(x0, x1 + 1):
-			var i := y * grid.w + x
-			var target := float(grid.lava[i])
+		var row := y * width
+		for i in range(row + x0, row + x1 + 1):
+			var target := float(levels[i])
 			var d := disp[i]
+			if d == target:
+				continue
 			if absf(d - target) < 0.3 or grid.mat[i] != Cell.AIR:
 				disp[i] = target
 			else:
