@@ -703,6 +703,37 @@ const MOLEFOLK_FORGIVE_S := 45.0     # s for one grievance to fade
 const MOLEFOLK_THREAT_MARGIN := 3     # cells around a village that count as "in it"
 const MOLEFOLK_THREAT_SCAN := 0.25    # seconds between creature checks
 
+# Factions (chunk F). Who attacks whom. Wildlife is not a faction: it hunts the
+# player on its own rules. Molefolk residents hide from anything hostile.
+const FACTION_HOSTILE := {
+	"lizardfolk": ["player"],
+	"molefolk": [],
+}
+# Lizardfolk guards (F1): territorial spear-carriers in terrace villages.
+const LIZARD_GUARDS_MIN := 2
+const LIZARD_GUARDS_MAX := 3
+const LIZARD_HP := 70.0
+const LIZARD_SPEED := 30.0          # px/s pacing at a post or walking home
+const LIZARD_CHASE_SPEED := 64.0    # px/s (you run at 152)
+const LIZARD_RETURN_SPEED := 44.0   # px/s walking back to its post
+const LIZARD_FORGET := 3.0          # s out of sight before it stops and holds its ground
+const LIZARD_DAMAGE := 14.0         # one spear jab
+const LIZARD_REACH := 20.0          # px in front of the body
+const LIZARD_WINDUP := 0.45         # s spear drawn back: the warning before every jab
+const LIZARD_RECOVER := 0.35        # s spear out after a jab
+const LIZARD_COOLDOWN := 1.1        # s between jabs
+const LIZARD_WARN := 5              # cells outside the village where they hiss at you
+const LIZARD_LEASH := 10            # cells past the village they will chase you
+const LIZARD_LEASH_Y := 6           # rows above or below the village they still count
+const LIZARD_CALM := 3.0            # s you must stay beyond the leash for them to calm down
+const LIZARD_SAFE_R := 8            # cells around arrival, lifts and relay they never enter
+const LIZARD_GATE_CLEAR := 3        # cells inside the entrance kept free of posts
+const LIZARD_AWAKE := 34            # cells: farther guards keep still (and reset home if calm)
+const LIZARD_SIGHT := 12            # cells
+const LIZARD_HISS_CD := 6.0         # s between hiss warnings
+const LIZARD_STUN_MIN := 0.6        # shorter stuns (a blast's shock) still stagger them
+const LIZARD_DROPS := [5, 5, 1]     # ore ids dropped on death: two scrap and a copper
+
 const SETTLEMENT_NAMES := {
 	"": "WORKSHOP", "molefolk": "MOLEFOLK VILLAGE",
 	"lizardfolk": "LIZARDFOLK TERRACES", "raiders": "RAIDER CAMP",

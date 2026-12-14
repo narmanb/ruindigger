@@ -68,8 +68,20 @@ static func landing(mine: Node, zone: int) -> Vector2i:
 static func site_floor(d: Dictionary, index: int, mine: Node = null) -> Vector2i:
 	var site: Dictionary = Settlements.sites(d)[index]
 	var jail: Rect2i = site.get("jail", Rect2i())
+	var tries: Array[Vector2i] = []
+	if Factions.hostile(Settlements.faction(site), "player"):
+		# Hostile villages: arrive in the gateway, where guards warn before
+		# they fight, instead of in the middle of the street.
+		var mouth: Vector2i = site.mouth
+		for x in Settlements.gate_cols(site):
+			tries.append(Vector2i(x, mouth.y))
+		# Gateway blocked: just outside the entrance, before the street itself.
+		var out := -1 if Settlements.gate_left(site) else 1
+		for k in 3:
+			tries.append(mouth + Vector2i(out * k, 0))
 	for dx in [0, -1, 1, -2, 2, -3, 3]:
-		var c: Vector2i = site.centre + Vector2i(dx, 0)
+		tries.append(site.centre + Vector2i(dx, 0))
+	for c in tries:
 		if not jail.has_point(c) and _safe(d.grid, c, site.zone, mine):
 			return c
 	return NONE

@@ -57,11 +57,21 @@ static func _site(t: Node, m: Node, index: int, tag: String, undercut: bool) -> 
 	await t._frames(3)
 	var button := MenuTest._button(menu, Settlements.label(site))
 	t.check(button != null, tag + "debug destination")
+	# Every cell travel may try: the street centre, and for hostile villages
+	# the gateway and the approach just outside it first.
+	var tries: Array[Vector2i] = []
 	for dx in range(-3, 4):
-		g.set_water(centre.x + dx, centre.y, 8)
+		tries.append(centre + Vector2i(dx, 0))
+	if Factions.hostile(Settlements.faction(site), "player"):
+		for x in Settlements.gate_cols(site):
+			tries.append(Vector2i(x, mouth.y))
+		for k in 3:
+			tries.append(mouth + Vector2i(k * (-1 if Settlements.gate_left(site) else 1), 0))
+	for c in tries:
+		g.set_water(c.x, c.y, 8)
 	t.check(not m.jump_to_area(Travel.WORKSHOP + index), tag + "reject flooded landing")
-	for dx in range(-3, 4):
-		g.set_water(centre.x + dx, centre.y, 0)
+	for c in tries:
+		g.set_water(c.x, c.y, 0)
 	if button:
 		MenuTest._click(t, button)
 	var jail: Rect2i = site.get("jail", Rect2i())

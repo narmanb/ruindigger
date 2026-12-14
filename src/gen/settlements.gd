@@ -29,6 +29,32 @@ static func label(site: Dictionary) -> String:
 	return String(Balance.SETTLEMENT_NAMES.get(faction(site), "SETTLEMENT"))
 
 
+## True when the entrance is on the room's left side.
+static func gate_left(site: Dictionary) -> bool:
+	var room: Rect2i = site.rect
+	var mouth: Vector2i = site.mouth
+	return mouth.x < room.position.x
+
+
+## Open entrance columns inside the room, outermost first.
+static func gate_cols(site: Dictionary) -> Array[int]:
+	var room: Rect2i = site.rect
+	var out: Array[int] = []
+	for i in Balance.SETTLEMENT_GATE_W:
+		out.append(room.position.x + i if gate_left(site) else room.end.x - 1 - i)
+	return out
+
+
+## Cells that count as inside a village: the open rows, minus the entrance
+## columns (standing in the gateway is not yet trespassing).
+static func territory(site: Dictionary) -> Rect2i:
+	var room: Rect2i = site.rect
+	var r := Rect2i(room.position.x, room.position.y + 1, room.size.x - Balance.SETTLEMENT_GATE_W, room.size.y - 2)
+	if gate_left(site):
+		r.position.x += Balance.SETTLEMENT_GATE_W
+	return r
+
+
 ## Inner end of a room, away from the mouth. Raiders reserve it as a jail bay.
 static func jail_rect(room: Rect2i, mouth: Vector2i) -> Rect2i:
 	var w := Balance.SETTLEMENT_JAIL_W

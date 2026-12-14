@@ -37,6 +37,7 @@ var hud: Node
 var pause_menu: Node
 var ecosystem: Ecosystem
 var residents: Residents          # molefolk villagers (chunk E); empty without a village
+var garrisons: Garrisons          # hostile village guards (chunk F); empty without one
 var enemies: Array = []
 var lifts: Array = []
 var relic: Node2D
@@ -75,6 +76,10 @@ func _ready() -> void:
 		gate.powered = false      # the Thermal Engine decides
 	_spawn_player()
 	_spawn_roamers()
+	garrisons = Garrisons.new()
+	garrisons.name = "Garrisons"
+	add_child(garrisons)
+	garrisons.build(self)
 	_spawn_water_props()
 	if data.has("works"):
 		works = WorksRig.new()
@@ -2033,6 +2038,8 @@ func on_enemy_killed(e: Node) -> void:
 
 ## The codex creature id of an enemy (most specific class first).
 static func codex_kind(e: Node) -> String:
+	if e is Lizardfolk:
+		return "lizardfolk"
 	if e is SporePod:
 		return "spore"
 	if e is BombEater:

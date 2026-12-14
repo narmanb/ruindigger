@@ -619,7 +619,7 @@ func _process(_d: float) -> void:
 		if args.has("drill_left") and frame >= int(args.get("stopat", "100000")):
 			ov = {"x": 1.0 if frame < int(args.get("stopat", "100000")) + int(args.get("back", "0")) else 0.0}
 		if args.has("walk") and frame > 25:
-			ov = {"x": float(args["walk"])}
+			ov = {"x": float(args["walk"]) if frame < int(args.get("walkstop", "100000")) else 0.0}
 		if not ov.is_empty():
 			mine.player.input_override = ov
 	if frame == target:

@@ -25,6 +25,8 @@ const CREATURES := [
 		"text": "A slow, drifting puffball. It doesn't bite. It floats up beside you, swells, and bursts into a cloud of gas. Killing it bursts it too.\n\nIf a blast or a fireball kills it, the gas goes up at once as a fireball: good next to a crawler, bad next to you."},
 	{"id": "eel", "name": "Eel",
 		"text": "A pale, frilled hunter of flooded places. In water it's fast and bites hard, and you're slow there.\n\nOut of water it flops along, bites weakly and takes double damage, and soon turns back to dry out.\n\nFight it on dry ground, or drain its pool and leave it stranded."},
+	{"id": "lizardfolk", "name": "Lizardfolk",
+		"text": "Spear-carrying guards of the stone terraces. Come near their village and they hiss a warning. Step inside, or hurt one of them, and the whole village comes for you.\n\nBefore every jab a guard draws its spear back: step away, then strike. They can't climb or dig, and they won't chase you far from home. Leave and they calm down and return to their posts.\n\nThey never come near the arrival deck, a lift or the relay."},
 	{"id": "slag", "name": "Slag Salamander",
 		"text": "A lizard of cooling slag from The First Civilization. It lives in lava and climbs out to hunt. Lava and steam don't hurt it.\n\nOut of lava it cools, slows, and heads back. Water or a cryo canister quenches it into a block of rock, with aetherite inside."},
 ]
