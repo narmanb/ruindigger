@@ -13,6 +13,7 @@ var glow_parent: Node2D            # node inside the additive glow layer
 var chunks: Dictionary = {}        # Vector2i -> TerrainChunk
 var glow_chunks: Dictionary = {}   # Vector2i -> GlowChunk
 var back_chunks: Dictionary = {}   # Vector2i -> BackChunk (tunnel back-walls + decor)
+var lip_chunks: Dictionary = {}    # Vector2i -> LipChunk (floor edges in front of entities)
 var bodies: Dictionary = {}        # Vector2i -> RID
 var platform_bodies: Dictionary = {} # (chunk x, world row) -> one-way-only RID
 var shapes: Dictionary = {}        # rock and one-way platform RIDs
@@ -74,6 +75,13 @@ func setup(g: TerrainGrid, glow_node: Node2D) -> void:
 		bc.z_index = -10
 		add_child(bc)
 		back_chunks[key] = bc
+		var lc := LipChunk.new()
+		lc.view = self
+		lc.key = key
+		lc.position = chunks[key].position
+		lc.z_index = Balance.GROUND_LIP_Z
+		add_child(lc)
+		lip_chunks[key] = lc
 	grid.take_dirty()
 	grid.take_water_dirty()
 	_flush_collision()
@@ -128,6 +136,7 @@ func _process(_delta: float) -> void:
 			chunks[key].queue_redraw()
 			glow_chunks[key].queue_redraw()
 			back_chunks[key].queue_redraw()
+			lip_chunks[key].queue_redraw()
 			redraw_count += 1
 	grid.take_water_dirty()   # water is drawn by WaterRenderer every frame
 
@@ -562,6 +571,48 @@ class TerrainChunk extends Node2D:
 						sand_cells.append([x, y, p])
 		for sc in sand_cells:
 			view.draw_sand(self, sc[0], sc[1], sc[2])
+
+
+## The top Balance.GROUND_LIP px of every exposed floor (a solid cell with
+## open space above, no sand pile on it), drawn a second time in front of
+## characters and buildings. They stand GROUND_SINK px into the ground, so
+## their feet tuck behind this rough edge instead of hovering over its dips.
+class LipChunk extends Node2D:
+	var view: TerrainView
+	var key: Vector2i
+
+	func _draw() -> void:
+		var g := view.grid
+		var x0 := key.x * CHUNK
+		var y0 := key.y * CHUNK
+		var lip := float(Balance.GROUND_LIP)
+		for ly in CHUNK:
+			var y := y0 + ly
+			if y >= g.h:
+				break
+			for lx in CHUNK:
+				var x := x0 + lx
+				if x >= g.w:
+					break
+				var m := g.get_mat(x, y)
+				if not Cell.is_solid(m) or g.is_solid(x, y - 1) or view.has_sand_shape(x, y - 1):
+					continue
+				var p := Vector2(lx * C, ly * C)
+				var r := view.tile_rect(m, g.get_stratum(x, y), g.edge_mask(x, y), x, y)
+				var dst := Rect2(p, Vector2(C, lip))
+				draw_texture_rect_region(view.tex_atlas, dst, Rect2(r.position, Vector2(C, lip)))
+				var o := g.get_ore(x, y)
+				if o != 0:
+					var v := (x * 3 + y * 7) % 4
+					draw_texture_rect_region(view.tex_ore, dst, Rect2(v * C, int(ORE_ROW.get(o, 0)) * C, C, lip))
+				if m == Cell.GAS:
+					draw_texture_rect_region(view.tex_gas, dst, Rect2(0, 0, C, lip))
+				if m == Cell.CRACKED:
+					draw_texture_rect_region(view.tex_cracks, dst, Rect2(((x + y) % 4) * C, 2 * C, C, lip), Color(1, 0.85, 0.6, 0.9))
+				var f := g.hp_frac(x, y)
+				if f < 0.92:
+					var stage := 0 if f > 0.6 else (1 if f > 0.3 else 2)
+					draw_texture_rect_region(view.tex_cracks, dst, Rect2(((x * 5 + y) % 4) * C, stage * C, C, lip))
 
 
 class BackChunk extends Node2D:

@@ -52,7 +52,7 @@ func build(m: Node) -> void:
 		var door := JailDoor.new()
 		door.name = "JailDoor%d" % v
 		door.jail = j
-		door.position = Vector2(room.position + Vector2i.DOWN) * Balance.CELL
+		door.position = Vector2(room.position + Vector2i.DOWN) * Balance.CELL + Vector2(0, Balance.GROUND_SINK)
 		add_child(door)
 		j.door = door
 		jails[v] = j

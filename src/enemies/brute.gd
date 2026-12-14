@@ -46,7 +46,7 @@ func _ready() -> void:
 	spr.texture = load("res://assets/gen/brute.png")
 	spr.hframes = 4
 	spr.vframes = 4
-	spr.offset = Vector2(0, -5)        # frame 48x40, feet at y=38: body centre sits 5 px lower than the frame's
+	spr.offset = Vector2(0, -5 + Balance.GROUND_SINK)        # feet behind the ground lip; frame 48x40, feet at y=38: body centre sits 5 px lower than the frame's
 	mat = ShaderMaterial.new()
 	mat.shader = load("res://src/fx/flash.gdshader")
 	spr.material = mat

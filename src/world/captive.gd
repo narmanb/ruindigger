@@ -240,4 +240,4 @@ func _visual() -> void:
 			col = Molefolk.F_BURROW
 	spr.frame = outfit * Molefolk.FRAMES + col
 	spr.flip_h = facing < 0
-	spr.position = Vector2(-Molefolk.SPR_CX if facing > 0 else -(Molefolk.SPR_W - 1 - Molefolk.SPR_CX), -Molefolk.SPR_H)
+	spr.position = Vector2(-Molefolk.SPR_CX if facing > 0 else -(Molefolk.SPR_W - 1 - Molefolk.SPR_CX), -Molefolk.SPR_H + Balance.GROUND_SINK)

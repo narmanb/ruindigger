@@ -868,7 +868,7 @@ func _foot_sink() -> float:
 		if not grid.is_solid(c.x, c.y):
 			continue
 		best = mini(best, (view as TerrainView).surface_depth(wx, cy))
-	return 0.0 if best == 99 else float(mini(best, Balance.FOOT_SINK_MAX))
+	return 0.0 if best == 99 else float(clampi(best, Balance.GROUND_SINK, Balance.GROUND_LIP))
 
 
 func _animate(delta: float, ax: float) -> void:

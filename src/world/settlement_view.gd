@@ -65,7 +65,8 @@ func _init(s: Dictionary) -> void:
 	var room: Rect2i = s.rect
 	room_x = room.position.x
 	h = (room.size.y - 2) * Balance.CELL
-	position = Vector2(room.position + Vector2i.DOWN) * Balance.CELL
+	# Buildings stand GROUND_SINK px into the floor, behind its front lip.
+	position = Vector2(room.position + Vector2i.DOWN) * Balance.CELL + Vector2(0, Balance.GROUND_SINK)
 	z_index = -8
 	var unlit := CanvasItemMaterial.new()
 	unlit.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED

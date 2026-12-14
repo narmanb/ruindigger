@@ -975,12 +975,15 @@ static func feet(t: Node) -> void:
 		if g.is_solid(c.x, c.y):
 			want = mini(want, view.surface_depth(pl.global_position.x + fx, cy))
 	t.check(pl.is_on_floor() and want >= 0 and want <= Balance.FOOT_SINK_MAX, "the rock under the feet sits %d px below the cell top" % want)
-	t.check(is_equal_approx(pl._sink, float(mini(want, Balance.FOOT_SINK_MAX))) and is_equal_approx(pl.body_sprite.position.y, round(pl._sink)), "the sprite sinks onto the visible rock (%.1f px)" % pl._sink)
+	var expect := float(clampi(want, Balance.GROUND_SINK, Balance.GROUND_LIP))
+	t.check(is_equal_approx(pl._sink, expect) and is_equal_approx(pl.body_sprite.position.y, round(pl._sink)), "the feet sink behind the ground lip onto the visible rock (%.1f px)" % pl._sink)
+	var lip: Node2D = view.lip_chunks.get(Vector2i(int(pl.global_position.x / 16.0) / TerrainView.CHUNK, cy / TerrainView.CHUNK))
+	t.check(lip != null and lip.z_index > pl.z_index and Balance.GROUND_LIP > Balance.GROUND_SINK, "the ground's front lip draws in front of the digger and covers the sunk feet")
 	t.check(view.surface_depth(pl.global_position.x, cy + 1) == 0, "buried cells report no surface")
 	pl.velocity.y = -200.0
 	pl.global_position.y -= 40.0
 	await t._frames(3)
-	t.check(pl._sink < want or want == 0, "in the air the sprite lifts back")
+	t.check(pl._sink < expect, "in the air the sprite lifts back")
 	await _settle(t)
 	Game.goto("title", true)
 	await _settle(t)

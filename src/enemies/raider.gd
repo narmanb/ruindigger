@@ -135,5 +135,7 @@ func _visual() -> void:
 	spr.frame = look * R_FRAMES + col
 	spr.flip_h = facing < 0
 	spr.position = Vector2(-R_SPR_CX if facing > 0 else -(R_SPR_W - 1 - R_SPR_CX), HALF.y - R_SPR_FOOT)
+	if on_floor:
+		spr.position.y += Balance.GROUND_SINK   # tuck the feet behind the ground lip
 	mat.set_shader_parameter("flash", clampf(flash, 0.0, 0.6 if Settings.reduced_flashing() else 1.0))
 	queue_redraw()

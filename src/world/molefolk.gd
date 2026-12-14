@@ -87,7 +87,7 @@ func _ready() -> void:
 	spr.hframes = FRAMES
 	spr.vframes = 4
 	spr.centered = false
-	spr.position = Vector2(-SPR_CX, -SPR_H)
+	spr.position = Vector2(-SPR_CX, -SPR_H + Balance.GROUND_SINK)   # feet behind the ground lip
 	var unlit := CanvasItemMaterial.new()
 	unlit.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	spr.material = unlit

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.33.2
+**Feet on the ground**
+- Characters and buildings no longer look like they hover a pixel or two above the floor. The rough top edge of the ground is now drawn in front of anything standing on it, and everything standing on the ground sits a few pixels into it, so feet and walls meet the ground's visible surface. The digger, residents, captives, lizardfolk, raiders, brutes and every settlement building are covered.
+
 ## 0.33.1
 **Settlement art pass**
 - Every building in molefolk villages, lizardfolk terraces and raider camps has new, more detailed art in the same style as the characters: timber cottages with shingle roofs, a workshop, a general store, a mushroom farm, a two-storey tavern, a water tower and a lift; mossy sandstone terraces, a jade shrine, a hatchery, a sunstone crystal and a carved totem; and scrap-metal shacks, a watchtower, a loot pile and a stone forge.

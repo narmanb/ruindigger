@@ -273,6 +273,13 @@ const SAND_GRAINS_MAX := 160         # flying dirt grains at once (SandDrops)
 const WATER_TINT := 3                # WaterRenderer.COLORS row used for all water
 const ZONE_ENTRY_ROWS := 3          # rows past a zone border before you count as inside it
 const FOOT_SINK_MAX := 5             # px the sprite may sink onto rough ground
+# Ground contact: the top GROUND_LIP px of every exposed floor are drawn again
+# in front of characters and buildings, and everything standing on the ground
+# is drawn GROUND_SINK px lower, so feet tuck behind the rough edge instead of
+# hovering over its dips.
+const GROUND_LIP := 6
+const GROUND_SINK := 4
+const GROUND_LIP_Z := 3               # above entities (0), below fx (4)
 const CAMERA_LOOK_AHEAD := 0.11     # fraction of the visible width
 
 # --- Game feel (presentation only; nothing here changes play) ----------------
