@@ -1,10 +1,11 @@
 # Changelog
 
 ## 0.29.0
-**Settlements: molefolk, lizardfolk and raiders**
-- New V7 dives contain one or two settlements in separate zones: a warm molefolk workshop, stepped lizardfolk terraces or a raider stockade with an empty jail bay. Nobody lives in them yet.
-- Walking into a settlement for the first time shows its name. Settlements never block the route, and every site keeps a dry path from the start and back to the lift.
-- In debug builds, Pause → Jump to Area lists each settlement. V6 workshop dives and older seed layouts still replay unchanged.
+**Villages: molefolk, lizardfolk and raiders**
+- New V7 dives contain one or two villages in separate zones. Each is a row of buildings picked from the seed, so no two look alike. Nobody lives in them yet.
+- Molefolk villages have at least two burrow cottages, plus a mix of workshops, stores, mushroom farms, taverns, water towers and lift towers under strings of bunting. Lizardfolk build stone terraces, shrines, hatcheries, sunstones and totems. Raider camps put scrap shacks, lookouts, forges and loot piles behind a log palisade, with an empty jail cage at the back.
+- Walking into a village for the first time shows its name. Villages never block the route, and every village keeps a dry path from the start and back to the lift.
+- In debug builds, Pause → Jump to Area lists each village. V6 workshop dives and older seed layouts still replay unchanged.
 
 ## 0.28.0
 **Underground workshop prototype**
