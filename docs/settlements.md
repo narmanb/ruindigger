@@ -96,7 +96,7 @@ xvfb-run -a godot --audio-driver Dummy --rendering-driver opengl3 --resolution 7
 
 ## Results (this checkpoint)
 
-- `run_tests.sh`: 22 suites, 8,904 passing checks, 0 failures after one fix
+- `run_tests.sh`: 22 suites, 8,485 passing checks, 0 failures after one fix
   (the world audit hard-coded version 6). No script errors. The usual Godot
   "resources still in use at exit" lines remain, as in build 47.
 - V7 sweep, 125 seeds × 4 contracts: 500 mines, 0 invalid or repaired, 0 traps,
