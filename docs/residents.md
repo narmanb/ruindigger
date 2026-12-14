@@ -72,6 +72,17 @@ right):
 - Lizardfolk/raider-only dives (seed 1) and V6 workshops (seed 7) have no
   residents.
 
+## Results (this checkpoint)
+
+- `run_tests.sh`: 23 suites, 8,536 passing checks, no script errors. In the
+  full run, one fun-suite check failed once: "missions: playing the dry dock,
+  walking it takes at most a hop or two" counted 3 hops. It is a sand-pile
+  timing check in a mission, where no villages or residents exist. A rerun of
+  the fun suite passed 433/433.
+- `residents` suite: 52/52.
+- Generation is unchanged from build 48: residents use their own RNG and never
+  touch terrain.
+
 ## Not done / open
 
 - Wildlife can still walk into villages. Residents now hide from it, but
