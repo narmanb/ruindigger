@@ -7,6 +7,7 @@
 - Once freed, the captive waits in its cell while the raiders are hunting you, then walks out of the camp. If the way is blocked, the jail floor is gone or the cell is flooded, it digs its own way out.
 - When it gets out it leaves you a gift (two copper and a cobalt for now). The reward is paid once, and a rescue only counts once the captive is out. The results screen shows how many you rescued.
 - Rescues last for the current run only.
+- Captives look the part: a ragged, hatless molefolk in sackcloth with a broken shackle on one ankle, waving both paws for help and cowering when scared.
 
 ## 0.32.0
 **Mole raiders**

@@ -97,4 +97,4 @@ sweeps.
 
 - The final reward (currently ore pickups) and any lasting reputation.
 - Raiders ignore captives. They don't chase or recapture a freed one.
-- No captive art of its own: it reuses the molefolk resident sheet.
+- The captive has its own prisoner sprites (row 4 of molefolk.png): ragged, hatless, shackled.

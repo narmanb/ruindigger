@@ -85,7 +85,7 @@ func _ready() -> void:
 	spr = Sprite2D.new()
 	spr.texture = load("res://assets/gen/molefolk.png")
 	spr.hframes = FRAMES
-	spr.vframes = 3
+	spr.vframes = 4
 	spr.centered = false
 	spr.position = Vector2(-SPR_CX, -SPR_H)
 	var unlit := CanvasItemMaterial.new()

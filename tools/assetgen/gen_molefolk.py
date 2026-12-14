@@ -17,7 +17,7 @@ from the still.
 
 Frames are 48x32, facing right. Feet rest on row 31, centred on x=18
 (Molefolk.SPR_CX). Columns: idle0..7, walk0..7, wave, flinch, burrow.
-Rows: miner, trader, builder.
+Rows: miner, trader, builder, prisoner (the raider-camp captive).
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ FW = 48
 FH = 32
 FEET_X = 18
 CROP_Y = 16   # the RD 48x48 frames have the feet on row 47; keep the bottom 32 rows
-ROWS = ["miner", "trader", "builder"]
+ROWS = ["miner", "trader", "builder", "prisoner"]   # prisoner: raider-camp captive (chunk G)
 COLS = ["idle%d" % i for i in range(8)] + ["walk%d" % i for i in range(8)] + ["wave", "flinch", "burrow"]
 
 INK = (6, 6, 5, 255)

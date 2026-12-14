@@ -9,9 +9,11 @@ extends Node2D
 ##   rescued  - it got out (or burrowed out where the way was blocked or
 ##              flooded) and left its reward. Paid once.
 ## Moves on the cell grid like a resident: gravity, one-cell steps, no climbing.
+## Drawn from the prisoner row of the molefolk sheet: ragged, hatless, shackled.
 
 enum S { HELD, THANKS, WAIT, ESCAPE, BURROW, GONE }
 
+const PRISONER_ROW := 3     # molefolk.png row drawn for captives
 const THANKS := ["Free! Thank you!", "You came for me!", "The lock's broken!"]
 const HELP := ["Help! Over here!", "Get me out!", "Break the lock!"]
 const WAIT_LINES := ["I'll wait till it's quiet!", "Not with them about!"]
@@ -43,7 +45,7 @@ func setup(m: Node, r: Node, v: int, site: Dictionary, column: int, seed_value: 
 	rescues = r
 	village = v
 	rng.seed = seed_value
-	outfit = rng.randi_range(0, 2)
+	outfit = PRISONER_ROW
 	floor_y = site.mouth.y
 	var out := -1 if Settlements.gate_left(site) else 1
 	exit_x = (site.mouth.x + out + 0.5) * Balance.CELL
@@ -56,7 +58,7 @@ func _ready() -> void:
 	spr = Sprite2D.new()
 	spr.texture = load("res://assets/gen/molefolk.png")
 	spr.hframes = Molefolk.FRAMES
-	spr.vframes = 3
+	spr.vframes = 4
 	spr.centered = false
 	var unlit := CanvasItemMaterial.new()
 	unlit.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED

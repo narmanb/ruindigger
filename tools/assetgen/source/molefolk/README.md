@@ -4,7 +4,8 @@ Inputs for `tools/assetgen/gen_molefolk.py`. These files are generated
 source art: don't edit them by hand. Regenerate them, or change what the
 script does with them.
 
-Each outfit (`miner`, `trader`, `builder`) has five files:
+Each outfit (`miner`, `trader`, `builder`, and `prisoner` for the raider-camp
+captive) has five files:
 
 | File | Size | What |
 |---|---|---|
@@ -37,3 +38,11 @@ Each outfit (`miner`, `trader`, `builder`) has five files:
 
 The script snaps the keyframes to each outfit's own colours and draws the
 burrow frame itself.
+6. **Prisoner (chunk G captive).** The miner still with its hat turned to
+   fur, the drill removed and the overalls turned to sackcloth (by script),
+   then `rd_core__default` at 34x28, img2img at strength 0.65, seed 2, with
+   the miner still as the reference. Prompt: a ragged mole prisoner with a
+   bare scruffy head, torn sackcloth tunic, rope belt and an iron shackle with
+   a short broken chain on one ankle. Idle, walk, wave and flinch were made
+   the same way as the other outfits. The wave is both paws up, calling for
+   help; the flinch is cowering.
