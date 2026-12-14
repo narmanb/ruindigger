@@ -2038,6 +2038,8 @@ func on_enemy_killed(e: Node) -> void:
 
 ## The codex creature id of an enemy (most specific class first).
 static func codex_kind(e: Node) -> String:
+	if e is Raider:
+		return "raider"
 	if e is Lizardfolk:
 		return "lizardfolk"
 	if e is SporePod:

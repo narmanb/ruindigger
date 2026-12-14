@@ -53,6 +53,8 @@ func _run() -> void:
 		await load("res://tests/residents.gd").run(self)
 	if suite == "lizardfolk":
 		await load("res://tests/lizardfolk.gd").run(self)
+	if suite == "raiders":
+		await load("res://tests/raiders.gd").run(self)
 	if suite == "area_jump":
 		await load("res://tests/area_jump.gd").run(self)
 	if suite == "world":

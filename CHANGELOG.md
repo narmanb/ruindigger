@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.32.0
+**Mole raiders**
+- Raider camps are now crewed by three or four mole raiders: rough, rust-and-iron cousins of the molefolk, armed with clubs.
+- They don't warn you. The first raider to see you shouts, and the whole camp comes after you at once.
+- They chase faster and further than lizardfolk, and dig through soft sediment and rubble to reach you. Basalt, ore and anything near water or lava stops them, and they never dig outside their camp's range or into another village.
+- Before every swing a raider raises its club: step away, then strike.
+- Get out of their range, or shelter at the arrival deck, a lift or the relay, and they lose you and go home. A killed raider drops scrap, stays dead, and adds a codex page.
+- Raider art is a placeholder for now.
+
 ## 0.31.2
 **Molefolk art pass**
 - Molefolk residents have new, more detailed sprites in the same style as the lizardfolk: a miner with a hard hat, lamp and hand drill, a trader with a headscarf, pack and lantern, and a builder with an orange hat, apron and hammer.

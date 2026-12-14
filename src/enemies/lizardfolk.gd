@@ -39,12 +39,14 @@ const SHOUT := ["Intruder!", "Hssss! Get it!", "Spears up!"]
 var mine: Node
 var grid: TerrainGrid
 var garrison: Node
+var faction := "lizardfolk"
+var T: Dictionary = Balance.GUARD_TUNING["lizardfolk"]   # tuning for this faction
 var village := -1
 var post_x := 0.0
 var gate_dir := 1          # which way the entrance is, seen from the post
 var look := 0
 var state := S.POST
-var hp := Balance.LIZARD_HP
+var hp := 0.0
 var facing := 1
 var vel := Vector2.ZERO
 var on_floor := false
@@ -75,6 +77,8 @@ func setup(m: Node, g: Node, v: int, post: Vector2i, gate_x: int, seed_value: in
 	garrison = g
 	village = v
 	rng.seed = seed_value
+	T = Balance.GUARD_TUNING[faction]
+	hp = float(T.hp)
 	look = rng.randi_range(0, 1)
 	position = post_pos(post)
 	post_x = position.x
@@ -91,9 +95,10 @@ static func post_pos(c: Vector2i) -> Vector2:
 func _ready() -> void:
 	z_index = -1
 	spr = Sprite2D.new()
-	spr.texture = load("res://assets/gen/lizardfolk.png")
-	spr.hframes = FRAMES
-	spr.vframes = 2
+	var sheet := _sheet()
+	spr.texture = load(String(sheet[0]))
+	spr.hframes = int(sheet[1])
+	spr.vframes = int(sheet[2])
 	spr.centered = false
 	mat = ShaderMaterial.new()
 	mat.shader = load("res://src/fx/flash_unlit.gdshader")
@@ -113,6 +118,26 @@ func _ready() -> void:
 	bubble.hide()
 	add_child(bubble)
 	_visual()
+
+
+## Sprite sheet: [path, hframes, vframes]. Raiders use their own.
+func _sheet() -> Array:
+	return ["res://assets/gen/lizardfolk.png", FRAMES, 2]
+
+
+## What hurt you, for the damage log.
+func _weapon() -> String:
+	return "lizardfolk spear"
+
+
+func _burst_color() -> Color:
+	return Color(0.45, 0.75, 0.4)
+
+
+## Called when the way ahead is rock it cannot step onto. Lizardfolk just stop;
+## raiders dig. Returns true while it is working on the rock.
+func _blocked(_ahead: Vector2, _delta: float) -> bool:
+	return false
 
 
 func hit_rect() -> Rect2:
@@ -149,7 +174,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var pl: Player = mine.player
 	var dist := pl.global_position.distance_to(global_position) if pl else 9999.0
-	asleep = dist > Balance.LIZARD_AWAKE * Balance.CELL
+	asleep = dist > int(T.awake) * Balance.CELL
 	if asleep:
 		if not garrison.aggro(village) and state != S.STUNNED:
 			_reset_home()
@@ -182,23 +207,23 @@ func _physics_process(delta: float) -> void:
 			else:
 				want = _chase(pl, delta)
 		S.WINDUP:
-			if state_t >= Balance.LIZARD_WINDUP:
-				cd = Balance.LIZARD_COOLDOWN
+			if state_t >= float(T.windup):
+				cd = float(T.cooldown)
 				if pl and not pl.dead and _reach_rect().intersects(_player_rect(pl)):
-					pl.take_damage(Balance.LIZARD_DAMAGE, global_position, "lizardfolk spear")
+					pl.take_damage(float(T.damage), global_position, _weapon())
 					jabs += 1
 					Audio.play_at("hit_soft", global_position, 0.0, 0.1, 0.0)
 				else:
 					Audio.play_at("jump", global_position, -10.0, 0.2, 0.0)
 				_go(S.JAB)
 		S.JAB:
-			if state_t >= Balance.LIZARD_RECOVER:
+			if state_t >= float(T.recover):
 				_go(S.CHASE if aggro else S.RETURN)
 		S.RETURN:
 			if aggro:
 				_go(S.CHASE)
 			else:
-				want = _walk_to(post_x, Balance.LIZARD_RETURN_SPEED, delta)
+				want = _walk_to(post_x, float(T.ret), delta)
 				if want == 0.0:
 					facing = gate_dir
 					_go(S.POST)
@@ -213,7 +238,7 @@ func _physics_process(delta: float) -> void:
 ## Stand guard; pace a step or two now and then.
 func _idle(delta: float) -> float:
 	if state == S.PACE:
-		var w := _walk_to(_pace_to, Balance.LIZARD_SPEED, delta)
+		var w := _walk_to(_pace_to, float(T.speed), delta)
 		if w == 0.0:
 			_go(S.POST)
 			facing = gate_dir
@@ -243,7 +268,7 @@ func _walk_to(x: float, speed: float, delta: float) -> float:
 	return facing * speed
 
 
-## Go for where it last saw you. Out of sight for LIZARD_FORGET seconds, it
+## Go for where it last saw you. Out of sight for T.forget seconds, it
 ## holds its ground and hisses until the village calms down or it sees you.
 func _chase(pl: Player, delta: float) -> float:
 	if pl == null or pl.dead:
@@ -253,9 +278,9 @@ func _chase(pl: Player, delta: float) -> float:
 		unseen_t = 0.0
 	else:
 		unseen_t += delta
-	if state_t < delta * 1.5 and unseen_t > Balance.LIZARD_FORGET:
+	if state_t < delta * 1.5 and unseen_t > float(T.forget):
 		seen_x = pl.global_position.x     # just provoked: it knows where you went in
-		unseen_t = Balance.LIZARD_FORGET * 0.5
+		unseen_t = float(T.forget) * 0.5
 	if cd <= 0.0 and unseen_t == 0.0 and _reach_rect().intersects(_player_rect(pl)):
 		_go(S.WINDUP)
 		Audio.play_at("crawler_alert", global_position, -6.0, 0.15, 0.0)
@@ -263,19 +288,19 @@ func _chase(pl: Player, delta: float) -> float:
 	var dx := seen_x - global_position.x
 	if unseen_t == 0.0 and absf(dx) > 3.0:
 		facing = 1 if dx > 0.0 else -1
-	if unseen_t > Balance.LIZARD_FORGET:
+	if unseen_t > float(T.forget):
 		return 0.0
 	if absf(dx) < HALF.x + Player.HALF.x + 2.0:
 		return 0.0    # right under or over you: wait for an opening
 	facing = 1 if dx > 0.0 else -1
 	if garrison.friend_ahead(self, facing):
 		return 0.0    # queue behind another guard rather than stand inside it
-	return facing * Balance.LIZARD_CHASE_SPEED
+	return facing * float(T.chase)
 
 
 func _sees(pl: Player) -> bool:
 	var d := pl.global_position.distance_to(global_position)
-	if d > Balance.LIZARD_SIGHT * Balance.CELL:
+	if d > int(T.sight) * Balance.CELL:
 		return false
 	return mine.ecosystem.visible(global_position + Vector2(0, -HALF.y + 3.0), pl.global_position + Vector2(0, -4))
 
@@ -287,8 +312,8 @@ func _player_rect(pl: Player) -> Rect2:
 func _reach_rect() -> Rect2:
 	var r := hit_rect()
 	if facing > 0:
-		return Rect2(r.end.x - 2.0, r.position.y + 4.0, Balance.LIZARD_REACH + 2.0, r.size.y - 4.0)
-	return Rect2(r.position.x - Balance.LIZARD_REACH, r.position.y + 4.0, Balance.LIZARD_REACH + 2.0, r.size.y - 4.0)
+		return Rect2(r.end.x - 2.0, r.position.y + 4.0, float(T.reach) + 2.0, r.size.y - 4.0)
+	return Rect2(r.position.x - float(T.reach), r.position.y + 4.0, float(T.reach) + 2.0, r.size.y - 4.0)
 
 
 ## Is the body rect at `p` clear of solid cells?
@@ -339,6 +364,8 @@ func _move(want: float, delta: float) -> void:
 	if _free(up) and _free(global_position + Vector2(0, -Balance.CELL)) and garrison.allowed(village, up):
 		global_position = up
 		moving = true
+		return
+	_blocked(nx, delta)
 
 
 ## Put a calm guard back at its post while nobody is looking.
@@ -367,7 +394,7 @@ func hit(dmg: float, from: Vector2, knock: bool = true) -> void:
 	flash = 1.0
 	if knock:
 		Audio.play_at("crawler_hit", global_position, -3.0, 0.1, 0.0)
-		mine.fx.burst(global_position, Color(0.45, 0.75, 0.4), 6)
+		mine.fx.burst(global_position, _burst_color(), 6)
 	hp -= dmg
 	garrison.hurt(self, from)
 	if hp <= 0.0:
@@ -383,7 +410,7 @@ func stun(t: float) -> void:
 
 func crushed() -> void:
 	last_hit = "rubble"
-	hit(Balance.LIZARD_HP * 0.6, global_position + Vector2(0, -20), false)
+	hit(float(T.hp) * 0.6, global_position + Vector2(0, -20), false)
 	stun(Balance.RUBBLE_STUN)
 
 
@@ -391,8 +418,8 @@ func die() -> void:
 	state = S.DEAD
 	bubble.hide()
 	Audio.play_at("crawler_die", global_position, 0.0, 0.1, 0.0)
-	mine.fx.burst(global_position, Color(0.4, 0.7, 0.4), 14)
-	for ore: int in Balance.LIZARD_DROPS:
+	mine.fx.burst(global_position, _burst_color().darkened(0.1), 14)
+	for ore: int in T.drops:
 		mine.spawn_ore(global_position + Vector2(rng.randf_range(-8, 8), rng.randf_range(-8, 2)), ore)
 	mine.on_enemy_killed(self)
 	garrison.lost(self)
@@ -410,11 +437,11 @@ func _visual() -> void:
 		S.WARN:
 			col = F_HISS
 		S.WINDUP:
-			col = F_WINDUP + (1 if state_t > Balance.LIZARD_WINDUP * 0.4 else 0)
+			col = F_WINDUP + (1 if state_t > float(T.windup) * 0.4 else 0)
 		S.JAB:
-			if state_t < Balance.LIZARD_RECOVER * 0.25:
+			if state_t < float(T.recover) * 0.25:
 				col = F_JAB
-			elif state_t < Balance.LIZARD_RECOVER * 0.7:
+			elif state_t < float(T.recover) * 0.7:
 				col = F_JAB + 1
 			else:
 				col = F_RECOVER
@@ -435,8 +462,8 @@ func _visual() -> void:
 
 
 func _draw() -> void:
-	if hp < Balance.LIZARD_HP and state != S.DEAD:
+	if hp < float(T.hp) and state != S.DEAD:
 		var w := 18.0
-		var f := clampf(hp / Balance.LIZARD_HP, 0.0, 1.0)
+		var f := clampf(hp / float(T.hp), 0.0, 1.0)
 		draw_rect(Rect2(-w * 0.5 - 1, -HALF.y - 9, w + 2, 4), Color(0, 0, 0, 0.7))
 		draw_rect(Rect2(-w * 0.5, -HALF.y - 8, w * f, 2), Color(1.0, 0.35, 0.3))

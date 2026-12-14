@@ -707,6 +707,7 @@ const MOLEFOLK_THREAT_SCAN := 0.25    # seconds between creature checks
 # player on its own rules. Molefolk residents hide from anything hostile.
 const FACTION_HOSTILE := {
 	"lizardfolk": ["player"],
+	"raiders": ["player"],
 	"molefolk": [],
 }
 # Lizardfolk guards (F1): territorial spear-carriers in terrace villages.
@@ -733,6 +734,51 @@ const LIZARD_SIGHT := 12            # cells
 const LIZARD_HISS_CD := 6.0         # s between hiss warnings
 const LIZARD_STUN_MIN := 0.6        # shorter stuns (a blast's shock) still stagger them
 const LIZARD_DROPS := [5, 5, 1]     # ore ids dropped on death: two scrap and a copper
+# Mole raiders (F2): camp crews. More aggressive than lizardfolk: one raider
+# spotting you rouses the camp, they chase further and tunnel through soft
+# ground to reach you. Arrival, lifts and relay stay sanctuary (LIZARD_SAFE_R).
+const RAIDER_CREW_MIN := 3
+const RAIDER_CREW_MAX := 4
+const RAIDER_HP := 55.0
+const RAIDER_SPEED := 34.0
+const RAIDER_CHASE_SPEED := 74.0
+const RAIDER_RETURN_SPEED := 50.0
+const RAIDER_FORGET := 4.0
+const RAIDER_DAMAGE := 10.0         # one club swing
+const RAIDER_REACH := 14.0
+const RAIDER_WINDUP := 0.38         # club raised: the warning before every swing
+const RAIDER_RECOVER := 0.3
+const RAIDER_COOLDOWN := 0.9
+const RAIDER_WATCH := 7             # cells outside the camp where a raider that sees you raises the alarm
+const RAIDER_LEASH := 18
+const RAIDER_LEASH_Y := 10
+const RAIDER_CALM := 4.0
+const RAIDER_AWAKE := 40
+const RAIDER_SIGHT := 14
+const RAIDER_DIG := {1: 0.7, 3: 0.45}   # s to dig one cell: sediment, rubble. Never basalt or harder.
+const RAIDER_DROPS := [5, 5, 5]      # three scrap
+
+## Per-faction guard tuning, read by Lizardfolk/Raider and Garrisons.
+const GUARD_TUNING := {
+	"lizardfolk": {
+		"crew_min": LIZARD_GUARDS_MIN, "crew_max": LIZARD_GUARDS_MAX, "hp": LIZARD_HP,
+		"speed": LIZARD_SPEED, "chase": LIZARD_CHASE_SPEED, "ret": LIZARD_RETURN_SPEED,
+		"forget": LIZARD_FORGET, "damage": LIZARD_DAMAGE, "reach": LIZARD_REACH,
+		"windup": LIZARD_WINDUP, "recover": LIZARD_RECOVER, "cooldown": LIZARD_COOLDOWN,
+		"warn": LIZARD_WARN, "leash": LIZARD_LEASH, "leash_y": LIZARD_LEASH_Y, "calm": LIZARD_CALM,
+		"awake": LIZARD_AWAKE, "sight": LIZARD_SIGHT, "drops": LIZARD_DROPS,
+		"alarm_on_sight": false, "dig": {},
+	},
+	"raiders": {
+		"crew_min": RAIDER_CREW_MIN, "crew_max": RAIDER_CREW_MAX, "hp": RAIDER_HP,
+		"speed": RAIDER_SPEED, "chase": RAIDER_CHASE_SPEED, "ret": RAIDER_RETURN_SPEED,
+		"forget": RAIDER_FORGET, "damage": RAIDER_DAMAGE, "reach": RAIDER_REACH,
+		"windup": RAIDER_WINDUP, "recover": RAIDER_RECOVER, "cooldown": RAIDER_COOLDOWN,
+		"warn": RAIDER_WATCH, "leash": RAIDER_LEASH, "leash_y": RAIDER_LEASH_Y, "calm": RAIDER_CALM,
+		"awake": RAIDER_AWAKE, "sight": RAIDER_SIGHT, "drops": RAIDER_DROPS,
+		"alarm_on_sight": true, "dig": RAIDER_DIG,
+	},
+}
 
 const SETTLEMENT_NAMES := {
 	"": "WORKSHOP", "molefolk": "MOLEFOLK VILLAGE",
