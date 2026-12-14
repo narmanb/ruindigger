@@ -94,4 +94,33 @@ xvfb-run -a godot --audio-driver Dummy --rendering-driver opengl3 --resolution 7
   in and out with the normal controller, discovery banner, an undercut below
   the floor and a re-walk after 90 ticks, and one background node per site.
 
-Results for this checkpoint are in the handoff.
+## Results (this checkpoint)
+
+- `run_tests.sh`: 22 suites, 8,904 passing checks, 0 failures after one fix
+  (the world audit hard-coded version 6). No script errors. The usual Godot
+  "resources still in use at exit" lines remain, as in build 47.
+- V7 sweep, 125 seeds × 4 contracts: 500 mines, 0 invalid or repaired, 0 traps,
+  0 water leaks, 0 missing landings (zones and every settlement). 492 dives
+  have at least one site, 172 have two, 8 have none. Sites: molefolk 235,
+  raiders 224, lizardfolk 205; Dustworks 369, Spore Veins 187, Drowned
+  Aqueducts 56, Crystal Hollows 52. Combinations: molefolk 117, raiders 114,
+  lizardfolk 89, lizardfolk+molefolk 62, molefolk+raiders 56,
+  lizardfolk+raiders 54, none 8.
+- V6 sweep on the same cases reproduces build 47 exactly (484 workshops:
+  Dustworks 243, Spore Veins 138, Aqueducts 60, Crystal Hollows 43).
+- V7 vs V6 per case: ore value, ore cells, water volume, first-reward distance,
+  validity, repairs, traps and keepsakes identical in all 500. Generation
+  median 1.21 s vs 1.16 s, p95 1.42 s vs 1.43 s (Linux container, single
+  sample each; not an Android measurement).
+- No Android APK was exported for this checkpoint and nothing was tested on a
+  device.
+
+## Open for the owner
+
+- Two settlements never share a zone. Lizardfolk (14×8) land mostly in
+  Dustworks because the larger footprint fits best there.
+- About a third of two-site rolls end with one site (shortfall). Raising
+  `SETTLEMENT_SLOT_TRIES` or relaxing the separate-zone rule would fill more,
+  at some generation cost.
+- Next chunk is E (one friendly molefolk resident). Wildlife can currently
+  wander into settlements; keeping it out belongs with E/F.
