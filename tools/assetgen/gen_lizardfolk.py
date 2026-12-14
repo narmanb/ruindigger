@@ -50,6 +50,9 @@ MOUTH = (120, 28, 30, 255)
 MOUTH_L = (178, 58, 60, 255)
 TOOTH = (232, 222, 190, 255)
 STAR = (255, 240, 150, 255)
+FIST_L = (161, 191, 102, 255)   # the sprite's own scale highlights
+FIST = (113, 167, 93, 255)
+FAR_ARM = (70, 130, 90, 255)
 
 # The spear in the still: columns 37-41 with its outline, gripped by the hand at (38..39, 17..18).
 SPEAR_X = (37, 41)
@@ -165,23 +168,41 @@ def arm(im: Image.Image, x0: int, x1: int, y: int, skin: tuple, dark: tuple) -> 
 
 
 def attack(body: Image.Image, hand: Image.Image, dx: int, dy: int, ext: int,
-        back: int, front: int, angle: float = 0.0, streak: bool = False) -> Image.Image:
-    """One attack frame. The body is shifted by (dx, dy); the hand reaches `ext` px
-    further forward on a stretched arm; the spear is drawn through the hand."""
+        rear: int, front: int, streak: bool = False) -> Image.Image:
+    """One two-handed attack frame. The body is shifted by (dx, dy). The front
+    hand reaches `ext` px further forward on a stretched arm; the rear fist grips
+    the shaft low, at the front of the belly (column `rear` before the shift).
+    The spear runs from the rear fist through the front hand, `front` px past it,
+    so it tilts up a little like a thrust from the hip."""
     f = place(body, dx, dy)
     hx, hy = 38 + dx + ext, BASE_Y + HAND_Y + dy
+    rx, ry = rear + dx, hy + 3
     skin = hand.getpixel(HAND[0])
     dark = hand.getpixel(HAND[2])
     if ext > 0:
         arm(f, 37 + dx, hx - 1, hy, skin, dark)
-    spear(f, hx, hy, back, front, angle)
+    angle = math.degrees(math.atan2(ry - hy, hx - rx))
+    spear(f, hx, hy, round(math.hypot(hx - rx, ry - hy)) + 4, front, angle)
+    # rear fist on the shaft, forearm angled back up towards the shoulder
+    fore = [(rx - 1, ry - 2), (rx - 2, ry - 3)]
+    fist = [(rx, ry - 1), (rx + 1, ry - 1), (rx, ry), (rx + 1, ry), (rx, ry + 1), (rx + 1, ry + 1)]
+    ring = set()
+    for x, y in fore + fist:
+        for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            ring.add((x + ox, y + oy))
+    for q in ring - set(fore) - set(fist):
+        f.putpixel(q, INK)
+    for x, y in fore:
+        f.putpixel((x, y), FAR_ARM)
+    for x, y in fist:
+        f.putpixel((x, y), FIST_L if y < ry + 1 else FIST)
     f.alpha_composite(hand, (dx + ext, BASE_Y + dy))
     if streak:
         for i in range(3):
             x = hx - 10 - i * 4
             if 0 <= x < FW:
-                f.putpixel((x, hy - 3), (230, 230, 220, 120))
-                f.putpixel((x - 1, hy - 3), (230, 230, 220, 70))
+                f.putpixel((x, hy - 4), (230, 230, 220, 120))
+                f.putpixel((x - 1, hy - 4), (230, 230, 220, 70))
     outline(f)
     return f
 
@@ -233,14 +254,14 @@ def frames_jade() -> list[Image.Image]:
         f.alpha_composite(fr, (0, 0))
         out.append(f)
     out.append(hiss(still))
-    # windup: rock back and crouch, spear drawn back past the shoulder
-    out.append(attack(body, hand, -1, 0, -2, 14, 8, 6))
-    out.append(attack(body, hand, -2, 1, -3, 16, 6, 10))
-    # jab: lunge forward with the whole body, spear driven flat and far
-    out.append(attack(body, hand, 3, 0, 4, 6, 15, 0, True))
-    out.append(attack(body, hand, 4, 0, 5, 6, 16, 0))
+    # windup: rock back and crouch, both hands drawing the spear back
+    out.append(attack(body, hand, -1, 0, -2, 28, 7))
+    out.append(attack(body, hand, -2, 1, -3, 27, 5))
+    # jab: lunge forward with the whole body, both hands driving the spear
+    out.append(attack(body, hand, 3, 0, 4, 31, 15, True))
+    out.append(attack(body, hand, 4, 0, 5, 31, 16))
     # recover: settle back, point dropping
-    out.append(attack(body, hand, 1, 0, 1, 10, 10, -4))
+    out.append(attack(body, hand, 1, 0, 1, 29, 10))
     out.append(hurt(still))
     out.append(stun(still))
     assert len(out) == len(COLS)
