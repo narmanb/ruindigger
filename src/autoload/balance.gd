@@ -656,6 +656,13 @@ const ZONE_COLORS := [Color("e0a060"), Color("6ff3d0"), Color("b48cff"), Color("
 const BIOME_COUNT := 6
 const Z_FIRST := 5
 
+# Experimental settlement planner. No live generation hook.
+const SETTLEMENT_ZONES := [Z_DUST, Z_SPORE, Z_AQUEDUCT, Z_CRYSTAL]
+const SETTLEMENT_SIZES := [Vector2i(12, 7), Vector2i(18, 10)]
+const SETTLEMENT_REACH := 6
+const SETTLEMENT_GAP := 12
+const SETTLEMENT_TWO_CHANCE := 0.5
+
 # --- The First Civilization (separate one-way stage under the Engine) --------
 # Its own generated map; nothing here resizes or touches the five-zone mine.
 const DEEP_W := 200
