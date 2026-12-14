@@ -36,6 +36,7 @@ var _water_fx_cursor := 0
 var hud: Node
 var pause_menu: Node
 var ecosystem: Ecosystem
+var residents: Residents          # molefolk villagers (chunk E); empty without a village
 var enemies: Array = []
 var lifts: Array = []
 var relic: Node2D
@@ -141,6 +142,10 @@ func _build_world() -> void:
 		var art := preload("res://src/world/settlement_view.gd").make(site)
 		art.add_to_group("settlement_art")
 		add_child(art)
+	residents = Residents.new()
+	residents.name = "Residents"
+	add_child(residents)
+	residents.build(self)
 	water = WaterSim.new(grid)
 	debris = Debris.new()
 	debris.mine = self
@@ -1482,6 +1487,8 @@ func _dust_cloak(delta: float) -> void:
 
 func drill_enemies(r: Rect2, dmg: float, by: Player) -> void:
 	debris.drill_rect(r, dmg)
+	if residents:
+		residents.drilled(r, by)
 	for e in enemies:
 		if is_instance_valid(e) and e.hit_rect().intersects(r):
 			e.set("last_hit", "drill")
@@ -1531,6 +1538,8 @@ func explode(pos: Vector2, radius_cells: float, tile_dmg: float, ent_dmg: float,
 			var self_dmg := Balance.CHARGE_SELF_DAMAGE * Balance.demo_mult("shield", Progress.demo_level("shield")) if cause == "charge" else ent_dmg * 0.55
 			player.take_damage(self_dmg * lerpf(1.0, 0.4, pd / (r + 6.0)), pos, {"charge": "own charge", "eater": "bomb-eater blast"}.get(cause, "gas ignition"))
 	debris.blast(pos, r)
+	if residents:
+		residents.blasted(pos, r, cause)
 	noise(pos, 16.0)
 	_chain_mines(pos, r)
 	if ignite:

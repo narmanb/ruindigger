@@ -49,6 +49,8 @@ func _run() -> void:
 		await load("res://tests/structural.gd").run(self)
 	if suite == "settlement":
 		await load("res://tests/settlement_live.gd").run(self)
+	if suite == "residents":
+		await load("res://tests/residents.gd").run(self)
 	if suite == "area_jump":
 		await load("res://tests/area_jump.gd").run(self)
 	if suite == "world":

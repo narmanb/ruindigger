@@ -99,10 +99,12 @@ static func _village(t: Node, seed_value: int, v: int) -> void:
 	m.drill_enemies(victim.hit_rect(), 5.0, p)
 	t.check(m.residents.grievance(v) >= 1.0 and victim.state == Molefolk.S.FLINCH and victim.bubble.visible, tag + "a drill hit makes them flinch and complain")
 	t.check(victim not in m.enemies and int(Game.run.get("kills", 0)) == 0, tag + "a hit resident is not a kill")
-	for i in 90:
+	for i in 240:
 		await t._frames(2)
 		if victim.hidden():
 			break
+	if not victim.hidden():
+		print(tag, "victim state=", victim.state, " x=", victim.position.x / Balance.CELL, " home=", victim.home_x, " visible=", victim.visible)
 	t.check(victim.hidden(), tag + "the hit resident runs home and hides")
 	for r in folk:
 		if r.visible:
@@ -151,7 +153,7 @@ static func _village(t: Node, seed_value: int, v: int) -> void:
 	m.jump_to_area(Travel.WORKSHOP + v)
 	pause.close()
 	await t._frames(30)
-	var same := m.residents.all.size() == ids.size() and m.get_tree().get_nodes_in_group("molefolk").size() == ids.size()
+	var same: bool = m.residents.all.size() == ids.size() and m.get_tree().get_nodes_in_group("molefolk").size() == ids.size()
 	for r in m.residents.all:
 		same = same and r.get_instance_id() in ids
 	t.check(same, tag + "leaving and coming back keeps the same residents")

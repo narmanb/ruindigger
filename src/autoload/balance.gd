@@ -688,6 +688,19 @@ const SETTLEMENT_PLOTS := {
 		"w": {"shack": 4, "tower": 3, "loot": 3, "forge": 4},
 		"odds": {"shack": 3, "tower": 2, "loot": 2, "forge": 2}},
 }
+# Molefolk residents (chunk E). Peaceful; cannot die yet. Distances in cells.
+const MOLEFOLK_RESIDENTS_MAX := 3    # one per house, at most this many per village
+const MOLEFOLK_SPEED := 22.0         # px/s strolling
+const MOLEFOLK_FLEE_SPEED := 70.0    # px/s running home
+const MOLEFOLK_AWAKE := 30.0         # residents farther than this from the player keep still
+const MOLEFOLK_GREET := 3.5          # greet the player within this distance
+const MOLEFOLK_GREET_CD := 25.0      # s between greetings from one resident
+const MOLEFOLK_PERSONAL := 1.2       # wait when the player stands this close ahead
+const MOLEFOLK_HIDE_TIME := 12.0     # s indoors after being hurt
+const MOLEFOLK_BURROW_TIME := 4.0    # s underground before resurfacing at home
+const MOLEFOLK_ALARM_AT := 3.0       # grievances that send the whole village indoors
+const MOLEFOLK_FORGIVE_S := 45.0     # s for one grievance to fade
+
 const SETTLEMENT_NAMES := {
 	"": "WORKSHOP", "molefolk": "MOLEFOLK VILLAGE",
 	"lizardfolk": "LIZARDFOLK TERRACES", "raiders": "RAIDER CAMP",
