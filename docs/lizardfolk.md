@@ -122,6 +122,13 @@ checks that travel refuses a flooded hostile village.
 Across 125 Standard Survey seeds, 52 lizardfolk villages got 33 × 2 and
 19 × 3 guards. None lost a post to a safe spot.
 
+## Results (this checkpoint)
+
+- `run_tests.sh`: all 24 suites pass with 8,591 checks, 0 failures and no
+  script errors.
+- Generation is unchanged, so the 125-seed generation sweep from build 48
+  still applies.
+
 ## Not done / open
 
 - Wildlife still wanders into villages: a spore pod drifted into the seed 8
