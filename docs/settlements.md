@@ -121,6 +121,32 @@ xvfb-run -a godot --audio-driver Dummy --rendering-driver opengl3 --resolution 7
   undercut below the floor and a re-walk after 90 ticks, and one background
   node per site.
 
-## Results
+## Results (this checkpoint)
 
-Pending: the full suite and the 125-seed sweep for this checkpoint are running.
+- `run_tests.sh`: 22 suites, 8,484 passing checks, 0 failures, no script
+  errors. The usual Godot "resources still in use at exit" lines remain, as in
+  build 47.
+- V7 sweep, 125 seeds x 4 contracts: 500 mines, 0 invalid or repaired,
+  0 traps, 0 water leaks, 0 missing landings (zones and every village).
+  481 dives have at least one village, 167 have two, 19 have none (V6 had 16
+  without its workshop). Villages: raiders 227, molefolk 216, lizardfolk 205;
+  Dustworks 408, Spore Veins 168, Drowned Aqueducts 36, Crystal Hollows 36.
+  Combinations: raiders 117, molefolk 108, lizardfolk 89, lizardfolk+raiders
+  59, lizardfolk+molefolk 57, molefolk+raiders 51, none 19.
+- In a 40-seed survey sample, rooms were 14 to 26 cells wide with 2 to 5
+  buildings; every molefolk village had at least 3 buildings. Rooms of 30+
+  are allowed but rarely fit: wide, ore-free, unclaimed rock is scarce, and
+  ore and the route are never moved to make room.
+- V7 vs V6 per case: ore value, ore cells, water volume, first-reward
+  distance, validity, repairs, traps and keepsakes identical in all 500.
+  Generation median 1.21 s vs 1.16 s, p95 1.55 s vs 1.43 s (Linux container;
+  not an Android measurement).
+- V5 and V6 fingerprints re-checked after the village changes: 32/32 match
+  build 47.
+- No Android APK was exported and nothing was tested on a device.
+
+## Open for the owner
+
+- Two villages never share a zone, and zones that fit wider villages are
+  preferred, so Dustworks hosts the most.
+- Wildlife can still wander into villages; keeping it out belongs with E/F.
