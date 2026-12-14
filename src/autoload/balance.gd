@@ -656,13 +656,28 @@ const ZONE_COLORS := [Color("e0a060"), Color("6ff3d0"), Color("b48cff"), Color("
 const BIOME_COUNT := 6
 const Z_FIRST := 5
 
-# One neutral settlement in V6. Multi-site planning remains offline.
+# Settlements. V6 carves one neutral workshop (SETTLEMENT_SIZES[0], TRIES).
+# V7 carves one or two faction sites in different zones, each with its own
+# footprint. Rooms keep a solid floor row and a rock ceiling row, so the clear
+# height is size.y - 2. Never forced: a site that fails every trial is skipped.
 const SETTLEMENT_ZONES := [Z_DUST, Z_SPORE, Z_AQUEDUCT, Z_CRYSTAL]
 const SETTLEMENT_SIZES := [Vector2i(12, 7), Vector2i(18, 10)]
 const SETTLEMENT_TRIES := 4
 const SETTLEMENT_REACH := 6
 const SETTLEMENT_GAP := 12
 const SETTLEMENT_TWO_CHANCE := 0.5
+const SETTLEMENT_FACTIONS := ["molefolk", "lizardfolk", "raiders"]
+const SETTLEMENT_FOOTPRINTS := {
+	"molefolk": Vector2i(12, 7),     # warm workshop row, five clear rows
+	"lizardfolk": Vector2i(14, 8),   # stepped stone terraces need six rows
+	"raiders": Vector2i(16, 7),      # stockade plus the jail bay below
+}
+const SETTLEMENT_JAIL_W := 4         # raiders: inner-end bay reserved for chunk G
+const SETTLEMENT_SLOT_TRIES := 6     # carve trials per site in V7
+const SETTLEMENT_NAMES := {
+	"": "WORKSHOP", "molefolk": "MOLEFOLK WORKSHOP",
+	"lizardfolk": "LIZARDFOLK TERRACES", "raiders": "RAIDER STOCKADE",
+}
 
 # --- The First Civilization (separate one-way stage under the Engine) --------
 # Its own generated map; nothing here resizes or touches the five-zone mine.

@@ -152,10 +152,18 @@ func scan(gen: MineGenerator, sizes: Array = Balance.SETTLEMENT_SIZES) -> Dictio
 ## Live V6 pass before finds and props. A summed-area mask rejects blocked
 ## boxes in constant time. Defer pathfinding until the actual cut exists.
 func compact_sites(gen: MineGenerator) -> Array:
+	var size: Vector2i = Balance.SETTLEMENT_SIZES[0]
+	return compact_pools(gen, [size])[size]
+
+
+## Same rules for several footprints at once (V7). One mask and one summed
+## table per zone serve every size; each pool keeps zone, y, x order.
+func compact_pools(gen: MineGenerator, sizes: Array) -> Dictionary:
 	reachable = PackedFloat32Array()
 	_prepare(gen, true)
-	var size: Vector2i = Balance.SETTLEMENT_SIZES[0]
-	var sites := []
+	var pools := {}
+	for size in sizes:
+		pools[size] = []
 	var stride := g.w + 1
 	var sums := PackedInt32Array()
 	sums.resize(stride * (g.h + 1))
@@ -173,22 +181,24 @@ func compact_sites(gen: MineGenerator) -> Array:
 				if mask[i] or g.stratum[i] != z:
 					total += 1
 				sums[line + x + 1] = sums[line - stride + x + 1] + total
-		for y in range(region.position.y + 1, region.end.y - size.y):
-			var bottom := (y + size.y + 1) * stride
-			var top := (y - 1) * stride
-			for x in range(region.position.x + 1, region.end.x - size.x):
-				var right := x + size.x + 1
-				if sums[bottom + right] - sums[top + right] != sums[bottom + x - 1] - sums[top + x - 1]:
-					continue
-				var r := Rect2i(Vector2i(x, y), size)
-				var supported := true
-				for col in range(x, r.end.x):
-					if not g.is_solid(col, r.end.y - 1):
-						supported = false
-						break
-				if not supported:
-					continue
-				var mouth := _mouth(r, z, true)
-				if mouth.x >= 0:
-					sites.append({"zone": z, "rect": r, "mouth": mouth})
-	return sites
+		for size: Vector2i in sizes:
+			var sites: Array = pools[size]
+			for y in range(region.position.y + 1, region.end.y - size.y):
+				var bottom := (y + size.y + 1) * stride
+				var top := (y - 1) * stride
+				for x in range(region.position.x + 1, region.end.x - size.x):
+					var right := x + size.x + 1
+					if sums[bottom + right] - sums[top + right] != sums[bottom + x - 1] - sums[top + x - 1]:
+						continue
+					var r := Rect2i(Vector2i(x, y), size)
+					var supported := true
+					for col in range(x, r.end.x):
+						if not g.is_solid(col, r.end.y - 1):
+							supported = false
+							break
+					if not supported:
+						continue
+					var mouth := _mouth(r, z, true)
+					if mouth.x >= 0:
+						sites.append({"zone": z, "rect": r, "mouth": mouth})
+	return pools

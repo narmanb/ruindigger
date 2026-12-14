@@ -1,7 +1,7 @@
 extends RefCounted
 ## Debug travel only. Resolve on the live grid at selection time. Never carve,
 ## regenerate, reveal a destination, or grant a lift to make a jump possible.
-const WORKSHOP := 100
+const WORKSHOP := 100   # first settlement; site i is WORKSHOP + i
 const NONE := Vector2i(-1, -1)
 
 
@@ -15,8 +15,9 @@ static func destinations(mine: Node) -> Dictionary:
 	var choices := {}
 	for z in [Balance.Z_DUST, Balance.Z_SPORE, Balance.Z_AQUEDUCT, Balance.Z_CRYSTAL, Balance.Z_ENGINE]:
 		choices[z] = Balance.STRATUM_NAMES[z]
-	if mine.data.has("settlement"):
-		choices[WORKSHOP] = "WORKSHOP"
+	var sites := Settlements.sites(mine.data)
+	for i in sites.size():
+		choices[WORKSHOP + i] = Settlements.label(sites[i])
 	if mine.descent:
 		choices[Balance.Z_FIRST] = "ANCIENT DESCENT"
 	return choices
@@ -58,14 +59,20 @@ static func _safe(g: TerrainGrid, feet: Vector2i, zone: int, mine: Node) -> bool
 static func landing(mine: Node, zone: int) -> Vector2i:
 	if not destinations(mine).has(zone):
 		return NONE
-	if zone == WORKSHOP:
-		var site: Dictionary = mine.data.settlement
-		for dx in [0, -1, 1, -2, 2]:
-			var c: Vector2i = site.centre + Vector2i(dx, 0)
-			if _safe(mine.grid, c, site.zone, mine):
-				return c
-		return NONE
+	if zone >= WORKSHOP:
+		return site_floor(mine.data, zone - WORKSHOP, mine)
 	return find_floor(mine.data, zone, mine)
+
+
+## Land on the settlement floor near its centre, never inside a jail bay.
+static func site_floor(d: Dictionary, index: int, mine: Node = null) -> Vector2i:
+	var site: Dictionary = Settlements.sites(d)[index]
+	var jail: Rect2i = site.get("jail", Rect2i())
+	for dx in [0, -1, 1, -2, 2, -3, 3]:
+		var c: Vector2i = site.centre + Vector2i(dx, 0)
+		if not jail.has_point(c) and _safe(d.grid, c, site.zone, mine):
+			return c
+	return NONE
 
 
 static func find_floor(d: Dictionary, zone: int, mine: Node = null) -> Vector2i:

@@ -26,6 +26,9 @@ static func missing_landings(d: Dictionary) -> Array[int]:
 	for z in Balance.BIOME_COUNT:
 		if Travel.find_floor(d, z) == Travel.NONE:
 			missing.append(z)
+	for i in Settlements.sites(d).size():
+		if Travel.site_floor(d, i) == Travel.NONE:
+			missing.append(Travel.WORKSHOP + i)
 	return missing
 
 
@@ -81,7 +84,7 @@ static func run(t: Node) -> void:
 			if dx != 0:
 				g.set_water(relay.x + dx, relay.y, 0)
 		var choices := Travel.destinations(m)
-		t.check(choices.size() == 6 + int(m.data.has("settlement")) and not m.jump_to_area(88), "five zones plus the one-way lift")
+		t.check(choices.size() == 6 + Settlements.sites(m.data).size() and not m.jump_to_area(88), "five zones plus the one-way lift")
 		for z in [1, 3, 4, 2, 0, 5]:
 			if not menu.is_open:
 				menu.open()

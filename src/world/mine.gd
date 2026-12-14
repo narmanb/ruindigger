@@ -137,8 +137,10 @@ func _build_world() -> void:
 	view = TerrainView.new()
 	add_child(view)
 	view.setup(grid, glow_root)
-	if data.has("settlement"):
-		add_child(preload("res://src/world/workshop.gd").new(data.settlement))
+	for site: Dictionary in Settlements.sites(data):
+		var art := preload("res://src/world/settlement_view.gd").make(site)
+		art.add_to_group("settlement_art")
+		add_child(art)
 	water = WaterSim.new(grid)
 	debris = Debris.new()
 	debris.mine = self
@@ -988,6 +990,22 @@ func _atmosphere(delta: float) -> void:
 		Game.run["zone"] = s
 	if stage == "deep" and hud:
 		_deep_location(player.feet_cell())
+	elif stage == "mine" and hud:
+		_settlement_location(player.feet_cell())
+
+
+var _visited_sites := {}
+
+
+## Banner the first time the player walks into each settlement this run.
+func _settlement_location(c: Vector2i) -> void:
+	var sites := Settlements.sites(data)
+	for i in sites.size():
+		var site: Dictionary = sites[i]
+		if not _visited_sites.has(i) and site.rect.has_point(c):
+			_visited_sites[i] = true
+			hud.banner(Settlements.label(site))
+			return
 
 
 var _deep_region := -1

@@ -23,6 +23,7 @@ func _ready() -> void:
 	var rows: Array = []
 	var keys: Array = []
 	var invalid: Array = []
+	var combos := {}
 	var t_all := Time.get_ticks_msec()
 	# Change only execution order for a resumed investigation. Preserve every
 	# case, and restore the normal CSV order for paired comparisons.
@@ -45,9 +46,16 @@ func _ready() -> void:
 			var failed: Array = []
 			if not d.valid or m.traps or d.repairs or m.keepsakes != Balance.ZONE_COUNT:
 				failed.append("valid=%s repairs=%s traps=%s finds=%s" % [d.valid, d.repairs, m.traps, m.keepsakes])
-			if version == MineGenerator.VERSION:
+			if version >= MineGenerator.WORKSHOP:
 				var issue := preload("res://tests/settlement_audit.gd").check(gen)
-				m["settlement_zone"] = d.get("settlement", {}).get("zone", -1)
+				var sites := Settlements.sites(d)
+				m["settlement_zone"] = sites[0].zone if not sites.is_empty() else -1
+				m["settlements"] = sites.size()
+				m["settlement_shortfall"] = d.get("settlement_shortfall", 0)
+				var names := PackedStringArray()
+				for site: Dictionary in sites:
+					names.append("%s@%d" % [Settlements.faction(site), site.zone])
+				combos[" ".join(names)] = combos.get(" ".join(names), 0) + 1
 				if issue != "":
 					failed.append("settlement " + issue)
 			if version >= MineGenerator.EXPANDED:
@@ -78,7 +86,7 @@ func _ready() -> void:
 		rows = rows.slice(split) + rows.slice(0, split)
 	print("combos: %d  total %.1fs" % [rows.size(), (Time.get_ticks_msec() - t_all) / 1000.0])
 	for k in keys:
-		if k in ["seed", "contract"]:
+		if k in ["seed", "contract", "factions"]:
 			continue
 		var lo := INF
 		var hi := -INF
@@ -92,6 +100,24 @@ func _ready() -> void:
 				tot += v
 				cnt += 1
 		print("%-18s min %9.2f  mean %9.2f  max %9.2f" % [k, lo, tot / maxi(cnt, 1), hi])
+	if not combos.is_empty():
+		var kinds := {}
+		for combo: String in combos:
+			for part in combo.split(" ", false):
+				var f := part.get_slice("@", 0)
+				var z := int(part.get_slice("@", 1))
+				kinds[f] = kinds.get(f, 0) + combos[combo]
+				kinds[Balance.STRATUM_NAMES[z]] = kinds.get(Balance.STRATUM_NAMES[z], 0) + combos[combo]
+		print("settlement sites by faction and zone: ", kinds)
+		var shapes := {}
+		for combo: String in combos:
+			var fs := PackedStringArray()
+			for part in combo.split(" ", false):
+				fs.append(part.get_slice("@", 0))
+			fs.sort()
+			var key := "+".join(fs) if not fs.is_empty() else "none"
+			shapes[key] = shapes.get(key, 0) + combos[combo]
+		print("settlement combinations: ", shapes)
 	print("invalid or repaired: %d" % invalid.size())
 	for s in invalid:
 		print("  ", s)

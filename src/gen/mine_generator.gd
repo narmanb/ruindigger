@@ -29,7 +29,8 @@ var no_repair := false
 const LEGACY := 2
 const COMPACT := 4
 const EXPANDED := 5
-const VERSION := 6
+const WORKSHOP := 6   # one neutral settlement (build 47)
+const VERSION := 7    # one or two faction settlements
 var world: WorldPlan
 var geo: Geology
 var space: GenSpace
@@ -50,7 +51,7 @@ var plug_cells: Array[Vector2i] = []
 
 
 func generate(seed_value: int, contract_in: Dictionary = {}, version: int = VERSION) -> Dictionary:
-	if version not in [LEGACY, COMPACT, EXPANDED, VERSION]:
+	if version not in [LEGACY, COMPACT, EXPANDED, WORKSHOP, VERSION]:
 		return {}
 	rng.seed = seed_value
 	contract = contract_in if not contract_in.is_empty() else Balance.CONTRACTS[0]
@@ -132,10 +133,13 @@ func generate(seed_value: int, contract_in: Dictionary = {}, version: int = VERS
 	_trace("_finalize_hp()")
 	_ancient_descent()
 	_trace("_ancient_descent()")
-	# V6 only. Keep the guaranteed route, loot streams and older replays intact.
-	if version == VERSION:
+	# V6+ only. Keep the guaranteed route, loot streams and older replays intact.
+	if version == WORKSHOP:
 		preload("res://src/gen/settlement_room.gd").place(self)
 		_trace("settlement")
+	elif version == VERSION:
+		preload("res://src/gen/settlement_sites.gd").place(self)
+		_trace("settlements")
 	_validate_and_repair()
 	if geo:
 		data.valid = data.valid and data.water_at_rest and data.water_leaks.is_empty() and data.has("descent") and data.finds.size() == Balance.ZONE_COUNT
@@ -2541,7 +2545,7 @@ func _dig_valid() -> bool:
 	for f in data["finds"]:
 		find_cells.append(f["cell"])
 	var pair_sites := Balance.RUN_RELICS_MAIN if data.version > COMPACT else 1
-	data["run_relics"] = ZoneFinds.relics(g, from_spawn, escape, int(data["seed"]), Balance.RUN_RELICS_MAIN, data["entities"], find_cells, pair_sites, false, data.get("settlement", {}).get("bounds", Rect2i()))
+	data["run_relics"] = ZoneFinds.relics(g, from_spawn, escape, int(data["seed"]), Balance.RUN_RELICS_MAIN, data["entities"], find_cells, pair_sites, false, Settlements.bounds(data))
 	if geo and not world.audit(dc, data, from_spawn, escape):
 		return false
 	return gates_ok and data["dig_down_s"] >= 0.0 and data["dig_down_s"] <= Balance.FAIR_DIG_BUDGET_DOWN \

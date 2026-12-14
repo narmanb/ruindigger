@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.29.0
+**Settlements: molefolk, lizardfolk and raiders**
+- New V7 dives contain one or two settlements in separate zones: a warm molefolk workshop, stepped lizardfolk terraces or a raider stockade with an empty jail bay. Nobody lives in them yet.
+- Walking into a settlement for the first time shows its name. Settlements never block the route, and every site keeps a dry path from the start and back to the lift.
+- In debug builds, Pause → Jump to Area lists each settlement. V6 workshop dives and older seed layouts still replay unchanged.
+
 ## 0.28.0
 **Underground workshop prototype**
 - New V6 dives can include one empty workshop. Walk through the side entrance and explore the room on foot. Older V2, V4 and V5 seed layouts remain available for replay.
