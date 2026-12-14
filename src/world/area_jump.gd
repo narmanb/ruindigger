@@ -1,6 +1,7 @@
 extends RefCounted
 ## Debug travel only. Resolve on the live grid at selection time. Never carve,
 ## regenerate, reveal a destination, or grant a lift to make a jump possible.
+const WORKSHOP := 100
 const NONE := Vector2i(-1, -1)
 
 
@@ -14,6 +15,8 @@ static func destinations(mine: Node) -> Dictionary:
 	var choices := {}
 	for z in [Balance.Z_DUST, Balance.Z_SPORE, Balance.Z_AQUEDUCT, Balance.Z_CRYSTAL, Balance.Z_ENGINE]:
 		choices[z] = Balance.STRATUM_NAMES[z]
+	if mine.data.has("settlement"):
+		choices[WORKSHOP] = "WORKSHOP"
 	if mine.descent:
 		choices[Balance.Z_FIRST] = "ANCIENT DESCENT"
 	return choices
@@ -54,6 +57,13 @@ static func _safe(g: TerrainGrid, feet: Vector2i, zone: int, mine: Node) -> bool
 
 static func landing(mine: Node, zone: int) -> Vector2i:
 	if not destinations(mine).has(zone):
+		return NONE
+	if zone == WORKSHOP:
+		var site: Dictionary = mine.data.settlement
+		for dx in [0, -1, 1, -2, 2]:
+			var c: Vector2i = site.centre + Vector2i(dx, 0)
+			if _safe(mine.grid, c, site.zone, mine):
+				return c
 		return NONE
 	return find_floor(mine.data, zone, mine)
 

@@ -89,9 +89,11 @@ func _build_jump_panel(layout: HBoxContainer) -> void:
 	v.add_child(UIKit.header("JUMP TO AREA"))
 	v.add_child(UIKit.Scanline.new())
 	var choices: Dictionary = mine.AreaJump.destinations(mine)
+	if choices.has(mine.AreaJump.WORKSHOP):
+		v.add_theme_constant_override("separation", 2)
 	for z in choices:
 		var button := UIKit.button(choices[z], _jump.bind(z), 206)
-		button.add_theme_color_override("font_color", Balance.ZONE_COLORS[z])
+		button.add_theme_color_override("font_color", UIKit.AMBER if z == mine.AreaJump.WORKSHOP else Balance.ZONE_COLORS[z])
 		v.add_child(button)
 	jump_note = UIKit.label("", 9, UIKit.MUTED)
 	v.add_child(jump_note)

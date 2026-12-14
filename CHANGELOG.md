@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.28.0
+**Underground workshop prototype**
+- New V6 dives can include one empty workshop. Walk through the side entrance and explore the room on foot. Older V2, V4 and V5 seed layouts remain available for replay.
+- In debug builds, use Pause → Jump to Area → Workshop when a site exists. Flooding, cave-ins and nearby threats can prevent a safe landing.
+
 ## 0.27.0
 **Larger dives and playtest travel**
 - Explore taller versions of all five mine zones with extra chambers. V2 and V4 seed replays retain their original layouts.

@@ -46,6 +46,11 @@ func _ready() -> void:
 			if not d.valid or m.traps or d.repairs or m.keepsakes != Balance.ZONE_COUNT:
 				failed.append("valid=%s repairs=%s traps=%s finds=%s" % [d.valid, d.repairs, m.traps, m.keepsakes])
 			if version == MineGenerator.VERSION:
+				var issue := preload("res://tests/settlement_audit.gd").check(gen)
+				m["settlement_zone"] = d.get("settlement", {}).get("zone", -1)
+				if issue != "":
+					failed.append("settlement " + issue)
+			if version >= MineGenerator.EXPANDED:
 				var missing := preload("res://tests/area_jump.gd").missing_landings(d)
 				m["missing_landings"] = missing.size()
 				if not missing.is_empty():

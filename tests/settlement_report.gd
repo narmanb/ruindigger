@@ -24,7 +24,7 @@ func _ready() -> void:
 		for contract in Balance.CONTRACTS:
 			var gen := MineGenerator.new()
 			gen.no_repair = true
-			var d := gen.generate(seed_value, contract)
+			var d := gen.generate(seed_value, contract, MineGenerator.EXPANDED)
 			var before := _snapshot(gen)
 			var scan := Scan.new()
 			var result := scan.scan(gen, SIZES)

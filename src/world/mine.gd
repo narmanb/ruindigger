@@ -137,6 +137,8 @@ func _build_world() -> void:
 	view = TerrainView.new()
 	add_child(view)
 	view.setup(grid, glow_root)
+	if data.has("settlement"):
+		add_child(preload("res://src/world/workshop.gd").new(data.settlement))
 	water = WaterSim.new(grid)
 	debris = Debris.new()
 	debris.mine = self

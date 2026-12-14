@@ -15,7 +15,7 @@ var reachable: PackedFloat32Array
 var escape: PackedByteArray
 
 
-func _prepare(gen: MineGenerator) -> void:
+func _prepare(gen: MineGenerator, live: bool = false) -> void:
 	g = gen.g
 	mask.resize(g.mat.size())
 	mask.fill(0)
@@ -29,22 +29,24 @@ func _prepare(gen: MineGenerator) -> void:
 			if g.in_bounds(c.x, c.y):
 				mask[g.idx(c.x, c.y)] |= ROUTE
 	var d := gen.data
-	for item in d.entities + d.finds + d.run_relics + d.water_props + d.get("lm_props", []):
+	for item in d.entities + d.get("finds", []) + d.get("run_relics", []) + d.get("water_props", []) + d.get("lm_props", []):
 		for key in ["cell", "module"]:
 			if item.has(key):
 				var c: Vector2i = item[key]
 				mask[g.idx(c.x, c.y)] |= OCCUPIED
-	var dc := DigCheck.new(g)
-	dc.allow_ladder = true
+	var dc := DigCheck.new(g) if not live else null
 	for i in g.mat.size():
 		if g.flags[i] & (Cell.F_PROTECTED | Cell.F_WATER_SAFE):
 			mask[i] |= ROUTE
 		if g.mat[i] not in [Cell.SOFT, Cell.HARD, Cell.AIR] or g.water[i] or g.lava[i] or g.sand[i]:
 			mask[i] |= HAZARD
-		if g.water[i] or g.lava[i] or g.mat[i] == Cell.GAS:
+		if dc and (g.water[i] or g.lava[i] or g.mat[i] == Cell.GAS):
 			dc.kind[i] = DigCheck.BLOCKED
 		if g.ore[i]:
 			mask[i] |= ORE
+	if live:
+		return
+	dc.allow_ladder = true
 	escape = dc.escape_set(d.lift, 1, true)
 	reachable = dc.costs_from(d.spawn)
 
@@ -78,7 +80,7 @@ func _mouth(r: Rect2i, zone: int, forbid_ore: bool) -> Vector2i:
 				break
 			if g.stratum[i] != zone or g.stratum[i - g.w] != zone or g.stratum[i + g.w] != zone:
 				break
-			if g.mat[i] == Cell.AIR and g.mat[i - g.w] == Cell.AIR and reachable[i] < DigCheck.UNREACHED and escape[i]:
+			if g.mat[i] == Cell.AIR and g.mat[i - g.w] == Cell.AIR and (reachable.is_empty() or (reachable[i] < DigCheck.UNREACHED and escape[i])):
 				return Vector2i(x, y)
 			x += side
 	return Vector2i(-1, -1)
@@ -87,7 +89,7 @@ func _mouth(r: Rect2i, zone: int, forbid_ore: bool) -> Vector2i:
 func scan(gen: MineGenerator, sizes: Array = Balance.SETTLEMENT_SIZES) -> Dictionary:
 	conflicts = 0
 	var sites := []
-	if gen.data.version != MineGenerator.VERSION:
+	if gen.data.version != MineGenerator.EXPANDED:
 		return {"rows": [], "sites": sites}
 	_prepare(gen)
 	var rows := []
@@ -145,3 +147,48 @@ func scan(gen: MineGenerator, sizes: Array = Balance.SETTLEMENT_SIZES) -> Dictio
 			var row := [gen.data.seed, gen.contract.id, gen.data.world_plan.name, Balance.STRATUM_NAMES[z], size.x, size.y, tested]
 			rows.append(row + Array(counts) + [candidates, clean, example.x, example.y, entrance.x, entrance.y])
 	return {"rows": rows, "sites": sites}
+
+
+## Live V6 pass before finds and props. A summed-area mask rejects blocked
+## boxes in constant time. Defer pathfinding until the actual cut exists.
+func compact_sites(gen: MineGenerator) -> Array:
+	reachable = PackedFloat32Array()
+	_prepare(gen, true)
+	var size: Vector2i = Balance.SETTLEMENT_SIZES[0]
+	var sites := []
+	var stride := g.w + 1
+	var sums := PackedInt32Array()
+	sums.resize(stride * (g.h + 1))
+	for z in Balance.SETTLEMENT_ZONES:
+		var region: Rect2i = gen.world.zones[z].rect
+		# Zero the top and left padding even when nominal zones touch.
+		for x in range(region.position.x, region.end.x + 1):
+			sums[region.position.y * stride + x] = 0
+		for y in range(region.position.y, region.end.y):
+			var total := 0
+			var line := (y + 1) * stride
+			sums[line + region.position.x] = 0
+			for x in range(region.position.x, region.end.x):
+				var i := y * g.w + x
+				if mask[i] or g.stratum[i] != z:
+					total += 1
+				sums[line + x + 1] = sums[line - stride + x + 1] + total
+		for y in range(region.position.y + 1, region.end.y - size.y):
+			var bottom := (y + size.y + 1) * stride
+			var top := (y - 1) * stride
+			for x in range(region.position.x + 1, region.end.x - size.x):
+				var right := x + size.x + 1
+				if sums[bottom + right] - sums[top + right] != sums[bottom + x - 1] - sums[top + x - 1]:
+					continue
+				var r := Rect2i(Vector2i(x, y), size)
+				var supported := true
+				for col in range(x, r.end.x):
+					if not g.is_solid(col, r.end.y - 1):
+						supported = false
+						break
+				if not supported:
+					continue
+				var mouth := _mouth(r, z, true)
+				if mouth.x >= 0:
+					sites.append({"zone": z, "rect": r, "mouth": mouth})
+	return sites

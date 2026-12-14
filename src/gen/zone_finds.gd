@@ -6,8 +6,9 @@ extends RefCounted
 ## Run relics: `count` spots you can reach and still get out from, dry, on a
 ## floor, away from every entity and each other. Picks which relics appear from
 ## the seed too. Never edits terrain. Works for any generator's grid.
-static func relics(g: TerrainGrid, reachable: PackedFloat32Array, escape: PackedByteArray, seed_value: int, count: int, entities: Array, avoid: Array, pair_sites: int = 0, deep: bool = false) -> Array:
+static func relics(g: TerrainGrid, reachable: PackedFloat32Array, escape: PackedByteArray, seed_value: int, count: int, entities: Array, avoid: Array, pair_sites: int = 0, deep: bool = false, excluded := Rect2i()) -> Array:
 	var occupied: Dictionary = {}
+	_exclude(occupied, excluded)
 	for e in entities:
 		for dy in range(-3, 4):
 			for dx in range(-3, 4):
@@ -85,6 +86,7 @@ static func relics(g: TerrainGrid, reachable: PackedFloat32Array, escape: Packed
 static func place(gen: MineGenerator, reachable: PackedFloat32Array, escape: PackedByteArray) -> Array:
 	var g := gen.g
 	var occupied: Dictionary = {}
+	_exclude(occupied, gen.data.get("settlement", {}).get("bounds", Rect2i()))
 	for e in gen.data["entities"] + gen.data.get("lm_props", []):
 		for centre in [e["cell"], e.get("module", e["cell"])]:
 			for dy in range(-2, 3):
@@ -120,3 +122,9 @@ static func place(gen: MineGenerator, reachable: PackedFloat32Array, escape: Pac
 		if best.has(zone):
 			finds.append({"id": zone, "cell": best[zone]})
 	return finds
+
+
+static func _exclude(occupied: Dictionary, box: Rect2i) -> void:
+	for y in range(box.position.y, box.end.y):
+		for x in range(box.position.x, box.end.x):
+			occupied[Vector2i(x, y)] = true

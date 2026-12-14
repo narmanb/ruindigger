@@ -81,7 +81,7 @@ static func run(t: Node) -> void:
 			if dx != 0:
 				g.set_water(relay.x + dx, relay.y, 0)
 		var choices := Travel.destinations(m)
-		t.check(choices.size() == 6 and not m.jump_to_area(88), "five zones plus the one-way lift")
+		t.check(choices.size() == 6 + int(m.data.has("settlement")) and not m.jump_to_area(88), "five zones plus the one-way lift")
 		for z in [1, 3, 4, 2, 0, 5]:
 			if not menu.is_open:
 				menu.open()
