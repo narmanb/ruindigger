@@ -119,7 +119,7 @@ func say(text: String, seconds: float = 1.6) -> void:
 
 
 func hiss() -> void:
-	say(HISS[rng.randi_range(0, HISS.size() - 1)])
+	say(HISS[rng.randi_range(0, HISS.size() - 1)], 2.5)
 
 
 func shout() -> void:
@@ -255,6 +255,8 @@ func _chase(pl: Player, delta: float) -> float:
 	if absf(dx) < HALF.x + Player.HALF.x + 2.0:
 		return 0.0    # right under or over you: wait for an opening
 	facing = 1 if dx > 0.0 else -1
+	if garrison.friend_ahead(self, facing):
+		return 0.0    # queue behind another guard rather than stand inside it
 	return facing * Balance.LIZARD_CHASE_SPEED
 
 

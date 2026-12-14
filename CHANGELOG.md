@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.31.0
+**Lizardfolk guards**
+- Lizardfolk terraces are now guarded by two or three spear-carrying lizardfolk.
+- Come near the village and they hiss a warning. Step inside, drill one, or blast one with your own charge, and the whole village comes for you.
+- Before every jab a guard draws its spear back: step away, then strike. They can't climb or dig, and they won't chase you far from home.
+- Leave, or shelter at the arrival deck, a lift or the relay, and they calm down and walk back to their posts. They never enter those safe spots.
+- Falling rock, gas, debris and creatures are never blamed on you. A killed guard drops scrap and copper, stays dead, and adds a codex page.
+- In debug builds, Jump to Area takes you to a hostile village's entrance rather than its street.
+
 ## 0.30.0
 **Molefolk residents**
 - Molefolk villages are lived in. One resident per cottage (up to three) strolls between the doors, pops indoors and greets you when you come close.

@@ -2,8 +2,9 @@
 
 V7 dives contain one or two villages in separate zones. Each village is a room
 of seeded width holding a seeded row of buildings, with faction-specific art.
-Molefolk residents arrived in chunk E (see `docs/residents.md`). Hostile
-factions (F) and jail rescues (G) are later chunks. The molefolk character
+Molefolk residents arrived in chunk E (see `docs/residents.md`) and
+lizardfolk guards in F1 (`docs/lizardfolk.md`). Mole raiders (F2) and jail
+rescues (G) are later chunks. The molefolk character
 concept is in `docs/concepts/molefolk.png` (`tools/concept/molefolk_concept.py`).
 
 ## Try it

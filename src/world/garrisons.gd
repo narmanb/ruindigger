@@ -166,6 +166,17 @@ func allowed(v: int, p: Vector2) -> bool:
 	return safe_cell(c)
 
 
+## Is another guard of the same village standing just ahead of `g`?
+func friend_ahead(g: Lizardfolk, dir: int) -> bool:
+	for o in of_village(g.village):
+		if o == g:
+			continue
+		var ahead := (o.global_position.x - g.global_position.x) * dir
+		if ahead > 0.0 and ahead <= Lizardfolk.HALF.x * 2.0 + 2.0 and absf(o.global_position.y - g.global_position.y) < 8.0:
+			return true
+	return false
+
+
 func _player_cell() -> Vector2i:
 	var pl: Player = mine.player
 	return pl.feet_cell() if pl else Vector2i(-999, -999)
