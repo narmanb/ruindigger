@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.31.1
+**Lizardfolk art pass**
+- Lizardfolk guards have new, more detailed sprites: hunched, scowling spear guards with a long tail.
+- They are never still: they breathe and sway their tail at their posts, and stalk with a heavy walk.
+- The attack now reads as an attack: the guard rears back, then lunges and drives its spear forward.
+
 ## 0.31.0
 **Lizardfolk guards**
 - Lizardfolk terraces are now guarded by two or three spear-carrying lizardfolk.

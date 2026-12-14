@@ -1,220 +1,288 @@
-"""Lizardfolk guard sprites (chunk F1).
+"""Lizardfolk guard sprites (chunk F1, art pass 2).
 
     python3 tools/assetgen/gen_lizardfolk.py   ->  assets/gen/lizardfolk.png
 
-48x32 frames, facing right, feet on y=30, body centred on x=20 so a spear
-thrust has room in front. Columns: idle0, idle1, walk0..walk3, hiss, windup,
-jab, hurt, stun. Rows: jade (red crest, bone necklace) and ochre (teal crest,
-leather strap). Upright, tail on the ground behind, spear in the front hand.
+Source art lives in tools/assetgen/source/lizardfolk/ (see its README):
+  rd_still.png  48x32   Retro Diffusion still, facing right
+  rd_idle.png   4x2 grid of 48x48 frames (RD animation of the still)
+  rd_walk.png   4x2 grid of 48x48 frames (RD animation of the still)
+
+This script only post-processes those files: it applies the fixes the owner
+asked for (tail trimmed, original yellow eye), builds the frames RD could not
+make well (hiss, spear attack, hurt, stun) from the still, and recolours the
+whole set for the ochre row. Nothing in assets/gen is edited by hand.
+
+Frames are 64x48, facing right. The 48x48 RD frames sit at x=0; feet rest on
+row 47 and the torso centre is x=28 (Lizardfolk.SPR_CX). The extra 16 columns
+in front leave room for the spear thrust.
+
+Columns: idle0..7, walk0..7, hiss, windup0, windup1, jab0, jab1, recover,
+hurt, stun. Rows: jade, ochre.
 """
 from __future__ import annotations
 
+import colorsys
+import math
 import os
 
-from PIL import Image, ImageDraw
+from PIL import Image
 
 from art_common import OUT
 
-FW = 48
-FH = 32
-COLS = ["idle0", "idle1", "walk0", "walk1", "walk2", "walk3", "hiss", "windup", "jab", "hurt", "stun"]
-ROWS = ["jade", "ochre"]
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.join(HERE, "source", "lizardfolk")
 
-C = {
-    "ink": (20, 22, 30),
-    "eye": (255, 214, 72), "pupil": (20, 16, 10), "mouth": (178, 58, 72), "tooth": (240, 236, 220),
-    "wood": (120, 82, 50), "wood2": (158, 112, 70), "tip": (60, 64, 86), "tip2": (140, 150, 180),
-    "bone": (232, 222, 196), "strap": (92, 60, 40), "strap2": (130, 88, 58), "star": (255, 240, 150),
-    "cloth": (150, 60, 48), "cloth2": (190, 90, 70),
-}
-SKIN = {
-    "jade": {"s0": (38, 88, 62), "s1": (58, 124, 84), "s2": (92, 160, 104), "belly": (196, 204, 140),
-             "crest": (206, 70, 58), "crest2": (240, 120, 80)},
-    "ochre": {"s0": (120, 92, 40), "s1": (164, 128, 58), "s2": (200, 166, 86), "belly": (232, 216, 160),
-              "crest": (48, 140, 140), "crest2": (90, 190, 180)},
-}
+FW = 64
+FH = 48
+BASE_Y = 16   # the 48x32 still sits this far down a 48x48 RD frame
+COLS = (["idle%d" % i for i in range(8)] + ["walk%d" % i for i in range(8)]
+        + ["hiss", "windup0", "windup1", "jab0", "jab1", "recover", "hurt", "stun"])
 
+INK = (6, 6, 5, 255)
+SHAFT = (144, 104, 74, 255)
+SHAFT_D = (92, 62, 49, 255)
+HEAD = (122, 120, 117, 255)
+HEAD_L = (190, 196, 170, 255)
+HEAD_D = (96, 97, 93, 255)
+EYE = (244, 197, 95, 255)
+PUPIL = (124, 75, 51, 255)
+MOUTH = (120, 28, 30, 255)
+MOUTH_L = (178, 58, 60, 255)
+TOOTH = (232, 222, 190, 255)
+STAR = (255, 240, 150, 255)
 
-class Canvas:
-    def __init__(self, row: str) -> None:
-        self.im = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
-        self.d = ImageDraw.Draw(self.im)
-        self.pal = dict(C)
-        self.pal.update(SKIN[row])
-
-    def px(self, x: int, y: int, c: str) -> None:
-        self.d.point((x, y), fill=self.pal[c])
-
-    def rect(self, x: int, y: int, w: int, h: int, c: str) -> None:
-        if w > 0 and h > 0:
-            self.d.rectangle((x, y, x + w - 1, y + h - 1), fill=self.pal[c])
-
-    def oval(self, x: int, y: int, w: int, h: int, c: str) -> None:
-        self.d.ellipse((x, y, x + w - 1, y + h - 1), fill=self.pal[c])
-
-    def poly(self, pts: list[tuple[int, int]], c: str) -> None:
-        self.d.polygon(pts, fill=self.pal[c])
-
-    def line(self, a: tuple[int, int], b: tuple[int, int], c: str, w: int = 1) -> None:
-        self.d.line((a, b), fill=self.pal[c], width=w)
+# The spear in the still: columns 37-41 with its outline, gripped by the hand at (38..39, 17..18).
+SPEAR_X = (37, 41)
+HAND = [(38, 17), (39, 17), (38, 18), (39, 18)]
+HAND_Y = 17
+CREST_MAX_Y = BASE_Y + 11   # crest rows in the frame; the mouth is lower
 
 
-def tail(c: Canvas, ox: int, hip: int, sway: int) -> None:
-    tip = (ox - 18, 29 + (1 if sway else 0))
-    c.poly([(ox - 3, hip - 3), (ox - 1, hip + 3), (tip[0] + 2, tip[1] + 1), tip], "ink")
-    c.poly([(ox - 3, hip - 2), (ox - 2, hip + 2), (tip[0] + 3, tip[1]), (tip[0] + 1, tip[1] - 1)], "s1")
-    for k in range(4):
-        c.px(ox - 6 - k * 3, hip + 1 + k, "s0")
+def load(name: str) -> Image.Image:
+    return Image.open(os.path.join(SRC, name)).convert("RGBA")
 
 
-def legs(c: Canvas, ox: int, phase: int, crouch: int = 0) -> None:
-    """phase -1 stands; 0..3 is a walk cycle. Back-bent lizard legs."""
-    offs = [(0, 0), (-3, 3), (0, 0), (3, -3)][phase] if phase >= 0 else (0, 0)
-    for i, fx in enumerate((ox - 4, ox + 1)):
-        dx = offs[i]
-        lift = 2 if (phase in (1, 3) and i == (phase // 2)) else 0
-        thigh_y = 22 + crouch
-        c.rect(fx - 1, thigh_y - 1, 6, 5, "ink")
-        c.rect(fx, thigh_y, 4, 3, "s0" if i == 0 else "s1")
-        c.rect(fx + dx, 26 - lift, 4, 4, "ink")
-        c.rect(fx + dx + 1, 26 - lift, 2, 3, "s0" if i == 0 else "s1")
-        c.rect(fx + dx, 29 - lift, 6, 2, "ink")
-        c.rect(fx + dx + 1, 29 - lift, 4, 1, "s2")
+def fix_still(im: Image.Image) -> Image.Image:
+    """Owner's fixes: tail three pixels shorter, original yellow eye."""
+    im = im.copy()
+    for y in range(im.height):
+        for x in range(7):
+            im.putpixel((x, y), (0, 0, 0, 0))
+    for y in (26, 27, 28):
+        im.putpixel((7, y), INK)
+    im.putpixel((29, 11), EYE)
+    im.putpixel((30, 11), PUPIL)
+    return im
 
 
-def torso(c: Canvas, ox: int, top: int, row: str) -> None:
-    c.oval(ox - 6, top, 13, 13, "ink")
-    c.oval(ox - 5, top + 1, 11, 11, "s1")
-    c.oval(ox - 5, top + 1, 7, 8, "s2")
-    c.oval(ox - 1, top + 3, 6, 9, "belly")
-    for k in range(3):
-        c.rect(ox, top + 5 + k * 3, 4, 1, "s2")
-    # Loincloth and gear.
-    c.rect(ox - 4, top + 9, 9, 3, "cloth")
-    c.rect(ox - 4, top + 9, 9, 1, "cloth2")
-    c.rect(ox - 1, top + 12, 3, 2, "cloth")
-    if row == "jade":
-        for k, (x, y) in enumerate(((-2, 3), (0, 4), (2, 4), (4, 3))):
-            c.px(ox + x, top + y, "bone")
-    else:
-        c.line((ox - 4, top + 2), (ox + 4, top + 9), "strap", 2)
-        c.px(ox, top + 5, "strap2")
+def grid(im: Image.Image, n: int, size: int = 48) -> list[Image.Image]:
+    cols = im.width // size
+    return [im.crop(((i % cols) * size, (i // cols) * size, (i % cols + 1) * size, (i // cols + 1) * size))
+            for i in range(n)]
 
 
-def head(c: Canvas, ox: int, top: int, hiss: bool, squint: bool, crest_up: bool) -> None:
-    hx = ox - 1
-    hy = top - 9
-    # Crest along the back of the skull: taller when hissing.
-    spikes = [(hx - 3, 6), (hx, 8), (hx + 3, 7), (hx + 6, 4)] if crest_up else [(hx - 2, 4), (hx + 1, 5), (hx + 4, 4)]
-    for sx, sh in spikes:
-        c.poly([(sx - 2, hy + 3), (sx + 2, hy + 3), (sx - 1, hy + 3 - sh)], "ink")
-        c.poly([(sx - 1, hy + 3), (sx + 1, hy + 3), (sx - 1, hy + 4 - sh)], "crest")
-        c.px(sx - 1, hy + 3 - sh + 2, "crest2")
-    c.oval(hx - 3, hy, 12, 11, "ink")
-    c.oval(hx - 2, hy + 1, 10, 9, "s1")
-    # Long snout.
-    jaw = 3 if hiss else 0
-    c.poly([(hx + 5, hy + 2), (hx + 15, hy + 4), (hx + 15, hy + 7), (hx + 5, hy + 8)], "ink")
-    c.poly([(hx + 5, hy + 3), (hx + 14, hy + 5), (hx + 14, hy + 6), (hx + 5, hy + 7)], "s1")
-    c.rect(hx + 6, hy + 3, 6, 1, "s2")
-    c.px(hx + 13, hy + 4, "ink")    # nostril
-    if hiss:
-        c.poly([(hx + 5, hy + 7), (hx + 14, hy + 7 + jaw), (hx + 13, hy + 9 + jaw), (hx + 5, hy + 10)], "ink")
-        c.poly([(hx + 6, hy + 7), (hx + 12, hy + 7 + jaw - 1), (hx + 6, hy + 8 + jaw - 1)], "mouth")
-        c.px(hx + 9, hy + 7, "tooth")
-        c.px(hx + 12, hy + 7, "tooth")
-        c.px(hx + 10, hy + 7 + jaw, "tooth")
-    else:
-        c.rect(hx + 6, hy + 7, 8, 1, "ink")
-    if squint:
-        c.rect(hx + 2, hy + 4, 3, 1, "ink")
-    else:
-        c.rect(hx + 2, hy + 3, 3, 3, "eye")
-        c.px(hx + 3, hy + 3, "pupil")
-        c.px(hx + 3, hy + 4, "pupil")
-        c.px(hx + 3, hy + 5, "pupil")
+def opaque(im: Image.Image, x: int, y: int) -> bool:
+    return 0 <= x < im.width and 0 <= y < im.height and im.getpixel((x, y))[3] > 0
 
 
-def arm(c: Canvas, x: int, y: int) -> None:
-    c.rect(x - 1, y - 1, 5, 5, "ink")
-    c.rect(x, y, 3, 3, "s0")
-    c.px(x + 3, y + 1, "s2")
+def outline(im: Image.Image) -> None:
+    """Close any gap in the 1px ink outline (after pixels were moved)."""
+    add = []
+    for y in range(im.height):
+        for x in range(im.width):
+            if opaque(im, x, y):
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                if opaque(im, x + dx, y + dy) and im.getpixel((x + dx, y + dy))[:3] != INK[:3] \
+                        and sum(im.getpixel((x + dx, y + dy))[:3]) > 40:
+                    add.append((x, y))
+                    break
+    for p in add:
+        im.putpixel(p, INK)
 
 
-def spear_up(c: Canvas, x: int, top: int) -> None:
-    c.rect(x - 1, top + 3, 3, 30 - top - 3, "ink")
-    c.rect(x, top + 4, 1, 30 - top - 5, "wood2")
-    c.poly([(x - 2, top + 4), (x + 2, top + 4), (x, top - 2)], "ink")
-    c.poly([(x - 1, top + 3), (x + 1, top + 3), (x, top - 1)], "tip2")
-    c.rect(x - 1, top + 5, 3, 1, "cloth")
+def strip_spear(still: Image.Image) -> tuple[Image.Image, Image.Image]:
+    """Body without its spear, and the gripping hand on its own layer.
+
+    The shaft leans a little, so it and its outline cover columns 37-41. Only
+    the hand and the end of the forearm (column 37, rows 16-19) survive."""
+    body = still.copy()
+    hand = Image.new("RGBA", still.size, (0, 0, 0, 0))
+    for p in HAND:
+        hand.putpixel(p, still.getpixel(p))
+    for y in range(still.height):
+        for x in range(SPEAR_X[0], SPEAR_X[1] + 1):
+            if x == 37 and 16 <= y <= 19:
+                continue
+            body.putpixel((x, y), (0, 0, 0, 0))
+    return body, hand
 
 
-def spear_flat(c: Canvas, x0: int, x1: int, y: int) -> None:
-    c.rect(x0, y - 1, x1 - x0, 3, "ink")
-    c.rect(x0 + 1, y, x1 - x0 - 2, 1, "wood2")
-    c.poly([(x1 - 1, y - 2), (x1 - 1, y + 2), (x1 + 5, y)], "ink")
-    c.poly([(x1, y - 1), (x1, y + 1), (x1 + 4, y)], "tip2")
-    c.rect(x1 - 3, y - 1, 1, 3, "cloth")
+def spear(im: Image.Image, hx: int, hy: int, back: int, front: int, angle: float = 0.0) -> None:
+    """Spear through the hand at (hx, hy): `back` px of shaft behind, tip `front` px ahead.
+    angle in degrees, positive tips the point up."""
+    ca, sa = math.cos(math.radians(angle)), -math.sin(math.radians(angle))
+    pts: dict[tuple[int, int], tuple] = {}
+
+    def put(t: float, side: int, c: tuple) -> None:
+        x = round(hx + t * ca - side * sa)
+        y = round(hy + t * sa + side * ca)
+        if (x, y) not in pts or c != INK:
+            pts[(x, y)] = c
+
+    for i in range(-back, front - 4):
+        put(i, -1, INK)
+        put(i, 1, INK)
+    for i in range(-back, front - 4):
+        put(i, 0, SHAFT if i % 5 else SHAFT_D)
+    put(-back - 1, 0, INK)
+    # leaf blade: 5 px long, 3 px tall at the base
+    for k, (half, c) in enumerate([(1, HEAD_D), (1, HEAD), (1, HEAD_L), (0, HEAD_L), (0, HEAD)]):
+        t = front - 4 + k
+        for s in range(-half - 1, half + 2):
+            put(t, s, INK)
+        for s in range(-half, half + 1):
+            put(t, s, c if s == 0 else HEAD_D)
+    put(front + 1, 0, INK)
+    for (x, y), c in pts.items():
+        if 0 <= x < im.width and 0 <= y < im.height:
+            if c == INK and im.getpixel((x, y))[3] > 0 and im.getpixel((x, y))[:3] != INK[:3]:
+                continue   # an outline never paints over the body
+            im.putpixel((x, y), c)
 
 
-def frame(row: str, col: str) -> Image.Image:
-    c = Canvas(row)
-    ox = 20
-    top = 12
-    phase = -1
-    hiss = col == "hiss"
-    squint = col in ("hurt", "stun")
-    crest_up = col in ("hiss", "windup", "jab")
-    crouch = 0
-    lean = 0
-    if col == "idle1":
-        top = 13
-    elif col.startswith("walk"):
-        phase = int(col[-1])
-        top = 12 + (1 if phase in (1, 3) else 0)
-    elif col == "windup":
-        lean = -2
-    elif col == "jab":
-        lean = 2
-    elif col == "hurt":
-        lean = -3
-        top = 13
-    elif col == "stun":
-        top = 15
-        crouch = 2
-    ox_body = ox + lean
-    tail(c, ox_body, 24, phase in (1, 3) or col == "idle1")
-    legs(c, ox, phase, crouch)
-    torso(c, ox_body, top, row)
-    head(c, ox_body, top, hiss, squint, crest_up)
-    if col == "windup":
-        spear_flat(c, ox_body - 12, ox_body + 8, top + 6)
-        arm(c, ox_body - 2, top + 5)
-    elif col == "jab":
-        spear_flat(c, ox_body - 2, ox_body + 21, top + 6)
-        arm(c, ox_body + 7, top + 5)
-    elif col == "stun":
-        spear_flat(c, ox - 14, ox + 8, 29)
-        for sx, sy in ((ox - 5, top - 12), (ox + 3, top - 14), (ox + 9, top - 11)):
-            c.px(sx, sy, "star")
-            c.px(sx - 1, sy, "star")
-            c.px(sx + 1, sy, "star")
-            c.px(sx, sy - 1, "star")
-            c.px(sx, sy + 1, "star")
-    else:
-        sx = ox_body + 8 + ([0, 1, 0, -1][phase] if phase >= 0 else 0)
-        spear_up(c, sx, top - 10 if col != "hurt" else top - 8)
-        arm(c, sx - 1, top + 6)
-    return c.im
+def place(layer: Image.Image, dx: int, dy: int) -> Image.Image:
+    out = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
+    out.alpha_composite(layer, (dx, BASE_Y + dy))
+    return out
+
+
+def arm(im: Image.Image, x0: int, x1: int, y: int, skin: tuple, dark: tuple) -> None:
+    """Forearm stretched out to the hand: two rows of skin between x0 and x1."""
+    for x in range(x0, x1 + 1):
+        im.putpixel((x, y), skin)
+        im.putpixel((x, y + 1), dark)
+
+
+def attack(body: Image.Image, hand: Image.Image, dx: int, dy: int, ext: int,
+        back: int, front: int, angle: float = 0.0, streak: bool = False) -> Image.Image:
+    """One attack frame. The body is shifted by (dx, dy); the hand reaches `ext` px
+    further forward on a stretched arm; the spear is drawn through the hand."""
+    f = place(body, dx, dy)
+    hx, hy = 38 + dx + ext, BASE_Y + HAND_Y + dy
+    skin = hand.getpixel(HAND[0])
+    dark = hand.getpixel(HAND[2])
+    if ext > 0:
+        arm(f, 37 + dx, hx - 1, hy, skin, dark)
+    spear(f, hx, hy, back, front, angle)
+    f.alpha_composite(hand, (dx + ext, BASE_Y + dy))
+    if streak:
+        for i in range(3):
+            x = hx - 10 - i * 4
+            if 0 <= x < FW:
+                f.putpixel((x, hy - 3), (230, 230, 220, 120))
+                f.putpixel((x - 1, hy - 3), (230, 230, 220, 70))
+    outline(f)
+    return f
+
+
+def hiss(still: Image.Image) -> Image.Image:
+    """Jaw drops a pixel to show a red mouth and teeth."""
+    im = still.copy()
+    jaw = [(x, y, still.getpixel((x, y))) for y in range(14, 17) for x in range(28, 37)]
+    for x, y, _ in jaw:
+        im.putpixel((x, y), (0, 0, 0, 0))
+    for x, y, c in jaw:
+        if c[3] > 0:
+            im.putpixel((x, y + 1), c)
+    for x in range(29, 35):
+        im.putpixel((x, 14), MOUTH if x < 32 else MOUTH_L)
+    im.putpixel((35, 14), INK)
+    im.putpixel((34, 13), TOOTH)
+    im.putpixel((33, 15), TOOTH)
+    im.putpixel((31, 15), TOOTH)
+    return place(im, 0, 0)
+
+
+def hurt(still: Image.Image) -> Image.Image:
+    """Recoils back a pixel, eye squeezed shut."""
+    im = still.copy()
+    im.putpixel((29, 11), INK)
+    im.putpixel((30, 11), INK)
+    im.putpixel((28, 11), INK)
+    return place(im, -2, 1)
+
+
+def stun(still: Image.Image) -> Image.Image:
+    im = still.copy()
+    im.putpixel((29, 11), INK)
+    im.putpixel((30, 11), PUPIL)
+    f = place(im, 0, 1)
+    for sx, sy in ((22, 16), (30, 13), (37, 17)):
+        for ddx, ddy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+            f.putpixel((sx + ddx, sy + ddy), STAR)
+    return f
+
+
+def frames_jade() -> list[Image.Image]:
+    still = fix_still(load("rd_still.png"))
+    body, hand = strip_spear(still)
+    out: list[Image.Image] = []
+    for fr in grid(load("rd_idle.png"), 8) + grid(load("rd_walk.png"), 8):
+        f = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
+        f.alpha_composite(fr, (0, 0))
+        out.append(f)
+    out.append(hiss(still))
+    # windup: rock back and crouch, spear drawn back past the shoulder
+    out.append(attack(body, hand, -1, 0, -2, 14, 8, 6))
+    out.append(attack(body, hand, -2, 1, -3, 16, 6, 10))
+    # jab: lunge forward with the whole body, spear driven flat and far
+    out.append(attack(body, hand, 3, 0, 4, 6, 15, 0, True))
+    out.append(attack(body, hand, 4, 0, 5, 6, 16, 0))
+    # recover: settle back, point dropping
+    out.append(attack(body, hand, 1, 0, 1, 10, 10, -4))
+    out.append(hurt(still))
+    out.append(stun(still))
+    assert len(out) == len(COLS)
+    return out
+
+
+def ochre(im: Image.Image) -> Image.Image:
+    """Second guard look: green scales -> ochre, red crest -> teal. Greens are
+    squeezed into a narrow ochre band so light lime scales don't wrap to pink.
+    Only the crest (above the mouth) turns teal; the hiss mouth stays red."""
+    out = im.copy()
+    px = out.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            r, g, b, a = px[x, y]
+            if a == 0:
+                continue
+            h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+            deg = h * 360
+            if 75 <= deg <= 175 and s > 0.25:
+                nh = (36 + (deg - 140) * 0.15) / 360
+                ns = min(1.0, s * 1.15)
+                v = min(1.0, v * 1.12)
+            elif (deg < 15 or deg > 340) and s > 0.45 and y <= CREST_MAX_Y:
+                nh = 178 / 360
+                ns = s * 0.85
+            else:
+                continue
+            nr, ng, nb = colorsys.hsv_to_rgb(nh % 1.0, ns, v)
+            px[x, y] = (round(nr * 255), round(ng * 255), round(nb * 255), a)
+    return out
 
 
 def main() -> None:
-    sheet = Image.new("RGBA", (FW * len(COLS), FH * len(ROWS)), (0, 0, 0, 0))
-    for r, row in enumerate(ROWS):
-        for k, col in enumerate(COLS):
-            sheet.alpha_composite(frame(row, col), (k * FW, r * FH))
+    jade = frames_jade()
+    sheet = Image.new("RGBA", (FW * len(COLS), FH * 2), (0, 0, 0, 0))
+    for i, f in enumerate(jade):
+        sheet.alpha_composite(f, (i * FW, 0))
+        sheet.alpha_composite(ochre(f), (i * FW, FH))
     os.makedirs(OUT, exist_ok=True)
     sheet.save(os.path.join(OUT, "lizardfolk.png"))
+    print("lizardfolk.png", sheet.size)
 
 
 if __name__ == "__main__":

@@ -19,7 +19,20 @@ extends Node2D
 enum S { POST, PACE, CHASE, WARN, WINDUP, JAB, RETURN, STUNNED, DEAD }
 
 const HALF := Vector2(6, 13)
-const FRAMES := 11
+const FRAMES := 24
+## Sprite sheet layout (tools/assetgen/gen_lizardfolk.py): 64x48 frames, feet on
+## row 47, torso centre on column 28 when facing right.
+const SPR_W := 64
+const SPR_FOOT := 47
+const SPR_CX := 28
+const F_IDLE := 0      # 8 frames
+const F_WALK := 8      # 8 frames
+const F_HISS := 16
+const F_WINDUP := 17   # 2 frames
+const F_JAB := 19      # 2 frames, then recover
+const F_RECOVER := 21
+const F_HURT := 22
+const F_STUN := 23
 const HISS := ["Hssss!", "Keep out!", "Hsss... turn back!"]
 const SHOUT := ["Intruder!", "Hssss! Get it!", "Spears up!"]
 
@@ -392,26 +405,31 @@ func die() -> void:
 func _visual() -> void:
 	if spr == null:
 		return
-	var col := int(anim_t * 1.5) % 2
+	var col := F_IDLE + int(anim_t * 7.0) % 8
 	match state:
 		S.WARN:
-			col = 6
+			col = F_HISS
 		S.WINDUP:
-			col = 7
+			col = F_WINDUP + (1 if state_t > Balance.LIZARD_WINDUP * 0.4 else 0)
 		S.JAB:
-			col = 8
+			if state_t < Balance.LIZARD_RECOVER * 0.25:
+				col = F_JAB
+			elif state_t < Balance.LIZARD_RECOVER * 0.7:
+				col = F_JAB + 1
+			else:
+				col = F_RECOVER
 		S.STUNNED:
-			col = 10
+			col = F_STUN
 		_:
 			if moving:
-				col = 2 + int(anim_t * (10.0 if state == S.CHASE else 6.0)) % 4
+				col = F_WALK + int(anim_t * (14.0 if state == S.CHASE else 9.0)) % 8
 			elif state == S.CHASE:
-				col = 6     # can't reach you: hisses up at you
+				col = F_HISS     # can't reach you: hisses up at you
 	if flash > 0.5:
-		col = 9
+		col = F_HURT
 	spr.frame = look * FRAMES + col
 	spr.flip_h = facing < 0
-	spr.position = Vector2(-20 if facing > 0 else -27, HALF.y - 31)
+	spr.position = Vector2(-SPR_CX if facing > 0 else -(SPR_W - 1 - SPR_CX), HALF.y - SPR_FOOT)
 	mat.set_shader_parameter("flash", clampf(flash, 0.0, 0.6 if Settings.reduced_flashing() else 1.0))
 	queue_redraw()
 
