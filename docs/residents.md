@@ -10,7 +10,11 @@ jail rescues are chunk G.
   `MOLEFOLK_RESIDENTS_MAX` (3). There are three looks: a miner with a hard hat
   and lamp, a trader with a satchel, and a builder with a tool belt. The
   sprites come from `tools/assetgen/gen_molefolk.py` → `assets/gen/molefolk.png`
-  (9 frames × 3 looks), following the concept sheet in `docs/concepts/molefolk.png`.
+  (19 frames × 3 looks, 48×32: idle ×8, walk ×8, wave, flinch, burrow). The
+  source art is Retro Diffusion output in `tools/assetgen/source/molefolk/`
+  (see its README), drawn from the concept sheet in
+  `docs/concepts/molefolk.png`. Only the miner carries a drill; the trader has
+  a lantern and the builder a hammer.
 - Residents stroll between the doors of their village, sometimes step inside
   for a few seconds, and greet the digger when it comes close ("Hello,
   digger!", "Nice helmet!"). They wait when the digger blocks their way and

@@ -13,7 +13,17 @@ extends Node2D
 
 enum S { IDLE, WALK, INSIDE, GREET, FLINCH, FLEE, HIDE, FALL, BURROW }
 
-const FRAMES := 9
+const FRAMES := 19
+## Sprite sheet layout (tools/assetgen/gen_molefolk.py): 48x32 frames, feet on
+## row 31 centred on column 18 when facing right.
+const SPR_W := 48
+const SPR_H := 32
+const SPR_CX := 18
+const F_IDLE := 0      # 8 frames
+const F_WALK := 8      # 8 frames
+const F_WAVE := 16
+const F_FLINCH := 17
+const F_BURROW := 18
 const GREETINGS := ["Hello, digger!", "Mind the drill!", "Welcome!", "Nice helmet!", "Watch the floor!"]
 const OUCH := ["Hey!", "Ow! Stop that!", "Help!", "Not the drill!"]
 const SCARED := ["Leave us alone!", "Everyone inside!"]
@@ -77,7 +87,7 @@ func _ready() -> void:
 	spr.hframes = FRAMES
 	spr.vframes = 3
 	spr.centered = false
-	spr.position = Vector2(-15, -31)
+	spr.position = Vector2(-SPR_CX, -SPR_H)
 	var unlit := CanvasItemMaterial.new()
 	unlit.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	spr.material = unlit
@@ -320,18 +330,16 @@ func _door_safe(g: TerrainGrid, column: int) -> bool:
 func _visual() -> void:
 	if spr == null:
 		return
-	var col := 0
+	var col := F_IDLE + int(anim * 6.0) % 8
 	match state:
 		S.WALK, S.FLEE:
-			col = 2 + int(anim * (10.0 if state == S.FLEE else 6.0)) % 4
+			col = F_WALK + int(anim * (14.0 if state == S.FLEE else 9.0)) % 8
 		S.GREET:
-			col = 6
+			col = F_WAVE
 		S.FLINCH:
-			col = 7
+			col = F_FLINCH
 		S.BURROW, S.FALL:
-			col = 8 if state == S.BURROW else 7
-		_:
-			col = int(anim * 1.5) % 2
+			col = F_BURROW if state == S.BURROW else F_FLINCH
 	spr.frame = outfit * FRAMES + col
 	spr.flip_h = facing < 0
-	spr.position.x = -15 if facing > 0 else -16
+	spr.position.x = -SPR_CX if facing > 0 else -(SPR_W - 1 - SPR_CX)

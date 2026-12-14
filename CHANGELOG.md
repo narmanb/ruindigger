@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.31.2
+**Molefolk art pass**
+- Molefolk residents have new, more detailed sprites in the same style as the lizardfolk: a miner with a hard hat, lamp and hand drill, a trader with a headscarf, pack and lantern, and a builder with an orange hat, apron and hammer.
+- They breathe, blink and twitch their noses while standing, waddle when they walk, wave hello with a raised paw, cower when startled, and pop up out of a dirt mound when they burrow.
+- They are a little shorter than the digger.
+
 ## 0.31.1
 **Lizardfolk art pass**
 - Lizardfolk guards have new, more detailed sprites: hunched, scowling spear guards with a long tail.
