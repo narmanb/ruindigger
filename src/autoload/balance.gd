@@ -700,6 +700,8 @@ const MOLEFOLK_HIDE_TIME := 12.0     # s indoors after being hurt
 const MOLEFOLK_BURROW_TIME := 4.0    # s underground before resurfacing at home
 const MOLEFOLK_ALARM_AT := 3.0       # grievances that send the whole village indoors
 const MOLEFOLK_FORGIVE_S := 45.0     # s for one grievance to fade
+const MOLEFOLK_THREAT_MARGIN := 3     # cells around a village that count as "in it"
+const MOLEFOLK_THREAT_SCAN := 0.25    # seconds between creature checks
 
 const SETTLEMENT_NAMES := {
 	"": "WORKSHOP", "molefolk": "MOLEFOLK VILLAGE",

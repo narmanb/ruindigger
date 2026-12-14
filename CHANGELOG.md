@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.30.0
+**Molefolk residents**
+- Molefolk villages are lived in. One resident per cottage (up to three) strolls between the doors, pops indoors and greets you when you come close.
+- They are peaceful and cannot be killed. Hitting one with the drill or your own charge makes it flinch, complain and hide at home. Three such hits shut the whole village indoors until the grudge fades, about 45 seconds per hit.
+- Creatures, floods, gas and blasts you didn't cause are never held against you. Residents take cover, burrow home and come back out when it's safe.
+- How a village feels about you lasts only for the current run.
+
 ## 0.29.0
 **Villages: molefolk, lizardfolk and raiders**
 - New V7 dives contain one or two villages in separate zones. Each is a row of buildings picked from the seed, so no two look alike. Nobody lives in them yet.

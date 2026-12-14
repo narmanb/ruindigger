@@ -17,6 +17,7 @@ const FRAMES := 9
 const GREETINGS := ["Hello, digger!", "Mind the drill!", "Welcome!", "Nice helmet!", "Watch the floor!"]
 const OUCH := ["Hey!", "Ow! Stop that!", "Help!", "Not the drill!"]
 const SCARED := ["Leave us alone!", "Everyone inside!"]
+const WARN := ["Critter! Inside!", "Creature! Hide!", "Something's coming!"]
 
 var mine: Node
 var village: Dictionary        # the generated site this resident belongs to
@@ -159,7 +160,7 @@ func _physics_process(delta: float) -> void:
 				visible = false
 				timer = Balance.MOLEFOLK_BURROW_TIME
 			elif not visible and timer <= 0.0:
-				if _door_safe(g, home_x):
+				if _door_safe(g, home_x) and not mine.residents.threatened(village_index):
 					position = _feet_pos(home_x)
 					visible = true
 					state = S.IDLE
@@ -168,7 +169,7 @@ func _physics_process(delta: float) -> void:
 					timer = 2.0   # door blocked or flooded: wait underground
 		S.INSIDE, S.HIDE:
 			timer -= delta
-			if timer <= 0.0 and not mine.residents.alarmed(village_index):
+			if timer <= 0.0 and mine.residents.safe(village_index):
 				if _door_safe(g, home_x if state == S.HIDE else int(round(position.x / Balance.CELL - 0.5))):
 					visible = true
 					state = S.IDLE

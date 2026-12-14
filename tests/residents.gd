@@ -143,6 +143,40 @@ static func _village(t: Node, seed_value: int, v: int) -> void:
 			came_home = true
 			break
 	t.check(came_home, tag + "a displaced resident burrows home and resurfaces at its door")
+	# A creature in the village sends everyone indoors without any blame;
+	# they come back once it is gone.
+	for i in 60:
+		await t._frames(3)
+	var before: float = m.residents.grievance(v)
+	var critter: Crawler = m.spawn_crawler(Vector2i(room.position.x + room.size.x / 2, site.mouth.y))
+	critter.process_mode = Node.PROCESS_MODE_DISABLED   # keep it parked in the street
+	await t._frames(20)
+	t.check(m.residents.threatened(v) and m.residents.grievance(v) == before, tag + "a creature in the village is noticed and never blamed on the player")
+	var sheltered := false
+	for i in 150:
+		await t._frames(2)
+		sheltered = true
+		for r in folk:
+			sheltered = sheltered and r.hidden()
+		if sheltered:
+			break
+	t.check(sheltered, tag + "residents shelter indoors from a creature")
+	for i in 60:
+		await t._frames(3)
+	var stayed := true
+	for r in folk:
+		stayed = stayed and r.hidden()
+	t.check(stayed, tag + "nobody comes out while the creature is still there")
+	m.enemies.erase(critter)
+	critter.queue_free()
+	var out := false
+	for i in 200:
+		await t._frames(3)
+		for r in folk:
+			out = out or r.visible
+		if out:
+			break
+	t.check(not m.residents.threatened(v) and out, tag + "residents come back out once the creature is gone")
 	# Leaving and revisiting never duplicates anyone.
 	var ids: Array[int] = []
 	for r in m.residents.all:

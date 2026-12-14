@@ -2,9 +2,9 @@
 
 V7 dives contain one or two villages in separate zones. Each village is a room
 of seeded width holding a seeded row of buildings, with faction-specific art.
-Nobody lives in them yet: residents (E), hostile factions (F) and jail rescues
-(G) are later chunks. A molefolk character concept for E is in
-`docs/concepts/molefolk.png` (`tools/concept/molefolk_concept.py`).
+Molefolk residents arrived in chunk E (see `docs/residents.md`). Hostile
+factions (F) and jail rescues (G) are later chunks. The molefolk character
+concept is in `docs/concepts/molefolk.png` (`tools/concept/molefolk_concept.py`).
 
 ## Try it
 
@@ -149,4 +149,5 @@ xvfb-run -a godot --audio-driver Dummy --rendering-driver opengl3 --resolution 7
 
 - Two villages never share a zone, and zones that fit wider villages are
   preferred, so Dustworks hosts the most.
-- Wildlife can still wander into villages; keeping it out belongs with E/F.
+- Wildlife can still wander into villages. Since E, molefolk hide from it;
+  keeping it out entirely belongs with F.

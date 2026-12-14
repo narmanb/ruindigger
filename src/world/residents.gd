@@ -12,6 +12,9 @@ var mine: Node
 var all: Array[Molefolk] = []
 var _grievance := {}     # village index -> float
 var _alarm := {}         # village index -> true while everyone hides
+var _threat := {}        # village index -> true while a creature is inside
+var _boxes := {}         # village index -> Rect2 in pixels, grown by a margin
+var _scan_t := 0.0
 
 
 func build(m: Node) -> void:
@@ -23,6 +26,10 @@ func build(m: Node) -> void:
 			continue
 		var houses: Array = site.plots.filter(func(p: Dictionary) -> bool: return p.kind == "house")
 		var count := mini(houses.size(), Balance.MOLEFOLK_RESIDENTS_MAX)
+		if count > 0:
+			var b: Rect2i = site.bounds
+			_boxes[v] = Rect2(Vector2(b.position) * Balance.CELL, Vector2(b.size) * Balance.CELL) \
+				.grow(Balance.MOLEFOLK_THREAT_MARGIN * Balance.CELL)
 		for i in count:
 			var r := Molefolk.new()
 			r.setup(mine, site, v, i, houses[i], hash([int(mine.data.seed), v, i]))
@@ -48,6 +55,16 @@ func alarmed(v: int) -> bool:
 	return _alarm.has(v)
 
 
+## A hostile creature is in or next to the village.
+func threatened(v: int) -> bool:
+	return _threat.has(v)
+
+
+## Hidden residents only come back out when this is true.
+func safe(v: int) -> bool:
+	return not alarmed(v) and not threatened(v)
+
+
 func blame(v: int, who: Molefolk) -> void:
 	_grievance[v] = grievance(v) + 1.0
 	if grievance(v) >= Balance.MOLEFOLK_ALARM_AT and not alarmed(v):
@@ -62,6 +79,10 @@ func blame(v: int, who: Molefolk) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_scan_t -= delta
+	if _scan_t <= 0.0:
+		_scan_t = Balance.MOLEFOLK_THREAT_SCAN
+		_scan_threats()
 	# Grievances fade while nobody is hurt; the alarm lifts when they reach 0.
 	for v in _grievance.keys():
 		var left := maxf(0.0, float(_grievance[v]) - delta / Balance.MOLEFOLK_FORGIVE_S)
@@ -69,6 +90,29 @@ func _physics_process(delta: float) -> void:
 		if left <= 0.0:
 			_grievance.erase(v)
 			_alarm.erase(v)
+
+
+## Creatures are never the player's fault: residents just go indoors until
+## the village is clear again.
+func _scan_threats() -> void:
+	for v: int in _boxes:
+		var box: Rect2 = _boxes[v]
+		var inside := false
+		for e in mine.enemies:
+			if is_instance_valid(e) and e is Node2D and box.has_point((e as Node2D).global_position):
+				inside = true
+				break
+		if inside and not threatened(v):
+			_threat[v] = true
+			var warned := false
+			for r in of_village(v):
+				if r.visible and r.state not in [Molefolk.S.BURROW, Molefolk.S.FALL]:
+					if not warned:
+						r.say(Molefolk.WARN[r.rng.randi_range(0, Molefolk.WARN.size() - 1)])
+						warned = true
+					r.take_cover()
+		elif not inside:
+			_threat.erase(v)
 
 
 ## Player drill contact (see Mine.drill_enemies).
