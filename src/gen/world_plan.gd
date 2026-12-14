@@ -16,7 +16,26 @@ var nodes := {}
 var voids: Array[Rect2i] = []
 
 
-func _init(seed_value: int, legacy: bool) -> void:
+# Keep geometry local to the worker so old and new jobs can overlap.
+var rects: Array
+var chamber_counts: Array
+var spore_y: int
+var shelf_y: int
+var wing_y: int
+var vault_y: int
+var height: int
+
+
+func _init(seed_value: int, version: int) -> void:
+	var legacy := version == MineGenerator.LEGACY
+	var compact := version <= MineGenerator.COMPACT
+	rects = Balance.COMPACT_RECTS if compact else Balance.ZONE_RECTS
+	chamber_counts = Balance.COMPACT_CHAMBERS if compact else Balance.GEN_CHAMBERS
+	spore_y = rects[Balance.Z_SPORE].position.y
+	shelf_y = rects[Balance.Z_SPORE].end.y
+	wing_y = rects[Balance.Z_AQUEDUCT].position.y
+	vault_y = rects[Balance.Z_ENGINE].position.y
+	height = rects[Balance.Z_ENGINE].end.y + 6
 	var r := RandomNumberGenerator.new()
 	r.seed = seed_value ^ 0x776f726c64
 	var shift := 0
@@ -29,29 +48,30 @@ func _init(seed_value: int, legacy: bool) -> void:
 			# An outside fault gives a second way down from the relay. Keep
 			# one gallery on the inner side of the landing for the normal fork.
 			var x := gates[0] if shortcut_side < 0 else gates[1]
-			var top: int = Balance.STRATUM_ROWS[1] + 12
-			scarp = Rect2i(x, top, 2, Balance.STRATUM_ROWS[2] - top)
+			var top: int = spore_y + 12
+			scarp = Rect2i(x, top, 2, shelf_y - top)
 		for k in 2:
 			var side := k * 2 - 1
 			if side != shortcut_side:
 				gates[k] -= side * r.randi_range(0, Balance.GEN_GATE_INSET)
-	divider = Rect2i(Balance.DIVIDER_X0 + shift, Balance.SHELF_Y1,
-		Balance.DIVIDER_X1 - Balance.DIVIDER_X0, Balance.VAULT_Y0 - Balance.SHELF_Y1)
+	divider = Rect2i(Balance.DIVIDER_X0 + shift, wing_y,
+		Balance.DIVIDER_X1 - Balance.DIVIDER_X0, vault_y - wing_y)
 	for z in Balance.ZONE_COUNT:
-		var rect: Rect2i = Balance.ZONE_RECTS[z]
+		var rect: Rect2i = rects[z]
 		if z == Balance.Z_AQUEDUCT:
 			rect.size.x += shift
 		elif z == Balance.Z_CRYSTAL:
 			rect.position.x += shift
 			rect.size.x -= shift
 		zones.append({"id": z, "name": Balance.STRATUM_NAMES[z], "rect": rect, "color": Balance.ZONE_COLORS[z]})
-	voids = [Rect2i(0, 0, Balance.CORE_X0, Balance.SHELF_Y1),
-		Rect2i(Balance.CORE_X1, 0, Balance.MAP_W - Balance.CORE_X1, Balance.SHELF_Y1),
-		Rect2i(Balance.CORE_X0, Balance.STRATUM_ROWS[2], Balance.CORE_X1 - Balance.CORE_X0, Balance.SHELF_Y1 - Balance.STRATUM_ROWS[2])]
+	voids = [Rect2i(0, 0, Balance.CORE_X0, wing_y),
+		Rect2i(Balance.CORE_X1, 0, Balance.MAP_W - Balance.CORE_X1, wing_y),
+		Rect2i(Balance.CORE_X0, shelf_y, Balance.CORE_X1 - Balance.CORE_X0, wing_y - shelf_y)]
 	var y := divider.position.y
 	if family == Family.CROSSINGS:
-		for offset in Balance.GEN_CROSSING_ROWS:
-			var row := Balance.SHELF_Y1 + int(offset) + r.randi_range(-2, 2)
+		var rows := Balance.COMPACT_CROSSINGS if compact else Balance.GEN_CROSSING_ROWS
+		for offset in rows:
+			var row := wing_y + int(offset) + r.randi_range(-2, 2)
 			var reach := r.randi_range(8, 12)
 			crossings.append(Rect2i(divider.position.x - reach, row, divider.size.x + reach * 2, 3))
 			voids.append(Rect2i(divider.position.x, y, divider.size.x, row - y))
@@ -72,7 +92,7 @@ func reserve(space: GenSpace) -> void:
 
 func zone_at(x: int, y: int) -> int:
 	if y < divider.position.y or y >= divider.end.y:
-		return Balance.zone_of(x, y)
+		return Balance.zone_of(x, y, rects)
 	if x < 2 or x >= Balance.MAP_W - 2:
 		return -1
 	if x < divider.position.x:
@@ -145,7 +165,7 @@ func audit(dc: DigCheck, data: Dictionary, reach: PackedFloat32Array, escape: Pa
 	for e in edges:
 		var a: Vector2i = nodes[e.a]
 		var b: Vector2i = nodes[e.b]
-		var bounds := Rect2i(0, 0, g.w, Balance.STRATUM_ROWS[2])
+		var bounds := Rect2i(0, 0, g.w, shelf_y)
 		var exclude := Rect2i()
 		match e.kind:
 			"gate":

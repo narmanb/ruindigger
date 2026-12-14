@@ -2,13 +2,13 @@ class_name LayoutPlanner
 extends RefCounted
 ## High-level mine plan, decided before detailed carving.
 ##
-## Dustworks: the timber shaft is the spine; 3 side chambers (works, sediment
+## Dustworks: the timber shaft is the spine; side chambers (works, sediment
 ##   halls, slumped terraces, the odd fissure) hang off it at platform landings,
 ##   and two of them are linked to each other, making a loop through the shaft.
-## Spore Veins: 3-5 organic chambers (often one monumental cathedral). The
+## Spore Veins: organic chambers (often one monumental cathedral). The
 ##   guaranteed route passes through 2-3 of them; the rest are optional side
 ##   caverns. Consecutive backbone chambers get a second, alternate connection.
-## Forgotten Engine: 2-3 alloy ruins in varied arrangements; one or two sit on
+## Forgotten Engine: alloy ruins in varied arrangements; one or two sit on
 ##   the route, the others are optional (with sentries and aetherite lures).
 ## The planner only chooses footprints and roles; ChamberCarver gives shape and
 ## MineGenerator carves connections and validates the result.
@@ -99,27 +99,28 @@ func plan() -> Array:
 	var chambers: Array = []
 	# Dustworks side chambers along the shaft
 	var s0: Array = []
-	_fill(Balance.Z_DUST, s0, int(Balance.GEN_CHAMBERS[Balance.Z_DUST]), 14, Balance.STRATUM_ROWS[1] - 10)
+	_fill(Balance.Z_DUST, s0, int(gen.world.chamber_counts[Balance.Z_DUST]), 14, gen.world.spore_y - 10)
 	# Spore Veins: maybe a cathedral first (it needs the most room)
 	var s1: Array = []
-	var s1_lo: int = Balance.STRATUM_ROWS[1] + 12
-	var s1_hi: int = Balance.STRATUM_ROWS[2] - 8     # keep clear of the shelf landings
+	var s1_lo: int = gen.world.spore_y + 12
+	var s1_hi: int = gen.world.shelf_y - 8     # keep clear of the shelf landings
 	if rng.randf() < Balance.GEN_CATHEDRAL_CHANCE:
 		var cat := _try("cathedral", Balance.Z_SPORE, s1_lo, s1_hi)
 		if not cat.is_empty():
 			s1.append(cat)
-	_fill(Balance.Z_SPORE, s1, rng.randi_range(3, 4) + (1 if s1.is_empty() else 0), s1_lo, s1_hi)
+	var count: int = gen.world.chamber_counts[Balance.Z_SPORE]
+	_fill(Balance.Z_SPORE, s1, rng.randi_range(count - 1, count) + (1 if s1.is_empty() else 0), s1_lo, s1_hi)
 	# the wings: each has its own mix of shapes, below its entrance station
 	var wings: Dictionary = {}
 	for z in [Balance.Z_AQUEDUCT, Balance.Z_CRYSTAL]:
 		var list: Array = []
-		var w_lo: int = Balance.SHELF_Y1 + 12
-		var w_hi: int = Balance.VAULT_Y0 - 3
+		var w_lo: int = gen.world.wing_y + 12
+		var w_hi: int = gen.world.vault_y - 3
 		if z == Balance.Z_CRYSTAL and rng.randf() < Balance.GEN_CATHEDRAL_CHANCE:
 			var cc := _try("cathedral", z, w_lo, w_hi)
 			if not cc.is_empty():
 				list.append(cc)
-		_fill(z, list, int(Balance.GEN_CHAMBERS[z]), w_lo, w_hi)
+		_fill(z, list, int(gen.world.chamber_counts[z]), w_lo, w_hi)
 		list.sort_custom(_by_depth)
 		for i in list.size():
 			list[i]["backbone"] = i == 0 or (i == list.size() - 1 and rng.randf() < 0.6)
@@ -129,11 +130,11 @@ func plan() -> Array:
 	var variants := ["hall", "twin", "stacked"]
 	variants = [variants[rng.randi_range(0, 2)], variants[rng.randi_range(0, 2)], "hall"]
 	var tries := 0
-	var want2: int = rng.randi_range(2, int(Balance.GEN_CHAMBERS[Balance.Z_ENGINE]))
+	var want2: int = rng.randi_range(2, int(gen.world.chamber_counts[Balance.Z_ENGINE]))
 	while s2.size() < want2 and tries < 14:
 		var v: String = variants[mini(s2.size(), 2)] if tries < 8 else "hall"
 		tries += 1
-		var c2 := _try("ruin", Balance.Z_ENGINE, Balance.VAULT_Y0 + 3, gen.H - 7, v)
+		var c2 := _try("ruin", Balance.Z_ENGINE, gen.world.vault_y + 3, gen.H - 7, v)
 		if not c2.is_empty():
 			s2.append(c2)
 	# roles: backbone chambers in the Spore Veins, spread across the band

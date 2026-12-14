@@ -7,6 +7,10 @@ var panel: PanelContainer
 var map_view: Minimap
 var resume_btn: Button
 var is_open := false
+var jump_btn: Button
+var jump_panel: PanelContainer
+var jump_back: Button
+var jump_note: Label
 
 
 func _ready() -> void:
@@ -46,7 +50,12 @@ func _ready() -> void:
 			Game.retry_works()))
 	else:
 		v.add_child(UIKit.button("CARGO MANIFEST", func() -> void: mine.hud.cargo_screen.open()))
+	if not mine.AreaJump.destinations(mine).is_empty():
+		jump_btn = UIKit.button("JUMP TO AREA", _show_jump)
+		v.add_child(jump_btn)
+		_build_jump_panel(hb)
 	if Perf.active:
+		v.add_theme_constant_override("separation", 4)
 		var pb := UIKit.button("COPY PERFORMANCE REPORT", func() -> void: pass)
 		pb.pressed.connect(func() -> void:
 			pb.text = "COPIED - PASTE IT ANYWHERE" if Perf.copy_report() else "TOO SOON - PLAY A LITTLE FIRST"
@@ -70,7 +79,54 @@ func _ready() -> void:
 	mv.add_child(map_view)
 
 
+func _build_jump_panel(layout: HBoxContainer) -> void:
+	jump_panel = PanelContainer.new()
+	jump_panel.hide()
+	layout.add_child(jump_panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 5)
+	jump_panel.add_child(v)
+	v.add_child(UIKit.header("JUMP TO AREA"))
+	v.add_child(UIKit.Scanline.new())
+	var choices: Dictionary = mine.AreaJump.destinations(mine)
+	for z in choices:
+		var button := UIKit.button(choices[z], _jump.bind(z), 206)
+		button.add_theme_color_override("font_color", Balance.ZONE_COLORS[z])
+		v.add_child(button)
+	jump_note = UIKit.label("", 9, UIKit.MUTED)
+	v.add_child(jump_note)
+	jump_back = UIKit.button("BACK", _hide_jump)
+	v.add_child(jump_back)
+
+
+func _show_jump() -> void:
+	panel.hide()
+	jump_panel.show()
+	jump_note.text = "PLAYTEST   /   CURRENT RUN" if not mine.descent else "PLAYTEST   /   CURRENT RUN\nAncient Descent leads to the\nFirst Civilization. One way."
+	jump_back.grab_focus()
+
+
+func _hide_jump() -> void:
+	jump_panel.hide()
+	panel.show()
+	jump_btn.grab_focus()
+
+
+func _jump(zone: int) -> void:
+	if not mine.jump_to_area(zone):
+		jump_note.text = "No safe landing here.\nTry another area."
+		return
+	close()
+	if zone == Balance.Z_FIRST and mine.stage == "mine":
+		mine.toast("Use DESCEND to enter the First Civilization")
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if is_open and jump_panel and jump_panel.visible:
+		if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
+			_hide_jump()
+			get_viewport().set_input_as_handled()
+		return
 	if mine.descent_prompt and mine.descent_prompt.is_open:
 		return   # the one-way warning owns input while it is up
 	if mine.hud.cargo_screen.is_open:
@@ -133,6 +189,8 @@ func open() -> void:
 
 
 func close() -> void:
+	if jump_panel and jump_panel.visible:
+		_hide_jump()
 	is_open = false
 	root.visible = false
 	get_tree().paused = false

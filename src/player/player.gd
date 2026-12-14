@@ -448,6 +448,28 @@ func _start_platform_drop() -> void:
 	velocity.y = maxf(velocity.y, Balance.PLATFORM_DROP_SPEED)
 
 
+## Cancel motion from the old location, including any one-way collision
+## exceptions. Hull, heat, drill cooldown and equipment belong to the run.
+func relocate(feet: Vector2i) -> void:
+	_update_platform_drop(_platform_drop_time)
+	global_position = Vector2(feet.x * C + C * 0.5, (feet.y + 1) * C - HALF.y - safe_margin)
+	reset_physics_interpolation()
+	velocity = Vector2.ZERO
+	water_drift = Vector2.ZERO
+	fall_peak = 0.0
+	coyote = 0.0
+	buffer = 0.0
+	wall_lock = 0.0
+	_diag_push = 0.0
+	on_ladder = false
+	ladder_regrab_blocked = false
+	jumping = false
+	was_on_floor = true
+	drilling = false
+	drill_blocked = false
+	targets.clear()
+
+
 func _update_platform_drop(delta: float) -> void:
 	if _platform_drop_time <= 0.0:
 		return

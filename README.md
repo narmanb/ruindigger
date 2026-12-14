@@ -69,6 +69,7 @@ for the optional pressure lock, replay seeds and validation commands.
 * **Sediment** breaks in a few ticks and **basalt** takes several times longer.
   **Ruin alloy** needs the Mk.IV drill and is immune to blasts. **Bedrock** is
   permanent. A **cracked wall** is weak rock hiding a secret.
+* **Playtest travel** is available in debug contract builds. Pause and choose **Jump to Area**. Choose a mine zone to move within the current dive. **Ancient Descent** places you at the lift. Use **Descend** and confirm to continue one way into the First Civilization. Once there, Jump to Area only returns to its entrance. Zone visits count normally, including discovery, orders and depth records.
 * **Cargo manifest:** tap CARGO below the depth panel, press I, or open it from Pause. Inspect ore quantities, prices, relic status and the exact amount you would bank by extracting. The mine pauses; use the large scrollbar or D-pad to inspect the full list.
 * **Zone keepsakes:** each zone hides a small glowing souvenir with its own name and story. Use TAKE to recover it. Keepsakes use a separate five-slot pouch and appear in the manifest. Their bonus is banked only when you extract; death and abandonment lose them.
 * **Ore** glows. Breaking a seam spills chunks, which fly to you while you have
@@ -149,14 +150,15 @@ missing result line. Use `GODOT=/path/to/godot`, `TEST_TIMEOUT=<s>` and
 | `gen` | 60 seeds, contracts rotating: dig-first guarantee via `DigCheck` (relic door reachable and the way back within the fairness budgets, both wing gates reachable, zero softlock traps), the Dustworks shaft walkable without digging, the bedrock shelf unbreakable except at its two gates, nothing placed in the bedrock between zones, every lift on a solid protected floor, the two wings measurably different, open standing spawn, no sealed pockets, protected alloy relic shell, crawlers never in rock and under the cap, no ore in protected cells, generated water at rest, no basalt starting unsupported, full-grid determinism, zero repair fallbacks; plus the v2 structure checks (no footprint overlaps, ≥4 archetypes, branches and loops, landmarks off the route, a contained Spore Veins water body, ore budget, no gas by the route, no crawler near spawn) |
 | `game` | live mine: player lands safely; drilling down removes the floor and the player drops into the hole; ore collected; the same cell never pays twice; collision rebuilt; blasts spare alloy and bedrock but clear sediment; rubble is telegraphed and never lands inside the player; the gas warning comes before the cloud and a blast ignites it; crawler investigates noise, chases on sight, never enters rock, loses interest, is stunned by rubble; sentry warns, fires, goes dormant, dies when its power module dies; upward drilling reaches the ceiling; the drill kills a crawler within a second, with at most one bite taken; cutting a boulder's neck drops it onto a crawler; a broken dam floods; a breached floodgate drains and the route survives with no new traps; a Rubble Ladder fills a shaft to the ceiling, builds partially when energy is short and costs nothing where a ladder already stands; the full-screen map pauses, clamps zoom and pan; camera zoom follows the setting; the player swims; extraction banks credits; a new run starts clean; death banks nothing; 900-frame random-input soak |
 | `stress` | practice and saves, load paths and warnings, bolts, boulders, ore, erosion, blasts, ladder and enemy hits, bounded bursts and post-collapse escape in all three V4 layouts |
-| `world` | V4 plan bounds, existing save compatibility, V2 fingerprints, both directions of each link, spring breaches and real player movement |
+| `world` | Expanded plan bounds, existing save compatibility, V2 and V4 fingerprints, both directions of each link, spring breaches and real player movement |
+| `area_jump` | Debug travel with focus and pointer input, live landing checks, dive continuity, blocked arrivals, one-way descent and mission isolation |
 | `loading`, `quit_loading` | worker parity, stale stage rejection and shutdown during generation |
 | `works` | Generated proofs, both exact loads, wrong settings, real movement and touch controls, retries, pressure plates, extraction and save reload |
 | `eco` | Terrain edits, staggered pathfinding, replay, wildlife encounters, alarms and kill credit |
 | `city` | City plans and room placement, backup paths after ladder loss, player-controlled journeys through the plant to extraction, levers, finds and sealed caches |
 | `deep`, `fun`, `lava`, `physics` | deep stage, missions, modifiers and environmental simulation |
 
-See [Generation V4](docs/generation-v4.md) for current checks and the seed atlas.
+See [larger zones](docs/larger-zones-playtest.md) for the current validation report and [Generation V4](docs/generation-v4.md) for the original seed atlas.
 
 Earlier local checks (2026-11-11, Linux, Godot 4.6.3, headless), platform and
 ladder fixes: `terrain 32/32, physics 49/49, save 15/15, ui 71/71,
@@ -248,8 +250,11 @@ arrays, and serialises to JSON. `TerrainView` derives everything else from it:
   `CanvasModulate` darkness, so they read as light sources. Real `PointLight2D`s
   are used sparingly: the headlamp, lamps, lifts, the relic and explosions.
 
-**Generation** uses [World Generation V4](docs/generation-v4.md) for new main
-mines. `WorldPlan` owns the region bounds and navigation graph. `Geology`
+**Generation** uses the [V4 generator](docs/generation-v4.md) with
+[V5 dimensions](docs/larger-zones-playtest.md) for new main mines. The five
+zones now occupy 28,960 cells in a 128 × 336 grid. V2 and V4 remain available
+for exact seed replays with their original 128 × 236 geometry. Specify
+`generation_version` in the contract or pass `version=4` to the generation tools. `WorldPlan` owns the region bounds and navigation graph. `Geology`
 samples fields for rock, caverns, ore, ceilings and groundwater. Both are
 seeded before carving. The room planner reserves space before building the
 route. Later landmarks and tunnels keep clear of supports and sealed walls.

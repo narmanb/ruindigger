@@ -1,6 +1,6 @@
 class_name MineGenerator
 extends RefCounted
-## Seeded mine generation (V4 with V2 replay). ORDER MATTERS (see README "Generation"):
+## Seeded mine generation (V5 expansion of V4 with V2/V4 replay). ORDER MATTERS (see README "Generation"):
 ##  1 strata-specific base rock      2 light background caves + worm tunnels
 ##  3 anchors claim footprints: lift room, timber shaft, relay, relic chamber
 ##  4 LayoutPlanner chooses chambers + roles; ChamberCarver gives them shape;
@@ -27,7 +27,8 @@ var no_feature: Dictionary = {}   # cells where ore/gas/loose must not appear
 var repairs := 0
 var no_repair := false
 const LEGACY := 2
-const VERSION := 4
+const COMPACT := 4
+const VERSION := 5
 var world: WorldPlan
 var geo: Geology
 var space: GenSpace
@@ -48,12 +49,13 @@ var plug_cells: Array[Vector2i] = []
 
 
 func generate(seed_value: int, contract_in: Dictionary = {}, version: int = VERSION) -> Dictionary:
-	if version not in [LEGACY, VERSION]:
+	if version not in [LEGACY, COMPACT, VERSION]:
 		return {}
 	rng.seed = seed_value
 	contract = contract_in if not contract_in.is_empty() else Balance.CONTRACTS[0]
 	W = Balance.MAP_W
-	H = Balance.MAP_H
+	world = WorldPlan.new(seed_value, version)
+	H = world.height
 	g = TerrainGrid.new(W, H)
 	data = {"seed": seed_value, "entities": [], "grid": g, "route": [], "version": version, "landmarks": [], "water_features": []}
 	var cseed: int = hash(str(contract.get("id", "survey")))
@@ -64,11 +66,10 @@ func generate(seed_value: int, contract_in: Dictionary = {}, version: int = VERS
 	enc_rng.seed = seed_value ^ 0x20636e65 ^ cseed
 	route_rng.seed = seed_value ^ 0x74756f72
 	space = GenSpace.new(W, H)
-	world = WorldPlan.new(seed_value, version == LEGACY)
 	world.reserve(space)
 	data["zones"] = world.zones
 	_trace("plan")
-	if version == VERSION:
+	if version >= COMPACT:
 		geo = Geology.new(seed_value, world)
 	carver = ChamberCarver.new(self, topo)
 	_trace("start")
@@ -119,7 +120,7 @@ func generate(seed_value: int, contract_in: Dictionary = {}, version: int = VERS
 	_ensure_water_encounter()
 	_settle_water()
 	_trace("_settle_water()")
-	StructureLayout.clean(g, data["entities"])
+	StructureLayout.clean(g, data["entities"], data.version > COMPACT)
 	if geo:
 		_plug_handholds()
 	_stabilize_basalt()
@@ -163,10 +164,10 @@ func _base_fill(seed_value: int) -> void:
 				continue
 			# wavy boundaries where two zones meet top-to-bottom
 			if s <= Balance.Z_SPORE:
-				s = Balance.Z_SPORE if y >= Balance.STRATUM_ROWS[1] + int(round(2.5 * sin(x * 0.19 + phase + 1.0))) else Balance.Z_DUST
-			elif y >= Balance.VAULT_Y0 + int(round(2.0 * sin(x * 0.17 + phase + 2.0))):
+				s = Balance.Z_SPORE if y >= world.spore_y + int(round(2.5 * sin(x * 0.19 + phase + 1.0))) else Balance.Z_DUST
+			elif y >= world.vault_y + int(round(2.0 * sin(x * 0.17 + phase + 2.0))):
 				s = Balance.Z_ENGINE
-			elif y < Balance.VAULT_Y0:
+			elif y < world.vault_y:
 				s = Balance.Z_AQUEDUCT if x < world.divider.get_center().x else Balance.Z_CRYSTAL
 			else:
 				s = Balance.Z_AQUEDUCT if x < world.divider.get_center().x else Balance.Z_CRYSTAL
@@ -197,11 +198,11 @@ func _base_fill(seed_value: int) -> void:
 
 ## Tile set shown on bedrock outside the zones: whatever lies next to it.
 func _void_stratum(x: int, y: int) -> int:
-	if y >= Balance.VAULT_Y0:
+	if y >= world.vault_y:
 		return Balance.Z_ENGINE
-	if y >= Balance.SHELF_Y1:
+	if y >= world.wing_y:
 		return Balance.Z_AQUEDUCT if x < world.divider.get_center().x else Balance.Z_CRYSTAL
-	return Balance.Z_SPORE if y >= Balance.STRATUM_ROWS[1] else Balance.Z_DUST
+	return Balance.Z_SPORE if y >= world.spore_y else Balance.Z_DUST
 
 
 func _caves(seed_value: int) -> void:
@@ -310,7 +311,7 @@ func _zone_cell(r: RandomNumberGenerator, z: int, mx: int, top: int, bot: int, m
 
 func _worm_tunnels() -> void:
 	# wandering burrows: a few in the core, one in each wing
-	var core := Rect2i(Balance.CORE_X0, 14, Balance.CORE_X1 - Balance.CORE_X0, Balance.STRATUM_ROWS[2] - 18)
+	var core := Rect2i(Balance.CORE_X0, 14, Balance.CORE_X1 - Balance.CORE_X0, world.shelf_y - 18)
 	for i in rng.randi_range(2, 4):
 		_worm(core)
 	for z in [Balance.Z_AQUEDUCT, Balance.Z_CRYSTAL]:
@@ -376,7 +377,7 @@ func _shaft() -> void:
 	# Old timber shaft: 3 wide, ladder on the east column; room exits get landings.
 	var sx := 39 + Balance.CORE_X0
 	var top := 10
-	var bottom := Balance.STRATUM_ROWS[1] - 8
+	var bottom := world.spore_y - 8
 	for y in range(top, bottom + 1):
 		for x in range(sx - 1, sx + 2):
 			g.put(x, y, Cell.AIR)
@@ -410,7 +411,7 @@ func _shaft() -> void:
 
 
 func _relay_station() -> void:
-	var y_floor := Balance.STRATUM_ROWS[1] + 8
+	var y_floor := world.spore_y + 8
 	var left := rng.randf() < 0.5
 	var x0 := Balance.CORE_X0 + 6 + rng.randi_range(0, 6) if left else Balance.CORE_X1 - 22 - rng.randi_range(0, 6)
 	data["relay"] = _station(x0, y_floor, "relay")
@@ -444,8 +445,8 @@ func _station(x0: int, y_floor: int, id: String) -> Vector2i:
 ## landing in the Spore Veins down to a lift station at the top of a wing.
 func _shelf_gates() -> void:
 	var gates: Array = []
-	var top_y: int = Balance.STRATUM_ROWS[2] - 1          # feet row of the landing above
-	var station_floor: int = Balance.SHELF_Y1 + 6          # feet row of the station below
+	var top_y: int = world.shelf_y - 1          # feet row of the landing above
+	var station_floor: int = world.wing_y + 6          # feet row of the station below
 	for side in [-1, 1]:
 		var gx: int = world.gates[gates.size()]
 		# landing alcove in the Spore Veins
@@ -472,7 +473,7 @@ func _shelf_gates() -> void:
 				no_feature[Vector2i(x, y)] = true
 			g.put(gx, y, Cell.LADDER)
 		space.claim(Rect2i(lx0 - 1, top_y - 4, 11, 6), "anchor", "gate_landing")
-		space.claim(Rect2i(gx - 1, Balance.STRATUM_ROWS[2], 4, Balance.SHELF_Y1 - Balance.STRATUM_ROWS[2]), "gate", "gate_shaft")
+		space.claim(Rect2i(gx - 1, world.shelf_y, 4, world.wing_y - world.shelf_y), "gate", "gate_shaft")
 		var top := Vector2i(gx + (3 if side < 0 else -2), top_y)
 		var bottom := Vector2i(lift.x + (5 if side < 0 else -5), station_floor)
 		gates.append({"side": side, "x": gx, "top": top, "bottom": bottom, "lift": lift, "zone": Balance.Z_AQUEDUCT if side < 0 else Balance.Z_CRYSTAL})
@@ -589,7 +590,7 @@ func _place_landmark(rw: int, rh: int, y_lo: int, y_hi: int, margin: int, x_lo: 
 
 
 func _lm_grotto() -> void:
-	var r := _place_landmark(16, 9, 26, Balance.STRATUM_ROWS[1] - 8, 2)
+	var r := _place_landmark(16, 9, 26, world.spore_y - 8, 2)
 	if r.size.x == 0:
 		return
 	space.claim(r, "landmark", "grotto")
@@ -612,7 +613,7 @@ func _lm_grotto() -> void:
 
 
 func _lm_vault() -> void:
-	var r := _place_landmark(11, 7, Balance.STRATUM_ROWS[1] + 14, Balance.STRATUM_ROWS[2] - 10, 2)
+	var r := _place_landmark(11, 7, world.spore_y + 14, world.shelf_y - 10, 2)
 	if r.size.x == 0:
 		return
 	space.claim(r, "landmark", "vault")
@@ -708,10 +709,10 @@ func _route() -> void:
 			match approach:
 				"maintenance_shaft":
 					var sx := clampi(outside.x + side * 2, 4, W - 6)
-					tail = [Vector2i(sx, Balance.VAULT_Y0 + 2), Vector2i(sx, outside.y), outside]
+					tail = [Vector2i(sx, world.vault_y + 2), Vector2i(sx, outside.y), outside]
 				"gallery":
 					var gx := clampi(outside.x + side * route_rng.randi_range(10, 16), 4, W - 6)
-					tail = [Vector2i(gx, Balance.VAULT_Y0 + 2), Vector2i(gx, outside.y), outside]
+					tail = [Vector2i(gx, world.vault_y + 2), Vector2i(gx, outside.y), outside]
 		var tail_start: int = data["route"].size()
 		# the lined approach is an authored ruin structure: alloy walls cannot be
 		# cut into steps, so it is built with plank scaffolds and is never plugged
@@ -725,7 +726,7 @@ func _route() -> void:
 			var lined := 0
 			var from_k := tail_start
 			for k in range(tail_start, data["route"].size()):
-				if (data["route"][k] as Vector2i).y < Balance.VAULT_Y0 + 2:
+				if (data["route"][k] as Vector2i).y < world.vault_y + 2:
 					from_k = k + 1
 			for k in range(from_k, data["route"].size()):
 				var rc: Vector2i = data["route"][k]
@@ -745,21 +746,27 @@ func _route() -> void:
 ## Only the planned three-row openings interrupt the divider. Join both
 ## mouths to their own wing before laying the walkable bridge deck.
 func _connect_plan(relay_entry: Vector2i) -> void:
-	# An eroded cavern can undercut the entire station floor. Give each
-	# station a short ladder over its inside edge down to the first gallery.
-	# Stop above the chamber band, leaving the rest of the climb to the drill.
+	# Guaranteed return from the first gallery even where erosion cuts
+	# under the station floor. The taller mine uses two jump-through steps
+	# at normal jump spacing. Keep the authored ladder through the shelf.
 	for gate in data.gates:
 		var lift: Vector2i = gate.lift
 		var x0 := lift.x + (7 if gate.side < 0 else -9)
 		var rail := x0 if gate.side < 0 else x0 + 1
-		var base := Balance.SHELF_Y1 + 12
+		var base := world.wing_y + 12
 		space.claim(Rect2i(x0, lift.y - 2, 2, base - lift.y + 2), "anchor", "return_rung")
 		for x in range(x0, x0 + 2):
 			for y in range(lift.y - 2, base):
 				_carve_cell(x, y)
 				g.set_flag(x, y, Cell.F_NO_RUBBLE)
-				if x == rail and y >= lift.y:
+				if data.version <= COMPACT and x == rail and y >= lift.y:
 					g.put(x, y, Cell.LADDER)
+		if data.version > COMPACT:
+			for y in range(lift.y + 1, base, RouteCheck.JUMP_CELLS):
+				for x in range(x0, x0 + 2):
+					g.put(x, y, Cell.PLATFORM)
+					g.set_flag(x, y, Cell.F_PROTECTED)
+				_trim_landing(x0, y)
 	for cut in world.crossings:
 		var feet := cut.end.y - 1
 		for x in range(cut.position.x, cut.end.x):
@@ -1044,6 +1051,16 @@ func _plug_handholds() -> void:
 	for c in plug_cells:
 		if g.get_mat(c.x, c.y) != Cell.CRACKED:
 			continue
+		if data.version > COMPACT and g.get_mat(c.x, c.y + 1) == Cell.CRACKED:
+			# A narrow seam can have open air on BOTH sides. There is no
+			# adjacent rock for a mining step and no headroom to build a
+			# ladder inside the seam. Anchor a handhold to its dry flank.
+			if g.get_mat(c.x - 1, c.y) == Cell.AIR and g.get_mat(c.x + 1, c.y) == Cell.AIR:
+				for dx in [-1, 1]:
+					if _side_handhold(c, dx):
+						count += 1
+						break
+			continue
 		var clear := true
 		for k in range(1, Balance.GEN_LADDER_MIN_RUN + 1):
 			var p := c + Vector2i(0, k)
@@ -1052,11 +1069,42 @@ func _plug_handholds() -> void:
 				break
 		if not clear:
 			continue
+		# Where the seam protrudes into a cavern, hanging directly
+		# beneath it leaves the last rung below both open sides. Offset
+		# that same ladder to meet the lip under the adjacent ceiling.
+		if data.version > COMPACT and g.get_mat(c.x - 1, c.y) == Cell.AIR and g.get_mat(c.x + 1, c.y) == Cell.AIR:
+			if _hang_from(c.x - 1, c.y) or _hang_from(c.x + 1, c.y):
+				count += 1
+				continue
 		for k in range(1, Balance.GEN_LADDER_MIN_RUN + 1):
 			g.put(c.x, c.y + k, Cell.LADDER)
 			g.set_flag(c.x, c.y + k, Cell.F_NO_RUBBLE)
 		count += 1
 	data["plug_handholds"] = count
+
+
+func _side_handhold(c: Vector2i, dx: int) -> bool:
+	# Look for a staggered ceiling with a two-cell gap on its low
+	# side. A taller opening leaves room for the player's own ladder.
+	var x := c.x + dx
+	var opposite := c.x - dx
+	var upper := c.y - 1
+	if not g.is_solid(opposite, upper) or g.get_mat(opposite, c.y + 1) != Cell.AIR:
+		return false
+	return _hang_from(x, upper)
+
+
+func _hang_from(x: int, upper: int) -> bool:
+	if not g.is_solid(x, upper - 1):
+		return false
+	for row in range(upper, upper + Balance.GEN_LADDER_MIN_RUN):
+		var p := Vector2i(x, row)
+		if g.get_mat(x, row) != Cell.AIR or g.get_water(x, row) or sealed.has(p) or g.has_flag(x, row, Cell.F_PROTECTED):
+			return false
+	for row in range(upper, upper + Balance.GEN_LADDER_MIN_RUN):
+		g.put(x, row, Cell.LADDER)
+		g.set_flag(x, row, Cell.F_NO_RUBBLE)
+	return true
 
 
 ## Now and then a corridor is left blocked by a short cracked wall the player
@@ -1684,6 +1732,9 @@ func _hanging_boulders() -> void:
 				for xx in range(x - 2, x + 3):
 					if g.is_solid(xx, yy) or reserved.has(Vector2i(xx, yy)) or no_feature.has(Vector2i(xx, yy)) or (g.in_bounds(xx, yy) and pmask[yy * W + xx] == 1):
 						ok = false
+						break
+				if not ok:
+					break
 			if not ok:
 				continue
 			if g.get_mat(x, y) != Cell.SOFT:
@@ -2034,7 +2085,7 @@ func _stabilize_basalt() -> void:
 	var fixed := 0
 	for y in range(2, H - 6):
 		for x in range(2, W - 2):
-			if g.get_mat(x, y) == Cell.HARD and not g.is_solid(x, y + 1):
+			if g.mat[y * W + x] == Cell.HARD and not Cell.is_solid(g.mat[(y + 1) * W + x]):
 				var mass := Boulders.unsupported_mass(g, Vector2i(x, y))
 				for c in mass:
 					g.put(c.x, c.y, Cell.SOFT, g.get_ore(c.x, c.y))
@@ -2103,7 +2154,7 @@ func _ore() -> void:
 					g.ore[g.idx(c.x, c.y)] = kind
 			data["ore_structures"]["faults"] += 1
 	# fossil band: one sedimentary horizon in the Dustworks
-	var by := ore_rng.randi_range(22, Balance.STRATUM_ROWS[1] - 12)
+	var by := ore_rng.randi_range(22, world.spore_y - 12)
 	for x in range(Balance.CORE_X0 + 1, Balance.CORE_X1 - 1):
 		var y := by - roundi(geo.fold[by * W + x]) if geo else by + int(round(sin(x * 0.2) * 1.5))
 		if _ore_ok(x, y) and ore_rng.randf() < 0.09:
@@ -2331,21 +2382,22 @@ func _seal_slivers() -> void:
 	var sealed_n := 0
 	for y in range(2, H - 2):
 		for x in range(1, W - 1):
-			var m := g.get_mat(x, y)
-			if not (m == Cell.SOFT or m == Cell.HARD or m == Cell.LOOSE or m == Cell.CRACKED) or g.has_flag(x, y, Cell.F_PROTECTED):
+			# The scan excludes the borders. Read adjacent cells directly,
+			# including any sliver sealed earlier on this same row.
+			var i := y * W + x
+			var m := g.mat[i]
+			if not (m == Cell.SOFT or m == Cell.HARD or m == Cell.LOOSE or m == Cell.CRACKED) or g.flags[i] & Cell.F_PROTECTED:
 				continue
-			if _unbreakable(x - 1, y) and _unbreakable(x + 1, y):
-				var alloy := g.get_mat(x - 1, y) == Cell.ALLOY or g.get_mat(x + 1, y) == Cell.ALLOY
+			if _unbreakable(i - 1) and _unbreakable(i + 1):
+				var alloy := g.mat[i - 1] == Cell.ALLOY or g.mat[i + 1] == Cell.ALLOY
 				g.put(x, y, Cell.ALLOY if alloy else Cell.BEDROCK)
 				sealed_n += 1
 	data["slivers_sealed"] = sealed_n
 
 
-func _unbreakable(x: int, y: int) -> bool:
-	if not g.in_bounds(x, y):
-		return true
-	var m := g.get_mat(x, y)
-	return m == Cell.ALLOY or m == Cell.BEDROCK or (Cell.is_solid(m) and g.has_flag(x, y, Cell.F_PROTECTED))
+func _unbreakable(i: int) -> bool:
+	var m := g.mat[i]
+	return m == Cell.ALLOY or m == Cell.BEDROCK or (g.flags[i] & Cell.F_PROTECTED and Cell.is_solid(m))
 
 
 ## The Ancient Descent Platform: an older machine sealed in the rock of the
@@ -2452,7 +2504,7 @@ func _dig_valid() -> bool:
 	# seal any that turn up; re-audit, since sealing changes the terrain
 	for round in 3:
 		if round > 0:
-			StructureLayout.clean(g, data["entities"])
+			StructureLayout.clean(g, data["entities"], data.version > COMPACT)
 		dc = DigCheck.new(g, door_open_cells())
 		dc.allow_ladder = true
 		escape = dc.escape_set(data["lift"], 1, geo != null)
@@ -2483,7 +2535,8 @@ func _dig_valid() -> bool:
 	var find_cells: Array = []
 	for f in data["finds"]:
 		find_cells.append(f["cell"])
-	data["run_relics"] = ZoneFinds.relics(g, from_spawn, escape, int(data["seed"]), Balance.RUN_RELICS_MAIN, data["entities"], find_cells, true)
+	var pair_sites := Balance.RUN_RELICS_MAIN if data.version > COMPACT else 1
+	data["run_relics"] = ZoneFinds.relics(g, from_spawn, escape, int(data["seed"]), Balance.RUN_RELICS_MAIN, data["entities"], find_cells, pair_sites)
 	if geo and not world.audit(dc, data, from_spawn, escape):
 		return false
 	return gates_ok and data["dig_down_s"] >= 0.0 and data["dig_down_s"] <= Balance.FAIR_DIG_BUDGET_DOWN \

@@ -1,6 +1,6 @@
 extends Node
 ## Screenshot harness (needs a display, e.g. xvfb-run):
-## godot --path . res://tests/shot.tscn -- screen=mine seed=7 frames=90 out=/tmp/a.png [drill_down=1] [teleport=x,y]
+## godot --path . res://tests/shot.tscn -- screen=mine seed=7 frames=90 out=/tmp/a.png [drill_down=1] [teleport=x,y] [pause jump] [area=0..5]
 
 var args := {}
 var frame := 0
@@ -206,6 +206,11 @@ func _process(_d: float) -> void:
 			dp.heat = 0.0
 		elif frame >= int(args["diagdemo"]):
 			dp.input_override = {"drill_diag": true}
+	if frame == 20 and args.has("area") and mine.get("pause_menu") != null:
+		mine.pause_menu.open()
+		mine.pause_menu.jump_btn.pressed.emit()
+		mine.pause_menu._jump(int(args.area))
+		print("Area arrival ", mine.presented_zone, " at ", mine.player.feet_cell())
 	if frame == 20 and mine and mine.get("player") != null and args.has("teleport"):
 		var p: PackedStringArray = args["teleport"].split(",")
 		mine.player.global_position = Vector2(float(p[0]) * 16 + 8, float(p[1]) * 16)
@@ -595,6 +600,8 @@ func _process(_d: float) -> void:
 			cp.ready.connect(func() -> void: cp.show_tab(String(args["tab"])))
 	if mine and args.has("pause") and frame == target - 5 and mine.get("pause_menu") != null:
 		mine.pause_menu.open()
+		if args.has("jump") and mine.pause_menu.jump_btn:
+			mine.pause_menu.jump_btn.pressed.emit()
 	if mine and args.has("panel") and frame == 30 and mine.has_method("_upgrade_panel"):
 		Progress.credits = 400
 		mine._open_panel(mine.call("_" + args["panel"] + "_panel"))

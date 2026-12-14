@@ -634,12 +634,12 @@ const POWER_MODULE_HP := 14.0
 #   | 3 Drowned Aqueducts  ||  4 Crystal Hollows  |
 #   +----------- 2 Forgotten Engine (vault) ------+
 const MAP_W := 128
-const MAP_H := 236
+const MAP_H := 336
 const CORE_X0 := 28                 # central column spans CORE_X0 .. CORE_X1-1
 const CORE_X1 := 100
-const STRATUM_ROWS := [2, 72, 142]  # Dustworks top, Spore Veins top, shelf top
-const SHELF_Y1 := 150               # shelf rows STRATUM_ROWS[2] .. SHELF_Y1-1
-const VAULT_Y0 := 206               # wings span SHELF_Y1 .. VAULT_Y0-1
+const STRATUM_ROWS := [2, 102, 202]  # Dustworks top, Spore Veins top, shelf top
+const SHELF_Y1 := 210               # shelf rows STRATUM_ROWS[2] .. SHELF_Y1-1
+const VAULT_Y0 := 290               # wings span SHELF_Y1 .. VAULT_Y0-1
 const DIVIDER_X0 := 62              # bedrock wall between the wings
 const DIVIDER_X1 := 66
 # zone id == stratum id stored in the grid (tiles, light, music, generation)
@@ -737,6 +737,14 @@ const DESCENT_ROOM_SMALL := Vector2i(9, 6)   # used when the vault is crowded
 const DESCENT_APPROACH := 14            # cells of approach corridor carved from its door
 const DESCENT_TRIES := 2500             # placement attempts per room size (cheap rejection sampling)
 const ZONE_RECTS := [
+	Rect2i(CORE_X0, STRATUM_ROWS[0], CORE_X1 - CORE_X0, STRATUM_ROWS[1] - STRATUM_ROWS[0]),
+	Rect2i(CORE_X0, STRATUM_ROWS[1], CORE_X1 - CORE_X0, STRATUM_ROWS[2] - STRATUM_ROWS[1]),
+	Rect2i(2, VAULT_Y0, MAP_W - 4, MAP_H - 6 - VAULT_Y0),
+	Rect2i(2, SHELF_Y1, DIVIDER_X0 - 2, VAULT_Y0 - SHELF_Y1),
+	Rect2i(DIVIDER_X1, SHELF_Y1, MAP_W - 2 - DIVIDER_X1, VAULT_Y0 - SHELF_Y1),
+]
+# Seed replays through V4 retain their original spatial and chamber budgets.
+const COMPACT_RECTS := [
 	Rect2i(28, 2, 72, 70),      # Dustworks
 	Rect2i(28, 72, 72, 70),     # Spore Veins
 	Rect2i(2, 206, 124, 24),    # Forgotten Engine vault
@@ -744,6 +752,7 @@ const ZONE_RECTS := [
 	Rect2i(66, 150, 60, 56),    # Crystal Hollows (right wing)
 ]
 const METERS_PER_CELL := 2.0
+const JUMP_STATION_RADIUS := 5   # keep playtest arrivals on the entrance deck
 
 # --- generation v2 -----------------------------------------------------------
 # chamber archetype weights per stratum (LayoutPlanner); used archetypes are
@@ -760,7 +769,8 @@ const GEN_ARCH_WEIGHTS := {
 }
 # per-zone generation budgets, indexed by zone id
 #                       dust spore engine aqueduct crystal
-const GEN_CHAMBERS :=     [3,   4,    3,     3,       3]
+const COMPACT_CHAMBERS := [3,   4,    3,     3,       3]
+const GEN_CHAMBERS :=     [4,   5,    4,     4,       4]
 const GEN_CAVE_THRESH :=  [0.4, 0.36, 0.56,  0.5,     0.44]
 const GEN_HARD_THRESH :=  [0.28, 0.12, -0.02, 0.2,    0.0]
 const GEN_LOOSE :=        [14,  10,   5,     5,       26]
@@ -959,9 +969,9 @@ func ore_label(key: int) -> String:
 
 
 ## Zone at a cell, or -1 for the solid bedrock outside every zone.
-static func zone_of(x: int, y: int) -> int:
+static func zone_of(x: int, y: int, regions: Array = ZONE_RECTS) -> int:
 	for z in ZONE_COUNT:
-		if (ZONE_RECTS[z] as Rect2i).has_point(Vector2i(x, y)):
+		if (regions[z] as Rect2i).has_point(Vector2i(x, y)):
 			return z
 	return -1
 
@@ -974,11 +984,12 @@ func stratum_of_row(row: int) -> int:
 		return Z_SPORE
 	return Z_DUST
 
-# V4 world envelopes. Minimum wing 54 x 56. Leave 14 columns inboard of
+# World envelopes. Minimum wing 54 x 80. Leave 14 columns inboard of
 # each gate for the station, its clearance and the divider wall.
 const GEN_DIVIDER_SHIFT := 6
 const GEN_GATE_INSET := 9
-const GEN_CROSSING_ROWS := [17, 39]
+const COMPACT_CROSSINGS := [17, 39]
+const GEN_CROSSING_ROWS := [24, 56]
 const GEN_FIELD_SAMPLES := 4
 const GEN_FAULT_SPACING := 29.0
 const GEN_FOLD_AMPLITUDE := 4.2

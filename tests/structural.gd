@@ -363,7 +363,7 @@ static func _burst(t: Node, level: int) -> Array:
 
 
 static func _generated(t: Node) -> void:
-	t.section("Worker grades, live V4 cuts, escape routes and compatibility")
+	t.section("Worker grades, live expanded mine cuts, escape routes and compatibility")
 	var total_falls := 0
 	for number in [7, 9, 21]:
 		Game.contract = Balance.CONTRACTS[0].duplicate()
@@ -373,9 +373,9 @@ static func _generated(t: Node) -> void:
 		var mine: Node = Game.current
 		var g: TerrainGrid = mine.grid
 		var s: StructuralStress = mine.collapse.stress
-		var geo := Geology.new(number, WorldPlan.new(number, false))
+		var geo := Geology.new(number, WorldPlan.new(number, MineGenerator.VERSION))
 		var expected := StructuralStress.grades(geo)
-		t.check(s.level == 2 and g.support_grade == expected and expected.size() == g.w * g.h, "worker transfers one deterministic grade per V4 cell")
+		t.check(s.level == 2 and g.support_grade == expected and expected.size() == g.w * g.h, "worker transfers one deterministic grade per expanded cell")
 		var kept := {}
 		var cuts: Array[Vector2i] = []
 		var max_grade := 0

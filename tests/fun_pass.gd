@@ -1470,8 +1470,9 @@ static func zones(t: Node) -> void:
 	# find a column where a wing meets the Engine: the first Engine row
 	var bx := -1
 	var by := -1
-	for x in range(10, 60):
-		for y in range(196, 214):
+	var wing: Rect2i = mine.data.zones[Balance.Z_AQUEDUCT].rect
+	for x in range(wing.position.x, wing.end.x):
+		for y in range(wing.position.y, g.h):
 			if g.get_stratum(x, y) == Balance.Z_ENGINE and g.get_stratum(x, y - 1) == Balance.Z_AQUEDUCT:
 				bx = x
 				by = y

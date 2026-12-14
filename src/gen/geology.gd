@@ -27,7 +27,7 @@ func _init(seed_value: int, plan: WorldPlan) -> void:
 	dip = source.randf_range(0.25, 0.65) * (-1 if source.randi() & 1 else 1)
 	var offset := source.randf() * Balance.GEN_FAULT_SPACING
 	for field in [fold, bed, fracture, hardness, erosion, mineral, aquifer]:
-		field.resize(Balance.MAP_W * Balance.MAP_H)
+		field.resize(Balance.MAP_W * plan.height)
 	for z in plan.zones:
 		var r: Rect2i = z.rect
 		for y in range(r.position.y, r.end.y):

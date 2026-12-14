@@ -576,6 +576,28 @@ func _spawn_player() -> void:
 	camera.reset_smoothing()
 
 
+const AreaJump := preload("res://src/world/area_jump.gd")
+
+
+func jump_to_area(zone: int) -> bool:
+	if not OS.is_debug_build() or not pause_menu.is_open or not get_tree().paused:
+		return false
+	var feet := AreaJump.landing(self, zone)
+	if feet == AreaJump.NONE:
+		return false
+	player.relocate(feet)
+	_look = Vector2.ZERO
+	trauma = 0.0
+	camera.offset = Vector2.ZERO
+	camera.global_position = player.global_position + Vector2.UP * 10
+	camera.reset_smoothing()
+	camera.force_update_scroll()
+	presented_zone = -1
+	_atmosphere(1.0)
+	_explore()
+	return true
+
+
 func _build_ui() -> void:
 	hud = load("res://src/ui/hud.gd").new()
 	hud.mine = self

@@ -2,6 +2,12 @@ extends RefCounted
 ## Only the start of each controller probe is positioned. The player crosses
 ## the structure and returns under normal collision and movement rules.
 const Report := preload("res://tests/load_report.gd")
+const BUILD_45 := [
+	[515735, 0, "e3a628c8045c15a2cc797dabe0f0155bbc611928c95bd28a8e06b8700004f121"],
+	[572950, 1, "516b0b5f7cf5110865f81962db5e726a3137ccfe528b46637531e991c5583e54"],
+	[7, 2, "233f82a38c63de1e2ffff73a811cc52d81da4f14a4b602dbe681b13c77891579"],
+	[1000, 3, "d7cfe18c68e60b0efedaafeaf6ecebca33047d5cb169a66b1e0383b8a71fcfc1"]
+]
 const LEGACY := [
 	[7, 0, "eb4be92f43160eab3743d227b16a695e07da8da9b9b3a5b660e35cc705a15d48"],
 	[103947, 1, "f453074fc644ae9dcb9f61e7e405f3ac73357c4e8f06670e2246d05c8482da46"],
@@ -26,18 +32,26 @@ static func run(t: Node) -> void:
 		var d := old._generate()
 		t.check(d.version == 2 and Report.fingerprint(d) == fixture[2], "V2 seed %d matches its full 8A fingerprint" % fixture[0])
 	t.check(MineGenerator.new().generate(7, {}, 3).is_empty(), "unrecognized generator versions cannot silently change a dive")
-	t.section("V4 region envelopes and graph witnesses")
+	t.section("V4 compact replay")
+	for fixture in BUILD_45:
+		var request := {"seed": fixture[0], "contract": Balance.CONTRACTS[fixture[1]], "generation_version": 4}
+		var old := StageJob.new(request)
+		request.erase("generation_version")
+		t.check(not old.matches(request), "a compact job cannot replace an expanded dive")
+		var d := old._generate()
+		t.check(d.version == 4 and d.grid.h == 236 and Report.fingerprint(d) == fixture[2], "V4 seed %d matches build 45" % fixture[0])
+	t.section("Expanded region envelopes and graph witnesses")
 	for s in [21, 7, 9, 41]:
 		var gen := MineGenerator.new()
 		var d := gen.generate(s)
 		_audit(t, gen, d)
 		var job := StageJob.new({"stage": "mine", "seed": s})
-		t.check(Report.fingerprint(job._generate()) == Report.fingerprint(d), "full V4 replay for seed %d" % s)
+		t.check(Report.fingerprint(job._generate()) == Report.fingerprint(d), "full expanded replay for seed %d" % s)
 		var other := MineGenerator.new()
 		var rich := other.generate(s, Balance.CONTRACTS[1])
 		t.check(rich.zones == d.zones and rich.gates == d.gates and rich.world_plan.nodes == d.world_plan.nodes and other.geo.mineral == gen.geo.mineral, "region graph and geology are independent of contract rewards")
 	t.section("dry return to the lift and relay")
-	for pair in [[175218, 0], [552757, 3], [671542, 3], [766570, 3], [644221, 1], [555330, 0]]:
+	for pair in [[1099168, 3], [80190, 0], [175218, 0], [552757, 3], [671542, 3], [766570, 3], [644221, 1], [555330, 0]]:
 		var gen := MineGenerator.new()
 		gen.no_repair = true
 		var d := gen.generate(pair[0], Balance.CONTRACTS[pair[1]])
@@ -47,7 +61,7 @@ static func run(t: Node) -> void:
 		var reference := check.costs_from(d.door_outside)
 		check.escape_set(d.lift, 1, true)
 		t.check(reference == check.costs_from(d.door_outside), "cached traversal preserves every cost")
-	t.section("V4 real movement")
+	t.section("Expanded real movement")
 	for s in [9, 7, 21]:
 		Game.contract = Balance.CONTRACTS[0].duplicate()
 		Game.contract.seed = s
@@ -66,6 +80,7 @@ static func run(t: Node) -> void:
 		else:
 			for gate in mine.data.gates:
 				await _climb(t, p, gate)
+				await _station_steps(t, p, gate)
 		_breach(t, mine)
 		await Game.goto("title", true)
 
@@ -105,8 +120,13 @@ static func _audit(t: Node, gen: MineGenerator, d: Dictionary) -> void:
 	var wp: Dictionary = d.world_plan
 	var g: TerrainGrid = d.grid
 	var tag := "%s %d " % [wp.name, d.seed]
-	t.check(d.version == 4 and d.valid and not d.repairs and wp.errors.is_empty(), tag + "valid without fallback")
+	t.check(d.version == 5 and d.valid and not d.repairs and wp.errors.is_empty(), tag + "valid without fallback")
 	t.check(wp.family == {21: 0, 7: 1, 9: 2, 41: 2}[d.seed] and wp.edges.size() == [9, 11, 15][wp.family], tag + "expected topology")
+	t.check(g.w == 128 and g.h == 336, tag + "expanded dimensions")
+	for region in wp.regions:
+		var rect: Rect2i = region.rect
+		var old: Rect2i = Balance.COMPACT_RECTS[region.id]
+		t.check(rect.size.y >= old.size.y * 1.4 and rect == d.zones[region.id].rect, tag + "expanded zone %d" % region.id)
 	var both := true
 	for e in wp.edges:
 		both = both and e.down and e.up and wp.nodes.has(e.a) and wp.nodes.has(e.b)
@@ -121,7 +141,7 @@ static func _audit(t: Node, gen: MineGenerator, d: Dictionary) -> void:
 	t.check(protected, tag + "only the planned crossings interrupt the protected divider")
 	for gate in d.gates:
 		var region: Rect2i = wp.regions[gate.zone].rect
-		t.check(region.size.x >= 54 and region.size.y == 56 and region.has_point(gate.lift) and g.get_stratum(gate.lift.x, gate.lift.y) == gate.zone, tag + "bounded wing with its own lift and biome")
+		t.check(region.size.x >= 54 and region.size.y == 80 and region.has_point(gate.lift) and g.get_stratum(gate.lift.x, gate.lift.y) == gate.zone, tag + "bounded wing with its own lift and biome")
 	var spring := false
 	for wf in d.water_features:
 		if wf.get("catch", "") == "spring":
@@ -195,3 +215,21 @@ static func _climb(t: Node, p: Player, gate: Dictionary) -> void:
 	p.input_override = {"y": -1.0}
 	await t._frames(132)
 	t.check(p.global_position.y < (gate.top.y + 1) * Balance.CELL, "climb back through gate %d" % gate.side)
+
+
+static func _station_steps(t: Node, p: Player, gate: Dictionary) -> void:
+	var top := Vector2i(gate.lift.x + gate.side * -8, gate.lift.y)
+	_position(p, top)
+	await t._frames(6)
+	t.check(p.is_on_floor() and p.feet_cell() == top, "stand at wing station %d" % gate.side)
+	p.input_override = {"y": 1.0, "jump": true, "jump_just": true}
+	await t._frames(2)
+	p.input_override = {"y": 0.0}
+	await t._frames(30)
+	t.check(p.is_on_floor() and p.feet_cell() == top + Vector2i.DOWN * RouteCheck.JUMP_CELLS, "drop one landing beside the lift")
+	p.input_override = {"jump": true, "jump_just": true}
+	await t._frames(1)
+	p.input_override = {"jump": true}
+	await t._frames(48)
+	t.check(p.is_on_floor() and p.feet_cell() == top, "jump back to the station without jet or ladder")
+	p.input_override = {"x": 0.0}

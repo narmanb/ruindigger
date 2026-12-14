@@ -47,6 +47,8 @@ func _run() -> void:
 		await load("res://tests/city.gd").run(self)
 	if suite == "stress":
 		await load("res://tests/structural.gd").run(self)
+	if suite == "area_jump":
+		await load("res://tests/area_jump.gd").run(self)
 	if suite == "world":
 		await load("res://tests/world_v4.gd").run(self)
 	if suite == "loading":
@@ -422,6 +424,8 @@ func _generation(n: int) -> void:
 		if int(d["repairs"]) > 0:
 			repaired += 1
 		check(d["valid"], tag + ": validated route spawn->relic->lift")
+		var missing := preload("res://tests/area_jump.gd").missing_landings(d)
+		check(missing.is_empty(), tag + ": safe starting floor in every area, missing %s" % str(missing))
 		check(d.has("water_props") and d["water_props"].size() > 0, tag + ": modest environmental physics props placed")
 		var props_safe := true
 		for prop in d.get("water_props", []):

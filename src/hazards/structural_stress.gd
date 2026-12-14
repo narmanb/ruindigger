@@ -46,7 +46,7 @@ func _init(owner: Node) -> void:
 	mine = owner
 	grid = mine.grid
 	_loads.resize(2 * Balance.STRESS_RADIUS + 1)
-	_allowed = mine.stage != "mission" and (mine.stage != "mine" or mine.data.get("version", MineGenerator.VERSION) == MineGenerator.VERSION)
+	_allowed = mine.stage != "mission" and (mine.stage != "mine" or mine.data.get("version", MineGenerator.VERSION) >= MineGenerator.COMPACT)
 	# Keep the arrival, thermal plant, vault interiors and return passages
 	# outside the stress simulation. Their own hazards still run as before.
 	if mine.stage == "deep":

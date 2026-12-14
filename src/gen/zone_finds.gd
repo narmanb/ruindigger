@@ -6,7 +6,7 @@ extends RefCounted
 ## Run relics: `count` spots you can reach and still get out from, dry, on a
 ## floor, away from every entity and each other. Picks which relics appear from
 ## the seed too. Never edits terrain. Works for any generator's grid.
-static func relics(g: TerrainGrid, reachable: PackedFloat32Array, escape: PackedByteArray, seed_value: int, count: int, entities: Array, avoid: Array, pair_first: bool = false, deep: bool = false) -> Array:
+static func relics(g: TerrainGrid, reachable: PackedFloat32Array, escape: PackedByteArray, seed_value: int, count: int, entities: Array, avoid: Array, pair_sites: int = 0, deep: bool = false) -> Array:
 	var occupied: Dictionary = {}
 	for e in entities:
 		for dy in range(-3, 4):
@@ -59,7 +59,9 @@ static func relics(g: TerrainGrid, reachable: PackedFloat32Array, escape: Packed
 	for k in picked.size():
 		var c: Vector2i = picked[k]
 		var mate := Vector2i(-1, -1)
-		if pair_first and k == 0:
+		# Try the other preselected site when the first floor is too
+		# narrow. Keep the same two encounters and at most one choice.
+		if k < pair_sites:
 			# a choice: a second, different relic three cells along the same
 			# floor. Taking one makes the other crumble.
 			for dx in [3, -3, 4, -4]:
@@ -74,6 +76,7 @@ static func relics(g: TerrainGrid, reachable: PackedFloat32Array, escape: Packed
 		out.append({"id": ids[next % ids.size()], "cell": c, "group": group})
 		next += 1
 		if mate.x >= 0:
+			pair_sites = 0
 			out.append({"id": ids[next % ids.size()], "cell": mate, "group": group})
 			next += 1
 	return out

@@ -4,7 +4,7 @@ extends RefCounted
 ## the resulting routes. Rock, protected structures and water stay untouched.
 
 
-static func clean(g: TerrainGrid, entities: Array) -> void:
+static func clean(g: TerrainGrid, entities: Array, expanded := false) -> void:
 	for x in g.w:
 		var y := 0
 		while y < g.h:
@@ -31,12 +31,16 @@ static func clean(g: TerrainGrid, entities: Array) -> void:
 			var first := x
 			var protected_run := false
 			var ladder_landing := false
+			var maintenance := g.get_stratum(first, y) == Balance.Z_ENGINE
 			while x < g.w and g.get_mat(x, y) == Cell.PLATFORM:
+				# A long scaffold can cross the wavy boundary into a wing.
+				if expanded and g.get_stratum(x, y) != Balance.Z_ENGINE:
+					maintenance = false
 				protected_run = protected_run or g.has_flag(x, y, Cell.F_PROTECTED)
 				ladder_landing = ladder_landing or g.get_mat(x, y - 1) == Cell.LADDER or g.get_mat(x, y + 1) == Cell.LADDER
 				x += 1
 			# Authored Engine maintenance routes cross otherwise unclimbable walls.
-			if protected_run or g.get_stratum(first, y) == Balance.Z_ENGINE:
+			if protected_run or maintenance:
 				continue
 			var left := g.is_solid(first - 1, y) or g.get_mat(first - 1, y) == Cell.LADDER
 			var right := g.is_solid(x, y) or g.get_mat(x, y) == Cell.LADDER

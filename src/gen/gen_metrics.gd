@@ -104,8 +104,9 @@ static func compute(data: Dictionary, geo: Geology = null) -> Dictionary:
 	m["branch_depth"] = _branch_depth(data)
 	if geo:
 		m.merge(_geology(g, geo))
+	var spore_y: int = data.zones[Balance.Z_SPORE].rect.position.y
 	var deep_ladders := 0
-	for y in range(Balance.STRATUM_ROWS[1], g.h):
+	for y in range(spore_y, g.h):
 		for x in g.w:
 			if g.get_mat(x, y) == Cell.LADDER:
 				deep_ladders += 1
@@ -114,7 +115,7 @@ static func compute(data: Dictionary, geo: Geology = null) -> Dictionary:
 	var solid := 0
 	var deep := 0
 	for c in route:
-		if c.y >= Balance.STRATUM_ROWS[1]:
+		if c.y >= spore_y:
 			deep += 1
 			if g.is_solid(c.x, c.y):
 				solid += 1

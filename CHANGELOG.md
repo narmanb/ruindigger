@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.27.0
+**Larger dives and playtest travel**
+- Explore taller versions of all five mine zones with extra chambers. V2 and V4 seed replays retain their original layouts.
+- In debug builds, use Pause → Jump to Area to move within a dive. Ancient Descent takes you to the one-way lift. Confirm there to enter the First Civilization.
+
 ## 0.26.4
 **Android performance validation**
 - Carry forward the water, lava and simulation optimizations from builds 42–44.
