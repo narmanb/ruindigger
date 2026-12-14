@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.33.1
+**Settlement art pass**
+- Every building in molefolk villages, lizardfolk terraces and raider camps has new, more detailed art in the same style as the characters: timber cottages with shingle roofs, a workshop, a general store, a mushroom farm, a two-storey tavern, a water tower and a lift; mossy sandstone terraces, a jade shrine, a hatchery, a sunstone crystal and a carved totem; and scrap-metal shacks, a watchtower, a loot pile and a stone forge.
+- Buildings of the same kind still vary: different roof and awning colours, mirrored layouts, and weathered raider shacks.
+
 ## 0.33.0
 **Jail rescues**
 - Some raider camps hold a molefolk captive behind a padlocked door in the jail at the back of the camp. It calls for help when you come close.

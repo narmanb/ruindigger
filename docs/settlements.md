@@ -2,6 +2,10 @@
 
 V7 dives contain one or two villages in separate zones. Each village is a room
 of seeded width holding a seeded row of buildings, with faction-specific art.
+Building art comes from Retro Diffusion (`tools/assetgen/gen_buildings.py`, sources
+and prompts in `tools/assetgen/source/buildings/README.md`); a kind without an
+image falls back to its procedural drawing in `settlement_view.gd`, which is also
+the img2img input (`tools/plotrender/render_plot.tscn`).
 Molefolk residents arrived in chunk E (see `docs/residents.md`) and
 lizardfolk guards in F1 (`docs/lizardfolk.md`). Mole raiders (F2) and jail
 rescues (G) are later chunks. The molefolk character

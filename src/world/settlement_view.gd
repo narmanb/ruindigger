@@ -87,7 +87,7 @@ func _box(x: float, y: float, bw: float, bh: float, fill: Color) -> void:
 static var _art_cache := {}
 
 
-func _art(kind: String, x: int, w: int, v: int) -> bool:
+func _art(kind: String, x: int, w: int, v: int, mirror := false) -> bool:
 	if not _art_cache.has(kind):
 		var path := "res://assets/gen/buildings/%s.png" % kind
 		_art_cache[kind] = load(path) if ResourceLoader.exists(path) else null
@@ -96,7 +96,10 @@ func _art(kind: String, x: int, w: int, v: int) -> bool:
 		return false
 	var fw := tex.get_width() / 4
 	var fh := tex.get_height()
-	draw_texture_rect_region(tex, Rect2(x + (w - fw) / 2, h - fh, fw, fh), Rect2(fw * (v % 4), 0, fw, fh))
+	var dest := Rect2(x + (w - fw) / 2, h - fh, fw, fh)
+	if mirror:
+		dest = Rect2(dest.end.x, dest.position.y, -fw, fh)
+	draw_texture_rect_region(tex, dest, Rect2(fw * (v % 4), 0, fw, fh))
 	return true
 
 
@@ -120,7 +123,7 @@ func _draw() -> void:
 		var x := _px(plot.x)
 		var w: int = plot.w * Balance.CELL
 		var v: int = plot.v
-		if _art(String(plot.kind), x, w, v):
+		if _art(String(plot.kind), x, w, v, String(plot.kind) == "terrace" and not gate_left):
 			continue
 		match String(plot.kind):
 			"house": _mole_house(x, w, v)

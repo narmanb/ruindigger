@@ -27,10 +27,32 @@ SRC = os.path.join(HERE, "source", "buildings")
 DST = os.path.join(OUT, "buildings")
 CELL = 16
 
-# kind: (plot width in cells, street height in px, variant maker)
+# kind: (plot width in cells, street height in px, variant rule, accent colours)
+#   roofs   - the roof's main colour becomes each of ROOFS
+#   accent  - the main colour of the top part becomes each accent colour
+#   flip    - as drawn, mirrored, as drawn, mirrored
+#   weather - as drawn, mirrored, then both darker and rustier
 KINDS = {
-    "house": (4, 80, "roofs"),
-    "shack": (4, 80, "weather"),
+    # Molefolk (street 80 px)
+    "house": (4, 80, "roofs", None),
+    "workshop": (6, 80, "flip", None),
+    "store": (4, 80, "accent", ["d9703a", "e8c45a", "6fb5a5", "c45a7a"]),
+    "farm": (5, 80, "flip", None),
+    "tavern": (6, 80, "roofs", None),
+    "pump": (2, 80, "flip", None),
+    "lift": (2, 80, "flip", None),
+    # Lizardfolk (street 96 px). Terraces rise away from the entrance: the
+    # art rises to the right and the view mirrors it for entrances on the right.
+    "terrace": (5, 96, "same", None),
+    "shrine": (4, 96, "flip", None),
+    "hatchery": (5, 96, "flip", None),
+    "sunstone": (4, 96, "accent", ["4fd1a0", "ffad46", "4fd1a0", "ffad46"]),
+    "totem": (2, 96, "flip", None),
+    # Raiders (street 80 px)
+    "shack": (4, 80, "weather", None),
+    "tower": (3, 80, "weather", None),
+    "loot": (3, 80, "weather", None),
+    "forge": (4, 80, "weather", None),
 }
 
 # Molefolk roof colours per variant (settlement_view SHINGLE, shifted by one
@@ -109,17 +131,24 @@ def weather(im: Image.Image, amount: float) -> Image.Image:
 
 
 def variants(kind: str, base: Image.Image) -> list:
-    how = KINDS[kind][2]
+    how, accents = KINDS[kind][2], KINDS[kind][3]
     if how == "roofs":
         mask = roof_mask(base)
         return [recolour(base, mask, c) for c in ROOFS]
+    if how == "accent":
+        mask = roof_mask(base)
+        return [recolour(base, mask, c) for c in accents]
+    if how == "same":
+        return [base] * 4
     flip = ImageOps.mirror(base)
+    if how == "flip":
+        return [base, flip, base, flip]
     return [base, flip, weather(base, 0.35), weather(flip, 0.35)]
 
 
 def main() -> None:
     os.makedirs(DST, exist_ok=True)
-    for kind, (w, h, _how) in KINDS.items():
+    for kind, (w, h, _how, _acc) in KINDS.items():
         path = os.path.join(SRC, kind + ".png")
         if not os.path.exists(path):
             continue
