@@ -82,6 +82,24 @@ func _box(x: float, y: float, bw: float, bh: float, fill: Color) -> void:
 	_bar(x, y, bw, bh, fill)
 
 
+## Retro Diffusion building art (tools/assetgen/gen_buildings.py): a strip of
+## four variants per kind. Kinds without a file keep their procedural drawing.
+static var _art_cache := {}
+
+
+func _art(kind: String, x: int, w: int, v: int) -> bool:
+	if not _art_cache.has(kind):
+		var path := "res://assets/gen/buildings/%s.png" % kind
+		_art_cache[kind] = load(path) if ResourceLoader.exists(path) else null
+	var tex: Texture2D = _art_cache[kind]
+	if tex == null:
+		return false
+	var fw := tex.get_width() / 4
+	var fh := tex.get_height()
+	draw_texture_rect_region(tex, Rect2(x + (w - fw) / 2, h - fh, fw, fh), Rect2(fw * (v % 4), 0, fw, fh))
+	return true
+
+
 func _px(cell_x: int) -> int:
 	return (cell_x - room_x) * Balance.CELL
 
@@ -102,6 +120,8 @@ func _draw() -> void:
 		var x := _px(plot.x)
 		var w: int = plot.w * Balance.CELL
 		var v: int = plot.v
+		if _art(String(plot.kind), x, w, v):
+			continue
 		match String(plot.kind):
 			"house": _mole_house(x, w, v)
 			"workshop": _mole_workshop(x, w, v)
