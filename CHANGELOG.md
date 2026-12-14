@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.33.0
+**Jail rescues**
+- Some raider camps hold a molefolk captive behind a padlocked door in the jail at the back of the camp. It calls for help when you come close.
+- Drill the padlock to free it. Blasts won't break it, and grinding through iron is loud: a camp with raiders still in it will come for you.
+- Once freed, the captive waits in its cell while the raiders are hunting you, then walks out of the camp. If the way is blocked, the jail floor is gone or the cell is flooded, it digs its own way out.
+- When it gets out it leaves you a gift (two copper and a cobalt for now). The reward is paid once, and a rescue only counts once the captive is out. The results screen shows how many you rescued.
+- Rescues last for the current run only.
+
 ## 0.32.0
 **Mole raiders**
 - Raider camps are now crewed by three or four mole raiders: rough, rust-and-iron cousins of the molefolk, armed with clubs.

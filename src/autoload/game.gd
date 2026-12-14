@@ -548,6 +548,7 @@ func end_run(extracted: bool, cause: String = "") -> void:
 		"bargain": has_relic("bargain") and extracted, "bargain_pay": bargain_pay,
 		"deep": deep, "deep_exit": extracted and deep and run.get("deep_exit", false), "deep_bonus": deep_bonus,
 		"kills": run.get("kills", 0), "time": run.get("time", 0.0), "seed": run.get("seed", 0),
+		"rescues": run.get("rescues", 0),
 		"contract": String(run.get("contract", {}).get("name", contract.get("name", ""))) if mission_id != "" else contract.get("name", ""),
 		"mission": mission_id, "mission_won": mission_won, "mission_first": mission_first,
 		"records": records, "summary": run_summary(extracted, cause),

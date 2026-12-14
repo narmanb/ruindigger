@@ -1,7 +1,7 @@
 # Chunk F2 · Mole raiders · Build 53 (0.32.0)
 
 Raider camps (chunk D) are now crewed. This is the second half of chunk F,
-after the lizardfolk guards (docs/lizardfolk.md); jail rescues are chunk G.
+after the lizardfolk guards (docs/lizardfolk.md); jail rescues are chunk G (docs/rescues.md).
 
 Raiders share the guard brain with the lizardfolk (`Raider extends
 Lizardfolk`, managed by `Garrisons`). Every number comes from

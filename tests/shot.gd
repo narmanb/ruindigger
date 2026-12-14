@@ -215,6 +215,16 @@ func _process(_d: float) -> void:
 		var p: PackedStringArray = args["teleport"].split(",")
 		mine.player.global_position = Vector2(float(p[0]) * 16 + 8, float(p[1]) * 16)
 		mine.camera.reset_smoothing()
+	# rescue=N (chunk G): clear the raider crews at frame 21, free the captives at frame N.
+	if mine and args.has("rescue") and mine.get("rescues") != null:
+		if frame == 21:
+			for g in mine.garrisons.guards.duplicate():
+				g.last_hit = "gas"
+				g.hit(9999.0, g.global_position, false)
+		if frame == int(args["rescue"]):
+			for v in mine.rescues.camps():
+				mine.rescues.jails[v].lock_hp = 0.0
+				mine.rescues._release(v, mine.player)
 	if frame == 20 and mine and args.has("deep") and mine.get("data") != null:
 		var names: Array = []
 		for lm in mine.data.get("landmarks", []):

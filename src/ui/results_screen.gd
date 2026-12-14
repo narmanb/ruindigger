@@ -83,7 +83,10 @@ func _ready() -> void:
 			list.add_child(UIKit.label("Transit Gate restored: +%d CR" % r.get("deep_bonus", 0), 11, Balance.ZONE_COLORS[Balance.Z_FIRST]))
 		else:
 			list.add_child(UIKit.label("Lost in The First Civilization", 11, UIKit.MUTED))
-	list.add_child(UIKit.label("Depth %dm   Time %s   Kills %d" % [r.get("depth", 0), _time(r.get("time", 0.0)), r.get("kills", 0)], 10, UIKit.MUTED))
+	var stats := "Depth %dm   Time %s   Kills %d" % [r.get("depth", 0), _time(r.get("time", 0.0)), r.get("kills", 0)]
+	if int(r.get("rescues", 0)) > 0:
+		stats += "   Rescued %d" % int(r.get("rescues", 0))
+	list.add_child(UIKit.label(stats, 10, UIKit.MUTED))
 	var seed_text := "Seed %d" % r.get("seed", 0)
 	if r.has("generation_version") and r.get("mission", "") == "":
 		seed_text += "   V%d" % r.generation_version

@@ -38,6 +38,7 @@ var pause_menu: Node
 var ecosystem: Ecosystem
 var residents: Residents          # molefolk villagers (chunk E); empty without a village
 var garrisons: Garrisons          # hostile village guards (chunk F); empty without one
+var rescues: Rescues              # raider jail captives (chunk G); empty without one
 var enemies: Array = []
 var lifts: Array = []
 var relic: Node2D
@@ -80,6 +81,10 @@ func _ready() -> void:
 	garrisons.name = "Garrisons"
 	add_child(garrisons)
 	garrisons.build(self)
+	rescues = Rescues.new()
+	rescues.name = "Rescues"
+	add_child(rescues)
+	rescues.build(self)
 	_spawn_water_props()
 	if data.has("works"):
 		works = WorksRig.new()
@@ -143,8 +148,12 @@ func _build_world() -> void:
 	view = TerrainView.new()
 	add_child(view)
 	view.setup(grid, glow_root)
-	for site: Dictionary in Settlements.sites(data):
+	var sites := Settlements.sites(data)
+	for v in sites.size():
+		var site: Dictionary = sites[v]
 		var art := preload("res://src/world/settlement_view.gd").make(site)
+		if stage == "mine" and Rescues.has_captive(data, v, site):
+			art.set("captive", true)
 		art.add_to_group("settlement_art")
 		add_child(art)
 	residents = Residents.new()
@@ -1494,6 +1503,8 @@ func drill_enemies(r: Rect2, dmg: float, by: Player) -> void:
 	debris.drill_rect(r, dmg)
 	if residents:
 		residents.drilled(r, by)
+	if rescues:
+		rescues.drilled(r, dmg, by)
 	for e in enemies:
 		if is_instance_valid(e) and e.hit_rect().intersects(r):
 			e.set("last_hit", "drill")

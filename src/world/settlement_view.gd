@@ -50,6 +50,7 @@ var site: Dictionary
 var faction := ""
 var h := 0
 var room_x := 0
+var captive := false       # chunk G: a Rescues jail door draws the bars and door instead
 
 
 static func make(s: Dictionary) -> Node2D:
@@ -623,7 +624,9 @@ func _raider_forge(x: int, w: int, v: int) -> void:
 	_box(x + w - 6, h - 6, 5, 6, LOG)
 
 
-## Reserved for chunk G. Empty, door hanging open: nothing to rescue yet.
+## Raider jail bay. Without a captive the door hangs open. With one (chunk G)
+## only the cage is drawn here: Rescues draws the bars, the padlocked door
+## and, once you break the lock, the door swung open, in front of the captive.
 func _raider_jail(x0: int, jw: int) -> void:
 	var top := h - 58
 	_bar(x0, top - 3, jw, 4, IRON)
@@ -631,20 +634,46 @@ func _raider_jail(x0: int, jw: int) -> void:
 	_bar(x0 + 2, top + 1, jw - 4, h - top - 1, INK.lerp(LOG_DK, 0.35))
 	for sx in range(x0 + 4, x0 + jw - 4, 3):
 		_bar(sx, h - 3 - (sx % 2), 2, 3, ROPE.darkened(0.2))
-	var door_left: bool = site.mouth.x < site.rect.position.x
-	var fixed_from := x0 + jw / 2 if door_left else x0
-	for bx in range(fixed_from, fixed_from + jw / 2, 7):
-		_bar(bx, top, 2, h - top, IRON)
-		_bar(bx, top, 1, h - top, IRON_LT)
 	_bar(x0, top, 3, h - top, IRON)
 	_bar(x0 + jw - 3, top, 3, h - top, IRON)
 	_bar(x0, top + 20, jw, 3, IRON)
-	# The open door, swung back towards the camp.
-	var dx := x0 - 10 if door_left else x0 + jw + 1
-	_bar(dx, top + 4, 9, h - top - 6, INK)
-	for bx in [dx + 1, dx + 6]:
-		_bar(bx, top + 5, 2, h - top - 8, IRON_LT)
-	_bar(dx, top + 22, 9, 2, IRON_LT)
+	if captive:
+		return
+	var door_left: bool = site.mouth.x < site.rect.position.x
+	jail_bars(self, x0, jw, h, door_left, true)
+
+
+## Bars of a jail bay (shared with Rescues' door). `open`: the camp-side half
+## is a door swung back towards the camp; otherwise it is shut.
+static func jail_bars(c: CanvasItem, x0: int, jw: int, h: int, door_left: bool, open: bool) -> void:
+	var top := h - 58
+	var fixed_from := x0 + jw / 2 if door_left else x0
+	for bx in range(fixed_from, fixed_from + jw / 2, 7):
+		c.draw_rect(Rect2(bx, top, 2, h - top), IRON)
+		c.draw_rect(Rect2(bx, top, 1, h - top), IRON_LT)
+	if open:
+		var dx := x0 - 10 if door_left else x0 + jw + 1
+		c.draw_rect(Rect2(dx, top + 4, 9, h - top - 6), INK)
+		for bx in [dx + 1, dx + 6]:
+			c.draw_rect(Rect2(bx, top + 5, 2, h - top - 8), IRON_LT)
+		c.draw_rect(Rect2(dx, top + 22, 9, 2), IRON_LT)
+		return
+	var door_from := x0 if door_left else x0 + jw / 2
+	for bx in range(door_from + 3, door_from + jw / 2, 7):
+		c.draw_rect(Rect2(bx, top, 2, h - top), IRON)
+		c.draw_rect(Rect2(bx, top, 1, h - top), IRON_LT)
+	# Hinged frame and a padlock on the camp side.
+	var edge := door_from + 1 if door_left else door_from + jw / 2 - 3
+	c.draw_rect(Rect2(edge, top, 2, h - top), IRON_LT)
+	var lx := edge - 3
+	var ly := h - 36
+	c.draw_rect(Rect2(lx + 1, ly - 5, 6, 6), INK)
+	c.draw_rect(Rect2(lx + 2, ly - 4, 4, 5), GOLD.darkened(0.35))
+	c.draw_rect(Rect2(lx + 3, ly - 3, 2, 4), INK)
+	c.draw_rect(Rect2(lx - 1, ly, 10, 10), INK)
+	c.draw_rect(Rect2(lx, ly + 1, 8, 8), GOLD)
+	c.draw_rect(Rect2(lx, ly + 1, 8, 2), GOLD.lightened(0.35))
+	c.draw_rect(Rect2(lx + 3, ly + 4, 2, 3), INK)
 
 
 # --- Entrances --------------------------------------------------------------

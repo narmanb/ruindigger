@@ -18,7 +18,7 @@ if grep -E "SCRIPT ERROR|Parse Error" "$LOG_DIR/import.log"; then
 fi
 
 status=0
-for suite in terrain physics fluid_visuals save ui gen game lava deep fun loading quit_loading world stress city eco works water_live structures cargo area_jump settlement residents lizardfolk raiders; do
+for suite in terrain physics fluid_visuals save ui gen game lava deep fun loading quit_loading world stress city eco works water_live structures cargo area_jump settlement residents lizardfolk raiders rescues; do
   log="$LOG_DIR/$suite.log"
   timeout "$TIMEOUT" "$GODOT" --headless res://tests/test_runner.tscn -- suite="$suite" seeds="${SEEDS:-60}" > "$log" 2>&1
   code=$?
