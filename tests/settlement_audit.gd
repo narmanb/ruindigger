@@ -28,8 +28,11 @@ static func check(gen: MineGenerator) -> String:
 			if f not in Balance.SETTLEMENT_FACTIONS or f in seen_factions or site.id != i:
 				return "faction identity"
 			seen_factions.append(f)
-			if site.rect.size != Balance.SETTLEMENT_FOOTPRINTS[f]:
+			if site.rect.size.y != Balance.SETTLEMENT_HEIGHTS[f] or site.rect.size.x not in Balance.SETTLEMENT_WIDTHS:
 				return "footprint"
+			var issue_plots := _plots(gen, site, i)
+			if issue_plots != "":
+				return "%s %s" % [Settlements.label(site), issue_plots]
 			if (f == "raiders") != site.has("jail"):
 				return "jail presence"
 			if site.has("jail"):
@@ -78,4 +81,40 @@ static func _site(gen: MineGenerator, site: Dictionary) -> String:
 			return "ceiling"
 	if not preload("res://src/gen/settlement_room.gd").dry_access(d, site.centre):
 		return "escape"
+	return ""
+
+
+## Plots recompute from their seed, stay inside the room, never overlap, keep
+## the entrance open, and match each faction's rules.
+static func _plots(gen: MineGenerator, site: Dictionary, index: int) -> String:
+	var Sites := preload("res://src/gen/settlement_sites.gd")
+	var room: Rect2i = site.rect
+	var plots: Array = site.plots
+	if plots != Settlements.layout(site.faction, room, site.mouth, Sites.plot_seed(gen, index)):
+		return "plots not reproducible"
+	var spec: Dictionary = Balance.SETTLEMENT_PLOTS[site.faction]
+	var gate_left: bool = site.mouth.x < room.position.x
+	var gate := Rect2i(room.position.x if gate_left else room.end.x - Balance.SETTLEMENT_GATE_W, room.position.y, Balance.SETTLEMENT_GATE_W, room.size.y)
+	var counts := {}
+	var last_end := -1
+	for p: Dictionary in plots:
+		var cols := Rect2i(p.x, room.position.y, p.w, room.size.y)
+		if not room.encloses(cols) or cols.intersects(gate) or p.x < last_end:
+			return "plot bounds"
+		last_end = p.x + p.w
+		counts[p.kind] = counts.get(p.kind, 0) + 1
+		if p.kind != "jail" and int(spec.w[p.kind]) != p.w:
+			return "plot width"
+	for k: String in spec.need:
+		if counts.get(k, 0) < spec.need.count(k):
+			return "missing " + k
+	for k: String in spec.once:
+		if counts.get(k, 0) > 1:
+			return "repeated " + k
+	if (site.faction == "raiders") != (counts.get("jail", 0) == 1):
+		return "jail plot"
+	if site.has("jail"):
+		var jail_plot: Array = plots.filter(func(p: Dictionary) -> bool: return p.kind == "jail")
+		if jail_plot[0].x != site.jail.position.x or jail_plot[0].w != site.jail.size.x:
+			return "jail plot position"
 	return ""

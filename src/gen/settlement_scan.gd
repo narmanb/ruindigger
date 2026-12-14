@@ -169,18 +169,7 @@ func compact_pools(gen: MineGenerator, sizes: Array) -> Dictionary:
 	sums.resize(stride * (g.h + 1))
 	for z in Balance.SETTLEMENT_ZONES:
 		var region: Rect2i = gen.world.zones[z].rect
-		# Zero the top and left padding even when nominal zones touch.
-		for x in range(region.position.x, region.end.x + 1):
-			sums[region.position.y * stride + x] = 0
-		for y in range(region.position.y, region.end.y):
-			var total := 0
-			var line := (y + 1) * stride
-			sums[line + region.position.x] = 0
-			for x in range(region.position.x, region.end.x):
-				var i := y * g.w + x
-				if mask[i] or g.stratum[i] != z:
-					total += 1
-				sums[line + x + 1] = sums[line - stride + x + 1] + total
+		_sum_zone(sums, region, z)
 		for size: Vector2i in sizes:
 			var sites: Array = pools[size]
 			for y in range(region.position.y + 1, region.end.y - size.y):
@@ -201,4 +190,64 @@ func compact_pools(gen: MineGenerator, sizes: Array) -> Dictionary:
 					var mouth := _mouth(r, z, true)
 					if mouth.x >= 0:
 						sites.append({"zone": z, "rect": r, "mouth": mouth})
+	return pools
+
+
+# Summed-area table of blocked cells (mask or foreign biome) for one zone.
+func _sum_zone(sums: PackedInt32Array, region: Rect2i, z: int) -> void:
+	var stride := g.w + 1
+	# Zero the top and left padding even when nominal zones touch.
+	for x in range(region.position.x, region.end.x + 1):
+		sums[region.position.y * stride + x] = 0
+	for y in range(region.position.y, region.end.y):
+		var total := 0
+		var line := (y + 1) * stride
+		sums[line + region.position.x] = 0
+		for x in range(region.position.x, region.end.x):
+			var i := y * g.w + x
+			if mask[i] or g.stratum[i] != z:
+				total += 1
+			sums[line + x + 1] = sums[line - stride + x + 1] + total
+
+
+## V7 villages: every width for each height, same rules as compact_pools.
+## A wider box contains the narrower one at the same origin, so the first
+## blocked or unsupported width ends the search there. Keys are Vector2i(w, h).
+func village_pools(gen: MineGenerator, heights: Array, widths: Array) -> Dictionary:
+	reachable = PackedFloat32Array()
+	_prepare(gen, true)
+	var pools := {}
+	var ws := widths.duplicate()
+	ws.sort()
+	for h: int in heights:
+		for w: int in ws:
+			pools[Vector2i(w, h)] = []
+	var stride := g.w + 1
+	var sums := PackedInt32Array()
+	sums.resize(stride * (g.h + 1))
+	for z in Balance.SETTLEMENT_ZONES:
+		var region: Rect2i = gen.world.zones[z].rect
+		_sum_zone(sums, region, z)
+		for h: int in heights:
+			for y in range(region.position.y + 1, region.end.y - h):
+				var bottom := (y + h + 1) * stride
+				var top := (y - 1) * stride
+				var floor_row := (y + h - 1) * g.w
+				for x in range(region.position.x + 1, region.end.x - int(ws[0])):
+					var left := sums[bottom + x - 1] - sums[top + x - 1]
+					var solid_to := x
+					for w: int in ws:
+						if x + w >= region.end.x:
+							break
+						var right := x + w + 1
+						if sums[bottom + right] - sums[top + right] != left:
+							break
+						while solid_to < x + w and Cell.is_solid(g.mat[floor_row + solid_to]):
+							solid_to += 1
+						if solid_to < x + w:
+							break
+						var r := Rect2i(x, y, w, h)
+						var mouth := _mouth(r, z, true)
+						if mouth.x >= 0:
+							pools[Vector2i(w, h)].append({"zone": z, "rect": r, "mouth": mouth})
 	return pools

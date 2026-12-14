@@ -35,3 +35,74 @@ static func jail_rect(room: Rect2i, mouth: Vector2i) -> Rect2i:
 	# The carve clears every column of the room, so the bay touches the wall.
 	var x := room.end.x - w if mouth.x < room.position.x else room.position.x
 	return Rect2i(x, room.position.y + 1, w, room.size.y - 2)
+
+
+## Seeded row of buildings for one V7 room. Pure: the same inputs always give
+## the same plots, so audits can recompute them. Each plot is
+## {kind, x (absolute cell column), w (cells), v (variant 0-3)}. Columns at the
+## entrance stay open; raiders always end with the jail plot at the inner end.
+static func layout(faction: String, room: Rect2i, mouth: Vector2i, seed_value: int) -> Array:
+	var spec: Dictionary = Balance.SETTLEMENT_PLOTS[faction]
+	var widths: Dictionary = spec.w
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var from_left := mouth.x < room.position.x
+	var lo := room.position.x
+	var hi := room.end.x
+	if from_left:
+		lo += Balance.SETTLEMENT_GATE_W
+	else:
+		hi -= Balance.SETTLEMENT_GATE_W
+	var plots := []
+	if faction == "raiders":
+		var jail := jail_rect(room, mouth)
+		plots.append({"kind": "jail", "x": jail.position.x, "w": jail.size.x, "v": 0})
+		if from_left:
+			hi = jail.position.x - 1
+		else:
+			lo = jail.end.x + 1
+	var span := hi - lo
+	var kinds: Array = spec.need.duplicate()
+	var used := 0
+	for k: String in kinds:
+		used += int(widths[k]) + 1
+	# Optional buildings while they fit, one cell of alley between each.
+	while true:
+		var room_left := span - used   # columns left after one more alley
+		var bag := []
+		var total := 0
+		for k: String in spec.odds:
+			if int(widths[k]) > room_left or (k in spec.once and k in kinds):
+				continue
+			bag.append(k)
+			total += int(spec.odds[k])
+		if bag.is_empty():
+			break
+		var roll := rng.randi_range(1, total)
+		for k: String in bag:
+			roll -= int(spec.odds[k])
+			if roll <= 0:
+				kinds.append(k)
+				used += int(widths[k]) + 1
+				break
+	# Shuffle the street order, then spread spare columns as wider alleys.
+	for i in range(kinds.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp: String = kinds[i]
+		kinds[i] = kinds[j]
+		kinds[j] = tmp
+	var spare := span - used + 1
+	var gaps := []
+	for i in kinds.size():
+		gaps.append(1 if i > 0 else 0)
+	while spare > 0 and not gaps.is_empty():
+		gaps[rng.randi_range(0, gaps.size() - 1)] += 1
+		spare -= 1
+	var x := lo
+	for i in kinds.size():
+		x += int(gaps[i])
+		var w := int(widths[kinds[i]])
+		plots.append({"kind": kinds[i], "x": x, "w": w, "v": rng.randi_range(0, 3)})
+		x += w
+	plots.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.x < b.x)
+	return plots
