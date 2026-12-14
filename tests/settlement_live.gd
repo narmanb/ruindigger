@@ -3,10 +3,11 @@ extends RefCounted
 const Travel := preload("res://src/world/area_jump.gd")
 const MenuTest := preload("res://tests/area_jump.gd")
 # V7 fixtures (Standard Survey): every faction, two-site dives, mirrored rooms.
-#  1: raiders (Aqueducts) + lizardfolk (Spore Veins)
-#  3: raiders (Dustworks) + molefolk entered from the right (Spore Veins)
-#  5: raiders entered from the right, jail bay on the left (Dustworks)
-const V7_SEEDS := [1, 3, 5]
+#  1: raider camp entered from the right, jail on the left (Spore Veins)
+#     + lizardfolk terraces entered from the right (Dustworks)
+#  8: lizardfolk terraces (Spore Veins) + a five-building molefolk village
+# 22: molefolk village entered from the right, with a mushroom farm
+const V7_SEEDS := [1, 8, 22]
 
 
 static func run(t: Node) -> void:
