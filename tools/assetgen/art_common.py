@@ -249,3 +249,61 @@ def quantize(v: np.ndarray, levels: int, dither: float = 0.6) -> np.ndarray:
 
 def mix(c1, c2, t):
     return tuple(int(round(c1[i] * (1 - t) + c2[i] * t)) for i in range(4))
+
+
+# --- Retro Diffusion source art helpers (gen_lizardfolk.py, gen_molefolk.py) ---
+
+def grid(im: Image.Image, n: int, size: int = 48) -> list[Image.Image]:
+    cols = im.width // size
+    return [im.crop(((i % cols) * size, (i // cols) * size, (i % cols + 1) * size, (i // cols + 1) * size))
+            for i in range(n)]
+
+
+def palette_of(images: list[Image.Image]) -> list[tuple]:
+    seen = set()
+    for im in images:
+        for p in im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata():
+            if p[3] > 0:
+                seen.add(p[:3])
+    return sorted(seen)
+
+
+def family(c: tuple) -> str:
+    r, g, b = c[:3]
+    if max(r, g, b) < 40:
+        return "ink"
+    if r > 1.6 * g and r > 90:
+        return "red"
+    if g > r + 8:
+        return "green"
+    if r > b + 30:
+        return "warm"
+    return "neutral"
+
+
+def snap(im: Image.Image, pal: list[tuple]) -> Image.Image:
+    """Map every pixel to the nearest colour in pal (e.g. the colours a
+    creature's idle frames use), so separately generated Retro Diffusion
+    keyframes match them. Nearest by weighted RGB distance with extra weight on
+    luma, and only within a colour family."""
+    out = im.copy()
+    px = out.load()
+    cache: dict[tuple, tuple] = {}
+    for y in range(out.height):
+        for x in range(out.width):
+            r, g, b, a = px[x, y]
+            if a == 0:
+                continue
+            k = (r, g, b)
+            if k not in cache:
+                # snap within a colour family, so a red crest never turns brown
+                # and brown cloth never turns grey
+                fam = family(k)
+                cands = [c for c in pal if family(c) == fam] or pal
+
+                def dist(c: tuple) -> float:
+                    dl = (0.3 * (r - c[0]) + 0.59 * (g - c[1]) + 0.11 * (b - c[2]))
+                    return 0.3 * (r - c[0]) ** 2 + 0.59 * (g - c[1]) ** 2 + 0.11 * (b - c[2]) ** 2 + 2 * dl * dl
+                cache[k] = min(cands, key=dist)
+            px[x, y] = cache[k] + (a,)
+    return out

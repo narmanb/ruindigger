@@ -29,7 +29,7 @@ import os
 
 from PIL import Image
 
-from art_common import OUT
+from art_common import OUT, grid, palette_of, snap
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "source", "lizardfolk")
@@ -70,61 +70,6 @@ def fix_still(im: Image.Image) -> Image.Image:
     im.putpixel((29, 11), EYE)
     im.putpixel((30, 11), PUPIL)
     return im
-
-
-def grid(im: Image.Image, n: int, size: int = 48) -> list[Image.Image]:
-    cols = im.width // size
-    return [im.crop(((i % cols) * size, (i // cols) * size, (i % cols + 1) * size, (i // cols + 1) * size))
-            for i in range(n)]
-
-
-def palette_of(images: list[Image.Image]) -> list[tuple]:
-    seen = set()
-    for im in images:
-        for p in im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata():
-            if p[3] > 0:
-                seen.add(p[:3])
-    return sorted(seen)
-
-
-def family(c: tuple) -> str:
-    r, g, b = c[:3]
-    if max(r, g, b) < 40:
-        return "ink"
-    if r > 1.6 * g and r > 90:
-        return "red"
-    if g > r + 8:
-        return "green"
-    if r > b + 30:
-        return "warm"
-    return "neutral"
-
-
-def snap(im: Image.Image, pal: list[tuple]) -> Image.Image:
-    """Map every pixel to the nearest colour the guard already uses, so RD
-    keyframes (which came back a brighter green) match the idle frames.
-    Nearest by luma-weighted distance, keeping a little extra weight on luma."""
-    out = im.copy()
-    px = out.load()
-    cache: dict[tuple, tuple] = {}
-    for y in range(out.height):
-        for x in range(out.width):
-            r, g, b, a = px[x, y]
-            if a == 0:
-                continue
-            k = (r, g, b)
-            if k not in cache:
-                # snap within a colour family, so the crest never turns into
-                # loincloth brown and the loincloth never turns spear grey
-                fam = family(k)
-                cands = [c for c in pal if family(c) == fam] or pal
-
-                def dist(c: tuple) -> float:
-                    dl = (0.3 * (r - c[0]) + 0.59 * (g - c[1]) + 0.11 * (b - c[2]))
-                    return 0.3 * (r - c[0]) ** 2 + 0.59 * (g - c[1]) ** 2 + 0.11 * (b - c[2]) ** 2 + 2 * dl * dl
-                cache[k] = min(cands, key=dist)
-            px[x, y] = cache[k] + (a,)
-    return out
 
 
 def keyframe(name: str, ox: int, pal: list[tuple]) -> Image.Image:
