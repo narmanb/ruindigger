@@ -120,7 +120,7 @@ static func _audit(t: Node, gen: MineGenerator, d: Dictionary) -> void:
 	var wp: Dictionary = d.world_plan
 	var g: TerrainGrid = d.grid
 	var tag := "%s %d " % [wp.name, d.seed]
-	t.check(d.version == 6 and d.valid and not d.repairs and wp.errors.is_empty(), tag + "valid without fallback")
+	t.check(d.version == MineGenerator.VERSION and d.valid and not d.repairs and wp.errors.is_empty(), tag + "valid without fallback")
 	t.check(wp.family == {21: 0, 7: 1, 9: 2, 41: 2}[d.seed] and wp.edges.size() == [9, 11, 15][wp.family], tag + "expected topology")
 	t.check(g.w == 128 and g.h == 336, tag + "expanded dimensions")
 	for region in wp.regions:
