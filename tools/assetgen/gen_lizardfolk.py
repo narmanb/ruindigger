@@ -6,11 +6,14 @@ Source art lives in tools/assetgen/source/lizardfolk/ (see its README):
   rd_still.png  48x32   Retro Diffusion still, facing right
   rd_idle.png   4x2 grid of 48x48 frames (RD animation of the still)
   rd_walk.png   4x2 grid of 48x48 frames (RD animation of the still)
+  rd_windup.png 50x28   RD keyframe: two-handed spear drawn back
+  rd_thrust.png 58x28   RD keyframe: two-handed lunging thrust
 
 This script only post-processes those files: it applies the fixes the owner
-asked for (tail trimmed, original yellow eye), builds the frames RD could not
-make well (hiss, spear attack, hurt, stun) from the still, and recolours the
-whole set for the ochre row. Nothing in assets/gen is edited by hand.
+asked for (tail trimmed, original yellow eye), lays the attack out from the
+two keyframes (windup x2, jab x2, recover) with the lunge done by offsets,
+draws the hiss, hurt and stun frames from the still, and recolours the whole
+set for the ochre row. Nothing in assets/gen is edited by hand.
 
 Frames are 64x48, facing right. The 48x48 RD frames sit at x=0; feet rest on
 row 47 and the torso centre is x=28 (Lizardfolk.SPR_CX). The extra 16 columns
@@ -22,7 +25,6 @@ hurt, stun. Rows: jade, ochre.
 from __future__ import annotations
 
 import colorsys
-import math
 import os
 
 from PIL import Image
@@ -39,26 +41,18 @@ COLS = (["idle%d" % i for i in range(8)] + ["walk%d" % i for i in range(8)]
         + ["hiss", "windup0", "windup1", "jab0", "jab1", "recover", "hurt", "stun"])
 
 INK = (6, 6, 5, 255)
-SHAFT = (144, 104, 74, 255)
-SHAFT_D = (92, 62, 49, 255)
-HEAD = (122, 120, 117, 255)
-HEAD_L = (190, 196, 170, 255)
-HEAD_D = (96, 97, 93, 255)
 EYE = (244, 197, 95, 255)
 PUPIL = (124, 75, 51, 255)
 MOUTH = (120, 28, 30, 255)
 MOUTH_L = (178, 58, 60, 255)
 TOOTH = (232, 222, 190, 255)
 STAR = (255, 240, 150, 255)
-FIST_L = (161, 191, 102, 255)   # the sprite's own scale highlights
-FIST = (113, 167, 93, 255)
-FAR_ARM = (70, 130, 90, 255)
-
-# The spear in the still: columns 37-41 with its outline, gripped by the hand at (38..39, 17..18).
-SPEAR_X = (37, 41)
-HAND = [(38, 17), (39, 17), (38, 18), (39, 18)]
-HAND_Y = 17
 CREST_MAX_Y = BASE_Y + 11   # crest rows in the frame; the mouth is lower
+
+# Attack keyframes are offset so their heads line up with the standing guard
+# (crest centre x~30): the windup sits back, the thrust lunges forward.
+WINDUP_X = 4
+THRUST_X = 8
 
 
 def load(name: str) -> Image.Image:
@@ -84,127 +78,69 @@ def grid(im: Image.Image, n: int, size: int = 48) -> list[Image.Image]:
             for i in range(n)]
 
 
-def opaque(im: Image.Image, x: int, y: int) -> bool:
-    return 0 <= x < im.width and 0 <= y < im.height and im.getpixel((x, y))[3] > 0
+def palette_of(images: list[Image.Image]) -> list[tuple]:
+    seen = set()
+    for im in images:
+        for p in im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata():
+            if p[3] > 0:
+                seen.add(p[:3])
+    return sorted(seen)
 
 
-def outline(im: Image.Image) -> None:
-    """Close any gap in the 1px ink outline (after pixels were moved)."""
-    add = []
-    for y in range(im.height):
-        for x in range(im.width):
-            if opaque(im, x, y):
+def family(c: tuple) -> str:
+    r, g, b = c[:3]
+    if max(r, g, b) < 40:
+        return "ink"
+    if r > 1.6 * g and r > 90:
+        return "red"
+    if g > r + 8:
+        return "green"
+    if r > b + 30:
+        return "warm"
+    return "neutral"
+
+
+def snap(im: Image.Image, pal: list[tuple]) -> Image.Image:
+    """Map every pixel to the nearest colour the guard already uses, so RD
+    keyframes (which came back a brighter green) match the idle frames.
+    Nearest by luma-weighted distance, keeping a little extra weight on luma."""
+    out = im.copy()
+    px = out.load()
+    cache: dict[tuple, tuple] = {}
+    for y in range(out.height):
+        for x in range(out.width):
+            r, g, b, a = px[x, y]
+            if a == 0:
                 continue
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                if opaque(im, x + dx, y + dy) and im.getpixel((x + dx, y + dy))[:3] != INK[:3] \
-                        and sum(im.getpixel((x + dx, y + dy))[:3]) > 40:
-                    add.append((x, y))
-                    break
-    for p in add:
-        im.putpixel(p, INK)
+            k = (r, g, b)
+            if k not in cache:
+                # snap within a colour family, so the crest never turns into
+                # loincloth brown and the loincloth never turns spear grey
+                fam = family(k)
+                cands = [c for c in pal if family(c) == fam] or pal
+
+                def dist(c: tuple) -> float:
+                    dl = (0.3 * (r - c[0]) + 0.59 * (g - c[1]) + 0.11 * (b - c[2]))
+                    return 0.3 * (r - c[0]) ** 2 + 0.59 * (g - c[1]) ** 2 + 0.11 * (b - c[2]) ** 2 + 2 * dl * dl
+                cache[k] = min(cands, key=dist)
+            px[x, y] = cache[k] + (a,)
+    return out
 
 
-def strip_spear(still: Image.Image) -> tuple[Image.Image, Image.Image]:
-    """Body without its spear, and the gripping hand on its own layer.
-
-    The shaft leans a little, so it and its outline cover columns 37-41. Only
-    the hand and the end of the forearm (column 37, rows 16-19) survive."""
-    body = still.copy()
-    hand = Image.new("RGBA", still.size, (0, 0, 0, 0))
-    for p in HAND:
-        hand.putpixel(p, still.getpixel(p))
-    for y in range(still.height):
-        for x in range(SPEAR_X[0], SPEAR_X[1] + 1):
-            if x == 37 and 16 <= y <= 19:
-                continue
-            body.putpixel((x, y), (0, 0, 0, 0))
-    return body, hand
-
-
-def spear(im: Image.Image, hx: int, hy: int, back: int, front: int, angle: float = 0.0) -> None:
-    """Spear through the hand at (hx, hy): `back` px of shaft behind, tip `front` px ahead.
-    angle in degrees, positive tips the point up."""
-    ca, sa = math.cos(math.radians(angle)), -math.sin(math.radians(angle))
-    pts: dict[tuple[int, int], tuple] = {}
-
-    def put(t: float, side: int, c: tuple) -> None:
-        x = round(hx + t * ca - side * sa)
-        y = round(hy + t * sa + side * ca)
-        if (x, y) not in pts or c != INK:
-            pts[(x, y)] = c
-
-    for i in range(-back, front - 4):
-        put(i, -1, INK)
-        put(i, 1, INK)
-    for i in range(-back, front - 4):
-        put(i, 0, SHAFT if i % 5 else SHAFT_D)
-    put(-back - 1, 0, INK)
-    # leaf blade: 5 px long, 3 px tall at the base
-    for k, (half, c) in enumerate([(1, HEAD_D), (1, HEAD), (1, HEAD_L), (0, HEAD_L), (0, HEAD)]):
-        t = front - 4 + k
-        for s in range(-half - 1, half + 2):
-            put(t, s, INK)
-        for s in range(-half, half + 1):
-            put(t, s, c if s == 0 else HEAD_D)
-    put(front + 1, 0, INK)
-    for (x, y), c in pts.items():
-        if 0 <= x < im.width and 0 <= y < im.height:
-            if c == INK and im.getpixel((x, y))[3] > 0 and im.getpixel((x, y))[:3] != INK[:3]:
-                continue   # an outline never paints over the body
-            im.putpixel((x, y), c)
+def keyframe(name: str, ox: int, pal: list[tuple]) -> Image.Image:
+    """An RD attack keyframe (28 px tall), feet on the frame's bottom row,
+    shifted ox px right so the head lines up with the standing guard, and
+    snapped to the guard's palette."""
+    im = snap(load(name), pal)
+    f = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
+    f.alpha_composite(im, (ox, FH - im.height))
+    return f
 
 
 def place(layer: Image.Image, dx: int, dy: int) -> Image.Image:
     out = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
     out.alpha_composite(layer, (dx, BASE_Y + dy))
     return out
-
-
-def arm(im: Image.Image, x0: int, x1: int, y: int, skin: tuple, dark: tuple) -> None:
-    """Forearm stretched out to the hand: two rows of skin between x0 and x1."""
-    for x in range(x0, x1 + 1):
-        im.putpixel((x, y), skin)
-        im.putpixel((x, y + 1), dark)
-
-
-def attack(body: Image.Image, hand: Image.Image, dx: int, dy: int, ext: int,
-        rear: int, front: int, streak: bool = False) -> Image.Image:
-    """One two-handed attack frame. The body is shifted by (dx, dy). The front
-    hand reaches `ext` px further forward on a stretched arm; the rear fist grips
-    the shaft low, at the front of the belly (column `rear` before the shift).
-    The spear runs from the rear fist through the front hand, `front` px past it,
-    so it tilts up a little like a thrust from the hip."""
-    f = place(body, dx, dy)
-    hx, hy = 38 + dx + ext, BASE_Y + HAND_Y + dy
-    rx, ry = rear + dx, hy + 3
-    skin = hand.getpixel(HAND[0])
-    dark = hand.getpixel(HAND[2])
-    if ext > 0:
-        arm(f, 37 + dx, hx - 1, hy, skin, dark)
-    angle = math.degrees(math.atan2(ry - hy, hx - rx))
-    spear(f, hx, hy, round(math.hypot(hx - rx, ry - hy)) + 4, front, angle)
-    # rear fist on the shaft, forearm angled back up towards the shoulder
-    fore = [(rx - 1, ry - 2), (rx - 2, ry - 3)]
-    fist = [(rx, ry - 1), (rx + 1, ry - 1), (rx, ry), (rx + 1, ry), (rx, ry + 1), (rx + 1, ry + 1)]
-    ring = set()
-    for x, y in fore + fist:
-        for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            ring.add((x + ox, y + oy))
-    for q in ring - set(fore) - set(fist):
-        f.putpixel(q, INK)
-    for x, y in fore:
-        f.putpixel((x, y), FAR_ARM)
-    for x, y in fist:
-        f.putpixel((x, y), FIST_L if y < ry + 1 else FIST)
-    f.alpha_composite(hand, (dx + ext, BASE_Y + dy))
-    if streak:
-        for i in range(3):
-            x = hx - 10 - i * 4
-            if 0 <= x < FW:
-                f.putpixel((x, hy - 4), (230, 230, 220, 120))
-                f.putpixel((x - 1, hy - 4), (230, 230, 220, 70))
-    outline(f)
-    return f
 
 
 def hiss(still: Image.Image) -> Image.Image:
@@ -247,21 +183,21 @@ def stun(still: Image.Image) -> Image.Image:
 
 def frames_jade() -> list[Image.Image]:
     still = fix_still(load("rd_still.png"))
-    body, hand = strip_spear(still)
     out: list[Image.Image] = []
     for fr in grid(load("rd_idle.png"), 8) + grid(load("rd_walk.png"), 8):
         f = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
         f.alpha_composite(fr, (0, 0))
         out.append(f)
+    pal = palette_of([still] + out)
     out.append(hiss(still))
-    # windup: rock back and crouch, both hands drawing the spear back
-    out.append(attack(body, hand, -1, 0, -2, 28, 7))
-    out.append(attack(body, hand, -2, 1, -3, 27, 5))
-    # jab: lunge forward with the whole body, both hands driving the spear
-    out.append(attack(body, hand, 3, 0, 4, 31, 15, True))
-    out.append(attack(body, hand, 4, 0, 5, 31, 16))
-    # recover: settle back, point dropping
-    out.append(attack(body, hand, 1, 0, 1, 29, 10))
+    # windup: both hands draw the spear back, body rocking onto the back leg
+    out.append(keyframe("rd_windup.png", WINDUP_X, pal))
+    out.append(keyframe("rd_windup.png", WINDUP_X - 2, pal))
+    # jab: lunge, both arms driving the spear forward, then hold
+    out.append(keyframe("rd_thrust.png", THRUST_X - 1, pal))
+    out.append(keyframe("rd_thrust.png", THRUST_X, pal))
+    # recover: back into the two-handed ready pose before standing up again
+    out.append(keyframe("rd_windup.png", WINDUP_X, pal))
     out.append(hurt(still))
     out.append(stun(still))
     assert len(out) == len(COLS)

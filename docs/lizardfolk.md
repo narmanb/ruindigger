@@ -80,10 +80,16 @@ of chunk F; mole raiders are F2, and jail rescues are chunk G.
   villages.
 - Art: `tools/assetgen/gen_lizardfolk.py` → `assets/gen/lizardfolk.png`
   (24 frames × 2 looks, 64×48: idle ×8, walk ×8, hiss, windup ×2, jab ×2,
-  recover, hurt, stun). Idle, walk and the base still are Retro Diffusion
-  output kept in `tools/assetgen/source/lizardfolk/` (see its README); the
-  script trims the tail, restores the yellow eye, builds the spear attack,
-  hiss, hurt and stun frames from the still, and recolours the ochre look.
+  recover, hurt, stun). The source art is Retro Diffusion output kept in
+  `tools/assetgen/source/lizardfolk/` (see its README): the base still, the
+  idle and walk loops, and two attack keyframes (two-handed windup and
+  lunging thrust). The script:
+  - trims the tail and restores the yellow eye;
+  - snaps the keyframes to the guard's colours;
+  - lays out the attack as windup ×2, jab ×2 and recover, with the lunge done
+    by offsets;
+  - draws the hiss, hurt and stun frames from the still;
+  - recolours everything for the ochre look.
   `Lizardfolk.SPR_*` and `F_*` constants describe the layout. The guards use `src/fx/flash_unlit.gdshader`:
   the hit flash, drawn unlit like the village art.
 - Tuning is in `LIZARD_*` in `src/autoload/balance.gd`.
