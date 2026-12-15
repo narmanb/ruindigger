@@ -248,12 +248,27 @@ func _build_yard(lc: int) -> void:
 	cs.position = Vector2(lc * C - cg.get_width() / 2.0, cage_top)
 	add_child(cs)
 	# yard clutter: a little near the door, a lot of open room to the right of the lift
-	for e: Array in [["crate", 56.0], ["crate", 57.0], ["pipe", 61.5], ["sign", 66.0], ["cache", 70.0], ["pebbles", 83.0],
-			["crate", 88.0], ["pipe", 92.0], ["crate", 93.5], ["sign", 98.0], ["pebbles", 101.0], ["bones", 104.0]]:
-		_prop(String(e[0]), Vector2(float(e[1]) * C, gy))
-	_prop("crate", Vector2(56.5 * C, gy - 14))
-	for lx in [54.5, 66.0, 74.0, 83.0, 96.0]:
+	for e: Array in [["yard_crate", 56.0], ["yard_barrel", 58.8], ["yard_pipes", 61.0], ["yard_cache", 64.5], ["yard_sign", 67.0],
+			["yard_cart", 70.5], ["pebbles", 83.0], ["yard_barrel", 87.0], ["yard_crate", 88.5], ["yard_pipes", 91.5],
+			["yard_crate", 93.5], ["yard_cart", 96.0], ["yard_sign", 99.0], ["pebbles", 101.0], ["bones", 104.0]]:
+		var nm := String(e[0])
+		if nm.begins_with("yard_"):
+			_yard_prop(nm, Vector2(float(e[1]) * C, gy))
+		else:
+			_prop(nm, Vector2(float(e[1]) * C, gy))
+	_yard_prop("yard_crate", Vector2(56.0 * C, gy - 22))
+	_yard_prop("yard_crate", Vector2(93.5 * C, gy - 22))
+	for lx in [54.0, 66.0, 74.0, 83.0, 98.0]:
 		_lamp_post(Vector2(lx * C, gy))
+
+
+func _yard_prop(n: String, p: Vector2) -> void:
+	var t := OutpostArt.tex(n)
+	var s := Sprite2D.new()
+	s.texture = t
+	s.centered = false
+	s.position = Vector2(p.x - t.get_width() / 2.0, p.y + Balance.GROUND_SINK - t.get_height())
+	add_child(s)
 
 
 func _reg_glow(g: Sprite2D, list: Array) -> void:
@@ -293,16 +308,16 @@ func _prop(n: String, p: Vector2, parent: Node = null) -> Sprite2D:
 
 
 func _lamp_post(p: Vector2) -> void:
-	var post := Line2D.new()
-	post.add_point(p + Vector2(0, Balance.GROUND_SINK))
-	post.add_point(p + Vector2(0, -40))
-	post.add_point(p + Vector2(6, -42))
-	post.width = 2.0
-	post.default_color = Color("2a1a12")
-	add_child(post)
+	var art := OutpostArt.tex("yard_lamp")
+	var s := Sprite2D.new()
+	s.texture = art
+	s.centered = false
+	s.position = Vector2(p.x - art.get_width() / 2.0, p.y + Balance.GROUND_SINK - art.get_height())
+	add_child(s)
 	var lamp := Entities.Lamp.new()
 	lamp.mine = self
-	lamp.position = p + Vector2(6, -40)
+	lamp.show_sprite = false
+	lamp.position = s.position + Vector2(16.0, 16.5)    # the lantern in the art
 	add_child(lamp)
 	_reg_glow(lamp.glow, _glow_out)
 

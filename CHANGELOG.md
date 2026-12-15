@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.34.8
+**Yard art**
+- The yard outside has new Retro Diffusion props: crates, oil drums, stacked pipes, a supply chest, warning signs, ore carts and street lamps with a glowing lantern.
+
 ## 0.34.7
 **Station labels**
 - The supply locker now has a label too (SUPPLY).

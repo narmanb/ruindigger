@@ -411,7 +411,92 @@ def m_pipe():
     return p
 
 
+WOOD = (150, 98, 54, 255)
+WOOD_D = (104, 64, 36, 255)
+WOOD_L = (190, 132, 76, 255)
+
+
+def y_crate():
+    p = Pic(28, 28)
+    p.r(0, 0, 28, 28, OUT)
+    p.r(2, 2, 24, 24, WOOD)
+    p.r(2, 2, 24, 3, WOOD_L)
+    p.r(2, 23, 24, 3, WOOD_D)
+    p.d.line([(3, 3), (24, 24)], fill=WOOD_D, width=2)
+    p.d.line([(24, 3), (3, 24)], fill=WOOD_D, width=2)
+    return p
+
+
+def y_barrel():
+    p = Pic(20, 28)
+    p.r(2, 0, 16, 28, OUT)
+    p.r(3, 1, 14, 26, (96, 84, 116, 255))
+    p.r(3, 1, 4, 26, LIGHT)
+    p.r(2, 6, 16, 3, OUT)
+    p.r(2, 19, 16, 3, OUT)
+    p.hazard(3, 12, 14, 4)
+    return p
+
+
+def y_pipes():
+    p = Pic(56, 26)
+    for (x, y) in ((0, 14), (18, 14), (36, 14), (9, 2), (27, 2)):
+        p.d.ellipse([x, y, x + 19, y + 11], fill=OUT)
+        p.d.ellipse([x + 2, y + 2, x + 17, y + 9], fill=RUST_L)
+        p.d.ellipse([x + 6, y + 4, x + 13, y + 7], fill=OUT)
+    return p
+
+
+def y_sign():
+    p = Pic(28, 48)
+    p.r(12, 14, 4, 34, OUT)
+    p.r(13, 14, 2, 34, DARK)
+    p.d.polygon([(14, 0), (27, 13), (14, 26), (1, 13)], fill=OUT)
+    p.d.polygon([(14, 3), (24, 13), (14, 23), (4, 13)], fill=Y)
+    p.r(13, 7, 2, 8, OUT)
+    p.r(13, 17, 2, 2, OUT)
+    return p
+
+
+def y_cache():
+    p = Pic(32, 22)
+    p.r(0, 4, 32, 18, OUT)
+    p.r(1, 5, 30, 16, (84, 96, 80, 255))
+    p.r(1, 5, 30, 3, (126, 146, 112, 255))
+    p.r(0, 0, 32, 8, OUT)
+    p.r(1, 1, 30, 5, (100, 114, 92, 255))
+    p.r(13, 8, 6, 6, Y)
+    p.r(14, 10, 4, 3, OUT)
+    return p
+
+
+def y_lamp():
+    p = Pic(24, 64)
+    p.r(9, 8, 4, 56, OUT)
+    p.r(10, 8, 2, 56, DARK)
+    p.r(9, 6, 14, 3, OUT)
+    p.r(18, 6, 4, 6, OUT)
+    p.r(16, 10, 8, 12, OUT)
+    p.r(17, 11, 6, 10, AMBER_L)
+    p.r(6, 60, 10, 4, OUT)
+    return p
+
+
+def y_cart():
+    p = Pic(48, 32)
+    p.r(2, 10, 44, 16, OUT)
+    p.r(3, 11, 42, 14, RUST_L)
+    p.r(3, 11, 42, 3, (190, 110, 60, 255))
+    p.r(6, 4, 36, 8, (70, 60, 80, 255))
+    for x in (8, 18, 28):
+        p.r(x, 2, 8, 6, (90, 80, 100, 255))
+    for cx in (12, 36):
+        p.d.ellipse([cx - 6, 20, cx + 6, 32], fill=OUT)
+        p.d.ellipse([cx - 3, 23, cx + 3, 29], fill=LIGHT)
+    return p
+
+
 if __name__ == "__main__":
     out = sys.argv[1]
-    for n, fn in [("int_wall", int_wall), ("int_floor", int_floor), ("int_ceiling", int_ceiling), ("m_generator", m_generator), ("m_tank", m_tank), ("m_breaker", m_breaker), ("m_manifold", m_manifold), ("m_girder", m_girder), ("m_pipe", m_pipe)]:
+    for n, fn in [("int_wall", int_wall), ("int_floor", int_floor), ("int_ceiling", int_ceiling), ("m_generator", m_generator), ("m_tank", m_tank), ("m_breaker", m_breaker), ("m_manifold", m_manifold), ("m_girder", m_girder), ("m_pipe", m_pipe), ("y_crate", y_crate), ("y_barrel", y_barrel), ("y_pipes", y_pipes), ("y_sign", y_sign), ("y_cache", y_cache), ("y_lamp", y_lamp), ("y_cart", y_cart)]:
         fn().im.save(os.path.join(out, n + "_in.png"))

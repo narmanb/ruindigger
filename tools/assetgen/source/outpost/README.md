@@ -32,3 +32,9 @@ Machines `gen_generator`, `gen_tank`, `gen_breaker` (seed 1) and `gen_manifold` 
 `m_*` redrawn at 0.65 with a terminal as style reference. RD shrinks them a little inside the frame.
 Smoke, steam and lamp blinks are drawn in code (`_animate` in outpost.gd). The ceiling pipe run and
 cables are still code-drawn (an RD pipe strip came out incomplete).
+
+## Yard props (0.34.8)
+
+`yard_*` (crate, barrel, pipes, sign, cache, lamp, cart): blueprints `y_*`, strength 0.6 with a
+terminal as style reference. Picks: crate 1, barrel 1, pipes 1, sign 1, cache 2, lamp 1, cart 2.
+The lamp's lantern is part of the art; the game adds only the light and glow at its position.

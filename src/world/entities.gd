@@ -259,12 +259,14 @@ class Lamp extends Node2D:
 	var light: PointLight2D
 	var glow: Sprite2D
 	var mine: Node
+	var show_sprite := true     # false when the lamp's art already draws the lantern
 
 	func _ready() -> void:
-		var s := Sprite2D.new()
-		s.texture = SpriteDB.prop_texture("lantern")
-		s.offset = Vector2(0, 0)
-		add_child(s)
+		if show_sprite:
+			var s := Sprite2D.new()
+			s.texture = SpriteDB.prop_texture("lantern")
+			s.offset = Vector2(0, 0)
+			add_child(s)
 		light = PointLight2D.new()
 		light.texture = load("res://assets/gen/light.png")
 		light.color = color
