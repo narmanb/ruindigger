@@ -5,6 +5,7 @@
 - Terrain redraws are about 5x cheaper. Each time a chunk of rock changed (digging, sand sliding, a ceiling collapse), its shading was worked out cell by cell with a neighbour search. That cost about 6 ms per chunk on a desktop and far more on handhelds, which caused the long slowdowns during collapses and the spikes while drilling. Shading is now computed for the whole chunk in one pass, with identical output.
 - The water and lava shaders are compiled while the screen fades in, instead of stalling a frame when the first drop appears.
 - Short sound effects are loaded at startup instead of on their first play.
+- The performance report splits every frame into physics, scripts, draw (canvas redraws, rendering and the vsync wait) and GPU time, for the summary, each slow frame and each timeline row. Rows also count chunk redraws, lights and particle emitters in view, glow sprites in view, and whether Low effects was on.
 
 ## 0.35.1
 **Outpost panel fixes**

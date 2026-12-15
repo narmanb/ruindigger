@@ -2387,10 +2387,18 @@ static func perf(t: Node) -> void:
 	await _settle(t)
 	var rep: String = Perf.last_report
 	var ok := not Perf.active and rep.begins_with("RUIN DIGGER PERFORMANCE REPORT") and rep.ends_with("END OF REPORT")
-	for part in ["wall intervals", "p95", "p99", "sampled peak", "collision rebuilds", "enemy paths", "device:", "load (ms): generation", "construction", "time to playable", "loading frames", "SUMMARY", "fps: average", "SLOW FRAMES", "TIMELINE", "t_s,zone,fps", str(ProjectSettings.get_setting("application/config/version"))]:
+	for part in ["wall intervals", "p95", "p99", "sampled peak", "collision rebuilds", "enemy paths", "device:", "load (ms): generation", "construction", "time to playable", "loading frames", "SUMMARY", "fps: average", "SLOW FRAMES", "TIMELINE", "t_s,zone,fps", "frame breakdown", "draw_ms", "lights_in_view", "glows_in_view", str(ProjectSettings.get_setting("application/config/version"))]:
 		if not rep.contains(part):
 			ok = false
 	t.check(ok, "leaving the dive finishes the report: device, summary, slow frames and timeline (%d characters)" % rep.length())
+	var cols_ok := true
+	var in_rows := false
+	for line in rep.split("\n"):
+		if line.begins_with("t_s,zone,"):
+			in_rows = true
+		elif in_rows and line != "END OF REPORT":
+			cols_ok = cols_ok and line.split(",").size() == 24
+	t.check(cols_ok, "every timeline row has the frame breakdown and effect counts (24 columns)")
 	t.check(Perf.last_path != "" and FileAccess.file_exists(Perf.last_path), "the report is also saved as a text file")
 	t.check(rep.length() < 120000, "the report is small enough to paste")
 	# 0.33.3: switched on in the middle of a dive (from pause > settings).

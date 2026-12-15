@@ -18,8 +18,9 @@ var last_report := ""            # the newest finished report
 var last_path := ""              # where it was saved
 var seconds := 0.0
 var frames := 0
-var rows: Array = []             # [t, zone, fps, avg_ms, worst_ms, phys_ms, water_ms, sand_ms, lava_ms, drops, wcells, sand, enemies, rocks, draws]
-var spikes: Array = []           # [t, ms, zone, drops, sand, enemies, rocks]
+var rows: Array = []             # [t, zone, fps, avg_ms, worst_ms, phys_ms, water_ms, sand_ms, lava_ms, drops, wcells, sand, enemies, rocks, draws,
+                                 #  scripts_ms, draw_ms, gpu_ms, redraws, lights_lit, lights, particles, glows, low_effects]
+var spikes: Array = []           # [t, ms, zone, drops, sand, enemies, rocks, scripts_ms, phys_ms, draw_ms, gpu_ms, redraws]
 var frame_ms: PackedFloat32Array = PackedFloat32Array()
 var _last_us := 0
 var _ticks := 0
@@ -34,10 +35,24 @@ var _sys_total := {"water": 0.0, "sand": 0.0, "lava": 0.0, "stress": 0.0, "colli
 var _sys_worst := {"water": 0.0, "sand": 0.0, "lava": 0.0, "stress": 0.0, "collision": 0.0}
 var _row_span := INTERVAL
 var _start := {}
+# Frame breakdown (ms summed over the row): main-thread scripts and nodes,
+# render submission on the CPU, and GPU time where the driver reports it.
+var _proc := 0.0
+var _rcpu := 0.0
+var _rgpu := 0.0
+var _redraws_row := 0
+var _redraws_last := 0
+var _tot := {"proc": 0.0, "phys": 0.0, "rcpu": 0.0, "rgpu": 0.0}
+var _tot_n := 0
+var _lights: Array = []        # every Light2D added while recording
+var _particles: Array = []     # every CPU/GPU particle emitter
+var _measuring := false
+var _bn := 0                   # frames in this row's breakdown sums
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_priority = -1000000
 	Settings.changed.connect(_on_settings)
 
 
@@ -78,6 +93,26 @@ func begin(m: Node) -> void:
 	_phys = 0.0
 	_sys_n = 0
 	_row_span = INTERVAL
+	_proc = 0.0
+	_rcpu = 0.0
+	_rgpu = 0.0
+	_bn = 0
+	_redraws_row = 0
+	_redraws_last = int(m.view.redraw_count)
+	for k in _tot:
+		_tot[k] = 0.0
+	_tot_n = 0
+	_lights.clear()
+	_particles.clear()
+	for n in m.find_children("*", "Light2D", true, false):
+		_lights.append(n)
+	for n in m.find_children("*", "CPUParticles2D", true, false) + m.find_children("*", "GPUParticles2D", true, false):
+		_particles.append(n)
+	if not get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.connect(_on_node_added)
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	_measuring = true
+	_hook_frames(true)
 	for k in _sys:
 		_sys[k] = 0.0
 		_sys_total[k] = 0.0
@@ -91,6 +126,121 @@ func begin(m: Node) -> void:
 		"stage": String(Game.run.get("stage", "mine")),
 		"mission": String(Game.run.get("mission", "")),
 	}
+
+
+## Frame timing. Order within a frame: physics steps (physics_frame fires
+## before each), process_frame, every node's _process (Perf runs first, the
+## end marker last), deferred calls and canvas _draw, render and buffer swap,
+## frame_post_draw. Draw time therefore includes waiting for vsync.
+var _phys_start := 0
+var _s_start := 0
+var _s_end := 0
+var _r_end := 0
+var _f_phys := 0.0
+var _f_scripts := 0.0
+var _f_draw := 0.0
+var _end_marker: Node
+
+
+class EndMarker extends Node:
+	var perf: Node
+
+	func _process(_d: float) -> void:
+		perf.set("_s_end", Time.get_ticks_usec())
+
+
+func _hook_frames(on: bool) -> void:
+	var tree := get_tree()
+	if on:
+		if not tree.physics_frame.is_connected(_on_physics_frame):
+			tree.physics_frame.connect(_on_physics_frame)
+			tree.process_frame.connect(_on_frame_start)
+			RenderingServer.frame_post_draw.connect(_on_post_draw)
+		if _end_marker == null:
+			_end_marker = EndMarker.new()
+			_end_marker.perf = self
+			_end_marker.process_priority = 1000000
+			_end_marker.process_mode = Node.PROCESS_MODE_ALWAYS
+			add_child(_end_marker)
+		_phys_start = 0
+		_s_start = 0
+		_s_end = 0
+		_r_end = 0
+	elif tree.physics_frame.is_connected(_on_physics_frame):
+		tree.physics_frame.disconnect(_on_physics_frame)
+		tree.process_frame.disconnect(_on_frame_start)
+		RenderingServer.frame_post_draw.disconnect(_on_post_draw)
+
+
+func _on_physics_frame() -> void:
+	if _phys_start == 0:
+		_phys_start = Time.get_ticks_usec()
+
+
+func _on_frame_start() -> void:
+	var now := Time.get_ticks_usec()
+	_f_phys = (now - _phys_start) / 1000.0 if _phys_start > 0 else 0.0
+	if _s_start > 0 and _s_end >= _s_start and _r_end >= _s_end:
+		_f_scripts = (_s_end - _s_start) / 1000.0
+		_f_draw = (_r_end - _s_end) / 1000.0
+	else:
+		_f_scripts = 0.0
+		_f_draw = 0.0
+	_s_start = now
+	_phys_start = 0
+
+
+func _on_post_draw() -> void:
+	_r_end = Time.get_ticks_usec()
+
+
+func _on_node_added(n: Node) -> void:
+	if n is Light2D:
+		_lights.append(n)
+	elif n is CPUParticles2D or n is GPUParticles2D:
+		_particles.append(n)
+
+
+func _stop_measuring() -> void:
+	if get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.disconnect(_on_node_added)
+	_hook_frames(false)
+	if _measuring:
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), false)
+		_measuring = false
+
+
+## [lights lit in view, lights alive, particle emitters emitting in view,
+## glow sprites in view]. Run once per row, not per frame.
+func _effects() -> Array:
+	var vp := get_viewport()
+	var view := Rect2(vp.get_canvas_transform().affine_inverse() * Vector2.ZERO,
+			vp.get_visible_rect().size / vp.get_canvas_transform().get_scale()).grow(96.0)
+	var lit := 0
+	var alive: Array = []
+	for l in _lights:
+		if is_instance_valid(l):
+			alive.append(l)
+			var light := l as Light2D
+			if light.enabled and light.is_visible_in_tree() and view.has_point(light.global_position):
+				lit += 1
+	_lights = alive
+	var emitting := 0
+	var parts: Array = []
+	for e in _particles:
+		if is_instance_valid(e):
+			parts.append(e)
+			var n2 := e as Node2D
+			if bool(e.get("emitting")) and n2.is_visible_in_tree() and view.has_point(n2.global_position):
+				emitting += 1
+	_particles = parts
+	var glows := 0
+	var gr = mine.get("glow_root")
+	if gr is Node2D:
+		for c in (gr as Node2D).get_children():
+			if c is Node2D and not c is TerrainView.GlowChunk and (c as Node2D).visible and view.has_point((c as Node2D).global_position):
+				glows += 1
+	return [lit, _lights.size(), emitting, glows]
 
 
 ## From Game.goto through Mine._ready, including outgoing fade, teardown
@@ -142,12 +292,33 @@ func _process(_delta: float) -> void:
 	_acc += delta
 	_n += 1
 	_worst = maxf(_worst, ms)
-	_phys += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+	# This interval is the last frame's scripts and draw plus this frame's
+	# physics, timed by _on_frame_start (Engine monitors only refresh once a
+	# second, too slowly for single frames).
+	var ph := _f_phys
+	var pr := _f_scripts
+	var rc := _f_draw
+	var rg := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	if frames > 30:
+		_phys += ph
+		_proc += pr
+		_rcpu += rc
+		_rgpu += rg
+		_bn += 1
+		_tot.phys += ph
+		_tot.proc += pr
+		_tot.rcpu += rc
+		_tot.rgpu += rg
+		_tot_n += 1
+	var rd := int(mine.view.redraw_count) if is_instance_valid(mine.view) else _redraws_last
+	var frame_redraws := rd - _redraws_last
+	_redraws_last = rd
+	_redraws_row += frame_redraws
 	if frame_ms.size() < 200000:
 		frame_ms.append(ms)
 	if ms >= SPIKE_MS and frames > 30 and spikes.size() < MAX_SPIKES:
 		var c := _counts()
-		spikes.append([seconds, ms, _zone(), c[0], c[2], c[3], c[4]])
+		spikes.append([seconds, ms, _zone(), c[0], c[2], c[3], c[4], pr, ph, rc, rg, frame_redraws])
 	if _acc >= _row_span:
 		_flush_row()
 
@@ -176,12 +347,19 @@ func _flush_row() -> void:
 	_peak_bytes = maxi(_peak_bytes, OS.get_static_memory_usage())
 	var c := _counts()
 	var n := maxi(1, _n)
+	var bn := maxi(1, _bn)
 	var pn := maxi(1, _sys_n)
 	rows.append([
-		seconds, _zone(), float(n) / maxf(0.001, _acc), _acc * 1000.0 / n, _worst, _phys / n,
+		seconds, _zone(), float(n) / maxf(0.001, _acc), _acc * 1000.0 / n, _worst, _phys / bn,
 		float(_sys["water"]) / pn / 1000.0, float(_sys["sand"]) / pn / 1000.0, float(_sys["lava"]) / pn / 1000.0,
 		c[0], c[1], c[2], c[3], c[4], int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
-	])
+		_proc / bn, _rcpu / bn, _rgpu / bn, _redraws_row,
+	] + _effects() + [1 if Settings.low_effects() else 0])
+	_bn = 0
+	_proc = 0.0
+	_rcpu = 0.0
+	_rgpu = 0.0
+	_redraws_row = 0
 	_acc = 0.0
 	_n = 0
 	_worst = 0.0
@@ -201,11 +379,12 @@ func _merge_rows() -> void:
 		var a: Array = rows[i]
 		var b: Array = rows[i + 1]
 		var m: Array = b.duplicate()
-		for k in [2, 3, 5, 6, 7, 8]:
+		for k in [2, 3, 5, 6, 7, 8, 15, 16, 17]:
 			m[k] = (float(a[k]) + float(b[k])) * 0.5
 		m[4] = maxf(float(a[4]), float(b[4]))
-		for k in [9, 10, 11, 12, 13, 14]:
+		for k in [9, 10, 11, 12, 13, 14, 19, 20, 21, 22, 23]:
 			m[k] = maxi(int(a[k]), int(b[k]))
+		m[18] = int(a[18]) + int(b[18])
 		out.append(m)
 	rows = out
 	_row_span *= 2.0
@@ -218,6 +397,7 @@ func finish() -> String:
 	if _n > 0 and is_instance_valid(mine):
 		_flush_row()
 	active = false
+	_stop_measuring()
 	if frames < 60:
 		mine = null
 		return last_report       # too short to mean anything
@@ -268,6 +448,12 @@ func build_report() -> String:
 	lines.append("frames under 30 fps: %.2f%% (%d)   under 20 fps: %.2f%% (%d)" % [100.0 * slow30 / nf, slow30, 100.0 * slow20 / nf, slow20])
 	lines.append("wall intervals (ms), first %d samples: p50 %.2f | p95 %.2f | p99 %.2f | max %.2f | over 16.67 ms %.1f%%" % [
 		frame_ms.size(), _pct(sorted, 0.5), _pct(sorted, 0.95), _pct(sorted, 0.99), _pct(sorted, 1.0), over_budget * 100.0 / nf])
+	var tn := maxi(1, _tot_n)
+	var gpu_avg: float = _tot.rgpu / tn
+	lines.append("frame breakdown, average ms: physics %.2f | scripts %.2f | draw %.2f | gpu %s" % [
+		_tot.phys / tn, _tot.proc / tn, _tot.rcpu / tn,
+		("%.2f" % gpu_avg) if gpu_avg > 0.0 else "n/a (driver gives no gpu timing)"])
+	lines.append("  (draw = canvas redraws, terrain chunk recording, rendering and the wait for vsync; at 60 Hz a frame that is mostly draw is GPU or fill bound)")
 	var ticks := maxi(1, _ticks)
 	var current := OS.get_static_memory_usage()
 	lines.append("static memory (MiB) start %.2f | sampled peak %.2f | current %.2f" % [
@@ -291,14 +477,14 @@ func build_report() -> String:
 	lines.append("memory: %.0f MB static   objects %d   nodes %d" % [Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))])
 	lines.append("")
 	lines.append("SLOW FRAMES (over %.0f ms): %d%s" % [SPIKE_MS, spikes.size(), " (list full)" if spikes.size() >= MAX_SPIKES else ""])
-	lines.append("t_s,ms,zone,droplets,sand_moving,enemies,falling_rock")
+	lines.append("t_s,ms,zone,droplets,sand_moving,enemies,falling_rock,scripts_ms,physics_ms,draw_ms,gpu_ms,chunk_redraws")
 	for s: Array in spikes:
-		lines.append("%.1f,%.0f,%s,%d,%d,%d,%d" % [s[0], s[1], s[2], s[3], s[4], s[5], s[6]])
+		lines.append("%.1f,%.0f,%s,%d,%d,%d,%d,%.1f,%.1f,%.1f,%.1f,%d" % s)
 	lines.append("")
 	lines.append("TIMELINE (one row per %.0f s)" % _row_span)
-	lines.append("t_s,zone,fps,frame_ms,worst_ms,physics_ms,water_ms,sand_ms,lava_ms,droplets,water_cells,sand_moving,enemies,falling_rock,draw_calls")
+	lines.append("t_s,zone,fps,frame_ms,worst_ms,physics_ms,water_ms,sand_ms,lava_ms,droplets,water_cells,sand_moving,enemies,falling_rock,draw_calls,scripts_ms,draw_ms,gpu_ms,chunk_redraws,lights_in_view,lights_total,particles_in_view,glows_in_view,low_effects")
 	for r: Array in rows:
-		lines.append("%.0f,%s,%.0f,%.1f,%.0f,%.1f,%.2f,%.2f,%.2f,%d,%d,%d,%d,%d,%d" % [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], r[12], r[13], r[14]])
+		lines.append("%.0f,%s,%.0f,%.1f,%.0f,%.1f,%.2f,%.2f,%.2f,%d,%d,%d,%d,%d,%d,%.2f,%.2f,%.2f,%d,%d,%d,%d,%d,%d" % r)
 	lines.append("END OF REPORT")
 	return "\n".join(lines)
 
