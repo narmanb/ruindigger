@@ -636,12 +636,25 @@ func _open_panel(p: Control) -> void:
 	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	p.grow_vertical = Control.GROW_DIRECTION_BOTH
 	await get_tree().process_frame
+	_fit_panel(p)
 	# A touch or cancel action can replace the panel before layout finishes.
 	if not is_instance_valid(p) or panel != p:
 		return
 	var btn := _first_button(p)
 	if btn:
 		btn.grab_focus()
+
+
+## Shrink a panel that is wider or taller than the screen (16:9 handhelds
+## show less width than a phone) so nothing is cut off at the edges.
+func _fit_panel(p: Control) -> void:
+	if not is_instance_valid(p):
+		return
+	var avail := get_viewport().get_visible_rect().size - Vector2(12, 12)
+	var sz := p.get_combined_minimum_size()
+	var k := minf(1.0, minf(avail.x / maxf(sz.x, 1.0), avail.y / maxf(sz.y, 1.0)))
+	p.pivot_offset = p.size * 0.5
+	p.scale = Vector2(k, k)
 
 
 func _first_button(n: Node) -> Button:
@@ -789,7 +802,7 @@ func _demolitions_panel() -> Control:
 	var v: VBoxContainer = fr[1]
 	v.add_child(UIKit.label("CREDITS: %d" % Progress.credits, 11, UIKit.TEAL, true))
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(420, 222)
+	scroll.custom_minimum_size = Vector2(446, 222)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)
 	UIKit.touch_scrollbar(scroll)
@@ -909,7 +922,10 @@ func _missions_panel() -> Control:
 	d.custom_minimum_size.x = 410
 	v.add_child(d)
 	v.add_child(UIKit.label("GOAL: %s     REWARD: %d CR%s" % [m["goal"], int(m["reward"]), "  (first time)" if not Progress.mission_done(_mission_pick) else "  (done: half on repeats)"], 10, UIKit.TEAL))
-	v.add_child(UIKit.label("Free to start. Your explosives, gadgets and upgrades go with you. Cargo is lost if you die." + ("" if bool(m.get("pressure", true)) else " The mine stays calm here."), 9, UIKit.MUTED))
+	var free := UIKit.label("Free to start. Your explosives, gadgets and upgrades go with you. Cargo is lost if you die." + ("" if bool(m.get("pressure", true)) else " The mine stays calm here."), 9, UIKit.MUTED)
+	free.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	free.custom_minimum_size.x = 410
+	v.add_child(free)
 	var locks := Progress.mission_locks(_mission_pick)
 	for l: String in locks:
 		v.add_child(UIKit.label("LOCKED: " + l, 10, UIKit.RED))

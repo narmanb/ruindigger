@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.1
+**Outpost panel fixes**
+- Terminal panels now shrink to fit the screen, so the Missions window is no longer stretched and cut off on 16:9 handhelds.
+- The long Missions footnote wraps.
+- Scroll bars are about 30% slimmer, and the Demolitions list is wider so the bar no longer covers the buttons.
+
 ## 0.35.0
 **Raider art**
 - Raiders have their own Retro Diffusion look instead of recoloured molefolk: scruffy mole bandits in spiked rusty helmets. The scrapper carries a drill gun and the bruiser a sledgehammer, each with idle, walk, windup, swing and hurt frames. Hit boxes and timings are unchanged.

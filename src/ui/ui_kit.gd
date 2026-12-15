@@ -177,13 +177,13 @@ static func touch_scrollbar(scroll: ScrollContainer) -> void:
 	var bar := scroll.get_v_scroll_bar()
 	var track := StyleBoxFlat.new()
 	track.bg_color = UIKit.PANEL_EDGE
-	track.content_margin_left = 16
-	track.content_margin_right = 16
+	track.content_margin_left = 11
+	track.content_margin_right = 11
 	bar.add_theme_stylebox_override("scroll", track)
 	var handle := StyleBoxFlat.new()
 	handle.bg_color = UIKit.AMBER
-	handle.set_content_margin_all(16)
-	handle.content_margin_top = 20
-	handle.content_margin_bottom = 20
+	handle.set_content_margin_all(11)
+	handle.content_margin_top = 14
+	handle.content_margin_bottom = 14
 	for style in ["grabber", "grabber_highlight", "grabber_pressed"]:
 		bar.add_theme_stylebox_override(style, handle)
