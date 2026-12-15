@@ -52,6 +52,11 @@ stood there (11%). V8 (`MineGenerator.VERSION` 8) holds one site early:
   faction), then falls back to the ordinary draw. Everything else is as in V7.
 - V7 replays byte-identically (`BUILD_72` fixtures in `tests/world_v4.gd`, six
   seeds). Contracts saved with `generation_version` 7 still generate V7.
+- V8 sweep, 125 seeds x 4 contracts: 0 invalid or repaired, 0 traps, 0 water
+  leaks, 0 missing landings. Villages 683 (V7 648): Dustworks 323, Spore Veins
+  118, Crystal Hollows 136, Drowned Aqueducts 106 (deep 35%, V7 11%). Dives
+  without a village 12 (V7 19); mean 1.37 per dive. Ore value 14,828 to 26,820;
+  generation mean 1.23 s.
 - Live fixtures (Standard Survey, `tests/settlement_live.gd` `V8_SEEDS`): seed 2
   raider camp in the Aqueducts, seed 4 lizardfolk terraces in the Hollows,
   seed 37 molefolk village in the Hollows.
