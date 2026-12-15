@@ -11,16 +11,8 @@
 - A new Vibration slider in Settings (0 turns it off; default 70%). Anything that shakes the screen also buzzes the phone, with the strength and length set by how big the shake is: blasts, collapses, rockfalls, brute charges and taking damage. Breaking basalt or cracked rock with the drill gives a short tick. Buzzes don't pile up: a new one waits for the last to finish unless it is much stronger.
 - The Android build now asks for the vibrate permission.
 
-**Economy pass: upgrade prices and a Mk.V tier**
-- A new probe (`tests/eco_probe.tscn`) measured what ore is worth per cargo unit across 24 maps: about 9 CR in the Dustworks, 21 in the Spore Veins, 31 in the Drowned Aqueducts, 51 in the Crystal Hollows and 71 in the deepest zone. A late-game dive with a big rack brought home 4,000-12,000 CR, while the whole shop cost about 8,000 CR, so one or two deep dives bought everything.
-- First levels keep their price. Second and third levels cost more (for example, Drill Head 280 -> 320 and 560 -> 800; Cargo Rack 220 -> 260 and 450 -> 750).
-- Every outpost upgrade has a new fifth level, priced as a long-term goal:
-  - Drill Head Mk.V, 3,200 CR: +220% bore speed.
-  - Heat Sink, 2,600 CR: +260% heat capacity and faster cooling.
-  - Cargo Rack, 3,600 CR: 240 ore units.
-  - Hull Plating, 2,800 CR: 260 hull.
-  - Scaffold Hopper, 2,200 CR: 220 ladder energy.
-- The five tracks now cost about 19,900 CR in total (was about 4,200). Levels you already own are kept.
+**Economy probe (no price changes yet)**
+- `tests/eco_probe.tscn` measures what ore is worth per cargo unit in each zone across 24 maps, and the most a dive could carry home at each cargo rack size. Prices stay as they are until after more playtesting.
 
 **Fixes**
 - Opening an outpost panel and closing it in the same frame no longer logs a script error. This was why CI had been failing since 0.35.1.
