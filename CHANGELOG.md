@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.34.7
+**Station labels**
+- The supply locker now has a label too (SUPPLY).
+- Station labels stay hidden until you walk up to a station, then fade in.
+
 ## 0.34.6
 **Ceiling and machinery**
 - The factory ceiling and its girders use Retro Diffusion art.

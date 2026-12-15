@@ -280,6 +280,10 @@ const FOOT_SINK_MAX := 5             # px the sprite may sink onto rough ground
 const GROUND_LIP := 6
 const GROUND_SINK := 4
 const GROUND_LIP_Z := 3               # above entities (0), below fx (4)
+
+## Outpost station labels fade in as the digger walks up (pixels from the station).
+const OUTPOST_LABEL_FAR := 70.0
+const OUTPOST_LABEL_FADE := 30.0
 const CAMERA_LOOK_AHEAD := 0.11     # fraction of the visible width
 
 # --- Game feel (presentation only; nothing here changes play) ----------------

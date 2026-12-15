@@ -180,6 +180,8 @@ func _build_building() -> void:
 	_prop("sign", Vector2(28.0 * C, GROUND * C - 24), interior)
 	var lk := TerminalProp.new()
 	lk.kind = "supply"
+	lk.title = "SUPPLY"
+	lk.outpost = self
 	lk.art = OutpostArt.tex("supply")
 	lk.position = Vector2(38.0 * C, GROUND * C)
 	interior.add_child(lk)
@@ -324,6 +326,7 @@ func _machine(art: String, cell: float, y: float) -> void:
 func _terminal(p: Vector2, title: String) -> void:
 	var n := TerminalProp.new()
 	n.title = title
+	n.outpost = self
 	n.kind = String(ART.get(title, ""))
 	n.art = OutpostArt.tex(n.kind)
 	n.gear = OutpostArt.tex("upgrades_gear") if n.kind == "upgrades" else null
@@ -357,6 +360,7 @@ class TerminalProp extends Node2D:
 	var title := ""
 	var art: Texture2D = null
 	var kind := ""
+	var outpost: Node = null     # for the player's position: labels fade in as you walk up
 	var gear: Texture2D = null
 	var t := 0.0
 
@@ -380,12 +384,16 @@ class TerminalProp extends Node2D:
 				draw_rect(Rect2(-9, -34 + i * 3, w, 1), Color(0.4, 1.0, 0.8, 0.8))
 			draw_rect(Rect2(-14, -18, 28, 3), Color("574a78"))
 			draw_rect(Rect2(-4, -12, 8, 12), Color("1a1424"))
-		if title == "":
+		if title == "" or outpost == null or outpost.get("player") == null:
+			return
+		var dx := absf((outpost.player as Node2D).global_position.x - global_position.x)
+		var a := clampf((Balance.OUTPOST_LABEL_FAR - dx) / Balance.OUTPOST_LABEL_FADE, 0.0, 1.0)
+		if a <= 0.0:
 			return
 		var f := UIKit.font_head()
 		var tw := f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-		draw_rect(Rect2(-tw * 0.5 - 3, top - 14, tw + 6, 11), Color(0.05, 0.04, 0.07, 0.9))
-		draw_string(f, Vector2(-tw * 0.5, top - 5), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("ffb347"))
+		draw_rect(Rect2(-tw * 0.5 - 3, top - 14, tw + 6, 11), Color(0.05, 0.04, 0.07, 0.9 * a))
+		draw_string(f, Vector2(-tw * 0.5, top - 5), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1.0, 0.7, 0.28, a))
 
 	## Live bits drawn over the still art: scrolling screens, blinking lamps, a sweep.
 	## o is the sprite's top-left; rects are in sprite pixels.
