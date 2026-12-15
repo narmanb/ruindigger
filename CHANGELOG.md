@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.33.5
+**New digger design**
+- Redrawn from the owner's concept: a bigger wraparound visor, a vented helmet with a crown lamp, a backpack with vents, a big green light and a red beacon antenna, dark thighs with bolted orange shin guards and chunky boots.
+- New drill: an orange shoulder clamp, a grey barrel with a hazard band, a bolted collar and a longer spiral bit whose flutes visibly turn while drilling. The clamp is part of the drill, so it turns with it when you aim.
+
 ## 0.33.4
 **Digger touch-up**
 - The digger keeps its blocky robot shape and every animation, with better shading: a rounded helmet lit from the upper left, a framed visor with a glint, a bevelled chest plate, an air hose from the backpack, a blinking antenna light, lit legs and boots.
