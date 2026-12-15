@@ -175,10 +175,9 @@ func _build_building() -> void:
 	_prop("crate", Vector2(13.5 * C, GROUND * C - 14), interior)
 	_prop("pipe", Vector2(21.0 * C, GROUND * C), interior)
 	_prop("sign", Vector2(28.0 * C, GROUND * C - 24), interior)
-	var lk := Sprite2D.new()
-	lk.texture = OutpostArt.tex("supply")
-	lk.centered = false
-	lk.offset = Vector2(-lk.texture.get_width() / 2.0, -lk.texture.get_height())
+	var lk := TerminalProp.new()
+	lk.kind = "supply"
+	lk.art = OutpostArt.tex("supply")
 	lk.position = Vector2(38.0 * C, GROUND * C)
 	interior.add_child(lk)
 	_prop("crate", Vector2(44.0 * C, GROUND * C), interior)
@@ -304,7 +303,8 @@ func _lamp_post(p: Vector2) -> void:
 func _terminal(p: Vector2, title: String) -> void:
 	var n := TerminalProp.new()
 	n.title = title
-	n.art = OutpostArt.tex(String(ART.get(title, "")))
+	n.kind = String(ART.get(title, ""))
+	n.art = OutpostArt.tex(n.kind)
 	n.position = p
 	interior.add_child(n)
 	var g := Sprite2D.new()
@@ -321,6 +321,7 @@ const ART := {"MISSIONS": "missions", "UPGRADES": "upgrades", "CONTRACTS": "cont
 class TerminalProp extends Node2D:
 	var title := ""
 	var art: Texture2D = null
+	var kind := ""
 	var t := 0.0
 
 	func _process(d: float) -> void:
@@ -333,6 +334,7 @@ class TerminalProp extends Node2D:
 			var sz := art.get_size()
 			draw_texture(art, Vector2(-sz.x * 0.5, -sz.y))
 			top = -sz.y
+			_animate(Vector2(-sz.x * 0.5, -sz.y))
 		else:
 			draw_rect(Rect2(-14, -40, 28, 40), Color("2a2238"))
 			draw_rect(Rect2(-14, -40, 28, 2), Color("7c6ca6"))
@@ -342,10 +344,55 @@ class TerminalProp extends Node2D:
 				draw_rect(Rect2(-9, -34 + i * 3, w, 1), Color(0.4, 1.0, 0.8, 0.8))
 			draw_rect(Rect2(-14, -18, 28, 3), Color("574a78"))
 			draw_rect(Rect2(-4, -12, 8, 12), Color("1a1424"))
+		if title == "":
+			return
 		var f := UIKit.font_head()
 		var tw := f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		draw_rect(Rect2(-tw * 0.5 - 3, top - 14, tw + 6, 11), Color(0.05, 0.04, 0.07, 0.9))
 		draw_string(f, Vector2(-tw * 0.5, top - 5), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("ffb347"))
+
+	## Live bits drawn over the still art: scrolling screens, blinking lamps, a sweep.
+	## o is the sprite's top-left; rects are in sprite pixels.
+	func _animate(o: Vector2) -> void:
+		var blink := 0.5 + 0.5 * sin(t * 4.0)
+		match kind:
+			"missions":
+				var sx := 13.0 + fmod(t * 7.0, 21.0)
+				for k in 4:
+					draw_rect(Rect2(o.x + sx - k, o.y + 10, 1, 16), Color(0.6, 1.0, 0.9, 0.28 - k * 0.07))
+				var pins := [Vector2(16, 14), Vector2(30, 11), Vector2(22, 18), Vector2(28, 21)]
+				for i in pins.size():
+					var a := 0.5 + 0.5 * sin(t * 3.0 + i * 1.7)
+					draw_rect(Rect2(o + pins[i], Vector2(2, 2)), Color(1.0, 0.95, 0.6, 0.55 * a))
+			"upgrades":
+				for i in 3:
+					var w := 2.0 + fmod(t * 5.0 + i * 2.3, 5.0)
+					draw_rect(Rect2(o.x + 5, o.y + 2 + i * 2, w, 1), Color(0.75, 1.0, 0.7, 0.8))
+				draw_rect(Rect2(o.x + 23, o.y + 4, 11, 2), Color(1.0, 0.8, 0.3, 0.15 + 0.5 * blink))
+				var ang := t * 2.5
+				draw_rect(Rect2(o + Vector2(29, 17) + Vector2(cos(ang), sin(ang)) * 5.0, Vector2(2, 2)), Color(1, 1, 1, 0.8))
+				draw_rect(Rect2(o.x + 36, o.y + 30, 2, 2), Color(0.4, 1.0, 0.5, 0.3 + 0.7 * blink))
+			"contracts":
+				for i in 4:
+					var w := 3.0 + fmod(t * 6.0 + i * 3.1, 6.0)
+					draw_rect(Rect2(o.x + 5, o.y + 15 + i * 2, w, 1), Color(0.5, 1.0, 0.6, 0.8))
+				draw_rect(Rect2(o.x + 9, o.y + 3, 5, 2), Color(1.0, 0.8, 0.3, 0.2 + 0.8 * blink))
+				var feed := clampf(fmod(t, 4.0) * 3.0, 0.0, 4.0)
+				draw_rect(Rect2(o.x + 11, o.y + 33, 4, feed), Color("e8dcc0"))
+			"demolitions":
+				var tick := int(t * 2.0) % 10
+				draw_rect(Rect2(o.x + 21, o.y + 21, 7, 5), Color(0.25, 0.02, 0.02, 0.9))
+				for i in 2:
+					var d := (tick + i * 3) % 10
+					for r in range(0, 4):
+						if (d + r) % 3 != 0:
+							draw_rect(Rect2(o.x + 22 + i * 3.5, o.y + 22 + r, 2, 1), Color(1.0, 0.25 + 0.1 * r, 0.2, 0.95))
+				var fl := 0.5 + 0.5 * sin(t * 22.0)
+				draw_rect(Rect2(o.x + 5, o.y + 3, 2, 2), Color(1.0, 0.85, 0.3, 0.4 + 0.6 * fl))
+				draw_rect(Rect2(o.x + 4, o.y + 2, 4, 4), Color(1.0, 0.6, 0.2, 0.15 * fl))
+				draw_rect(Rect2(o.x + 31, o.y + 2, 2, 2), Color(1.0, 0.2, 0.2, 0.2 + 0.8 * blink))
+			"supply":
+				draw_rect(Rect2(o.x + 13, o.y + 2, 2, 2), Color(0.4, 1.0, 0.5, 0.3 + 0.7 * blink))
 
 
 func _build_ui() -> void:

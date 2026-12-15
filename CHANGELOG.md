@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.34.2
+**Animated stations, new demolitions station**
+- Every station screen is alive: a radar sweep and blinking pins on the mission map, scrolling readouts on the upgrade and contract screens, a countdown on the demolitions timer, and blinking lamps, a spinning gear, a printing ticket and a flickering fuse.
+- The demolitions station is redesigned: a dynamite bundle with a lit fuse, a timer, a plunger detonator and a wire coil on a hazard-striped cabinet.
+
 ## 0.34.1
 **New station art**
 - Each outpost station has its own Retro Diffusion look and size: a map-monitor for missions, a gear-and-anvil workbench for upgrades, a ticket kiosk for contracts, a red detonator box for demolitions and a green locker for supplies.
