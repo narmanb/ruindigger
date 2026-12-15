@@ -69,7 +69,7 @@ func _ready() -> void:
 						failed.append("%s=%s" % [k, m[k]])
 				if not m.at_rest or not m.spore_encounter or not m.descent or m.no_ladder_gates != 2:
 					failed.append("rest=%s encounter=%s descent=%s gates=%s" % [m.at_rest, m.spore_encounter, m.descent, m.no_ladder_gates])
-				if m.first_reward < 0 or m.first_reward > 90 or m.ore_value < 10000 or m.ore_value > 28000:
+				if m.first_reward < 0 or m.first_reward > 90 or m.ore_value < 10000 or m.ore_value > 29500:  # V9 encounter veins add ~1k
 					failed.append("reward=%s ore=%s" % [m.first_reward, m.ore_value])
 			if not failed.is_empty():
 				var msg := "%d/%s %s %s" % [seed_value, m.contract, failed, d.get("world_plan", {}).get("errors", [])]

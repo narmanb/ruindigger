@@ -1655,7 +1655,7 @@ static func roamers(t: Node) -> void:
 				live_b += 1
 			elif e is Flier and not (e is SporePod):
 				live_f += 1
-		t.check(live_b == (cells[0] as Array).size() and live_f == (cells[1] as Array).size(), "seed %d: they are in the mine" % seed_v)
+		t.check(live_b == (cells[0] as Array).size() + _enc_count(m0.data, "brute") and live_f == (cells[1] as Array).size(), "seed %d: they are in the mine" % seed_v)
 	var mine: Node = Game.current
 	var pl: Player = mine.player
 	var g: TerrainGrid = mine.grid
@@ -1875,7 +1875,9 @@ static func roamers_b(t: Node) -> void:
 			kinds["e"] += 1
 		elif e is SporePod:
 			kinds["s"] += 1
-	t.check(kinds["b"] == (cells[2] as Array).size() and kinds["e"] == (cells[3] as Array).size() and kinds["s"] == (cells[4] as Array).size(), "they are in the mine")
+	var d: Dictionary = mine.data
+	t.check(kinds["b"] == (cells[2] as Array).size() + _enc_count(d, "burrower") and kinds["e"] == (cells[3] as Array).size() + _enc_count(d, "eater") \
+		and kinds["s"] == (cells[4] as Array).size() + _enc_count(d, "spore"), "they are in the mine")
 	# clear the stage: only the enemies this test makes
 	for e in mine.enemies.duplicate():
 		if is_instance_valid(e):
@@ -3239,3 +3241,13 @@ static func feel(t: Node) -> void:
 	Settings.apply()
 	Game.goto("title", true)
 	await _settle(t)
+
+
+## Creatures a V9 encounter pocket put in the map on top of the roamers.
+static func _enc_count(data: Dictionary, kind: String) -> int:
+	var n := 0
+	for en: Dictionary in data.get("encounters", []):
+		for e: Dictionary in en["entities"]:
+			if (e["type"] == "brute" and kind == "brute") or (e["type"] == "kin" and e.get("kind", "") == kind):
+				n += 1
+	return n
