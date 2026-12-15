@@ -202,6 +202,24 @@ func _process(_d: float) -> void:
 				kn.queue_redraw()
 		if args.has("flier"):
 			mine.spawn_flier(pcell + Vector2i(int(args["flier"]), -3)).set_physics_process(false)
+	# explosives=1: a row of every explosive and gadget, frozen in air beside the digger
+	if frame == 20 and mine and mine.get("player") != null and args.has("explosives"):
+		var ep: Vector2 = mine.player.global_position + Vector2(-60, -34)
+		var row: Array[Node] = []
+		for kind: String in ["charge", "sticky", "remote"]:
+			row.append(mine.spawn_charge(ep + Vector2(row.size() * 20, 0), Vector2.ZERO, kind))
+		mine.spawn_shear(ep + Vector2(row.size() * 20, 0), Vector2.ZERO)
+		row.append(mine.entity_root.get_child(mine.entity_root.get_child_count() - 1))
+		row.append(mine.spawn_mine(ep + Vector2(row.size() * 20, 0)))
+		row.append(mine.spawn_lure(ep + Vector2(row.size() * 20, 0), Vector2.ZERO))
+		var cr := Hazards.Cryo.new()
+		cr.mine = mine
+		cr.position = ep + Vector2(row.size() * 20, 0)
+		mine.entity_root.add_child(cr)
+		row.append(cr)
+		row.append(mine.spawn_rocket(ep + Vector2(row.size() * 20 + 10, 0), Vector2i(1, 0)))
+		for n: Node in row:
+			n.set_physics_process(false)
 	# at_green=N: stand by the Nth greenery patch; at_bed=1: on the lift ledge
 	if frame == 20 and mine and mine.get("player") != null and (args.has("at_green") or args.has("at_bed")):
 		var spot := Vector2.ZERO

@@ -10,6 +10,7 @@ const DEFAULTS := {
 	"sfx_volume": 0.9,
 	"music_volume": 0.6,
 	"screen_shake": 0.8,
+	"vibration": 0.7,       # phone haptics strength; 0 is off (see Haptics)
 	"reduced_flashing": false,
 	"low_effects": false,
 	"fps_30": false,
@@ -48,6 +49,7 @@ const RANGES := {
 	"sfx_volume": [0.0, 1.0],
 	"music_volume": [0.0, 1.0],
 	"screen_shake": [0.0, 1.0],
+	"vibration": [0.0, 1.0],
 	"touch_mode": [0, 2],
 	"touch_scale": [0.7, 1.5],
 	"touch_opacity": [0.25, 1.0],

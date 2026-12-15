@@ -28,15 +28,17 @@ class Charge extends Node2D:
 
 	func _ready() -> void:
 		spr = Sprite2D.new()
-		spr.texture = load("res://assets/gen/charge.png")
+		var kind := "charge"
 		if sticky:
-			spr.modulate = Color(0.8, 1.0, 0.75)
+			kind = "sticky"
 		if shear:
-			spr.modulate = Color(0.65, 0.85, 1.0)
+			kind = "shear"
 		if remote:
-			spr.modulate = Color(0.6, 0.9, 1.0)
+			kind = "remote"
 			armed = false
+		spr.texture = load("res://assets/gen/explosives/%s.png" % kind)
 		spr.hframes = 2
+		spr.offset = Vector2(0, -2)    # 16 px art; it rests on the rock 6 px below its centre
 		add_child(spr)
 		ring = Sprite2D.new()
 		ring.texture = load("res://assets/gen/ring.png")
@@ -143,14 +145,13 @@ class Rocket extends Node2D:
 	var _spin := 0.0
 	var _noise_t := 0.0
 	var glow: Sprite2D
-	var bit: Sprite2D              # the digger's own drill: housing and cone, without the arm
+	var bit: Sprite2D              # finned body with a spinning drill cone (3 frames)
 
 	func _ready() -> void:
 		bit = Sprite2D.new()
-		bit.texture = load("res://assets/gen/drill.png")
-		bit.region_enabled = true
-		bit.region_rect = Rect2(7, 16, 17, 16)
-		bit.position = Vector2(-1, 0)
+		bit.texture = load("res://assets/gen/explosives/rocket.png")
+		bit.hframes = 3
+		bit.position = Vector2(-4, 0)  # the cone tip sits just behind the nose probe
 		add_child(bit)
 		glow = Sprite2D.new()
 		glow.texture = load("res://assets/gen/glow.png")
@@ -200,11 +201,10 @@ class Rocket extends Node2D:
 			mine.noise(global_position, Balance.CRAWLER_HEARING)
 			Audio.play_at("hit_hard", global_position, -6.0, 0.15, 0.05)
 		global_position += d * (Balance.ROCKET_BORE_SPEED if cutting else Balance.ROCKET_SPEED) * delta
-		glow.global_position = global_position - d * 6.0
+		glow.global_position = global_position - d * 14.0
 		if randf() < 0.5:
-			mine.fx.sparks(global_position - d * 8.0, -d, Color(1.0, 0.7, 0.3))
-		# the spinning bit: the drill sheet's "active" row, arm cropped off
-		bit.region_rect = Rect2(float(int(_spin) % 4) * 24.0 + 7.0, 16.0, 17.0, 16.0)
+			mine.fx.sparks(global_position - d * 16.0, -d, Color(1.0, 0.7, 0.3))
+		bit.frame = int(_spin) % 3
 		bit.modulate = Color(1.0, 0.55, 0.5) if (life < 0.4 and int(life * 20.0) % 2 == 0) else Color.WHITE
 		queue_redraw()
 
@@ -212,8 +212,8 @@ class Rocket extends Node2D:
 		# drawn pointing right; the node is rotated to its heading. The bit is
 		# the sprite; this is the exhaust flame behind it.
 		var len := 5.0 + randf() * 4.0
-		draw_colored_polygon(PackedVector2Array([Vector2(-9, -3), Vector2(-9 - len, 0), Vector2(-9, 3)]), Color(1.0, 0.55, 0.15, 0.9))
-		draw_colored_polygon(PackedVector2Array([Vector2(-9, -1.5), Vector2(-9 - len * 0.6, 0), Vector2(-9, 1.5)]), Color(1.0, 0.9, 0.5, 0.95))
+		draw_colored_polygon(PackedVector2Array([Vector2(-15, -2.5), Vector2(-15 - len, 0), Vector2(-15, 2.5)]), Color(1.0, 0.55, 0.15, 0.9))
+		draw_colored_polygon(PackedVector2Array([Vector2(-15, -1.2), Vector2(-15 - len * 0.6, 0), Vector2(-15, 1.2)]), Color(1.0, 0.9, 0.5, 0.95))
 
 
 ## Proximity mine: laid at your feet. It arms after MINE_ARM seconds, but
@@ -227,8 +227,18 @@ class ProxMine extends Node2D:
 	var tripped := -1.0
 	var vy := 0.0
 	var ring: Sprite2D
+	var spr: Sprite2D
+	var lamp: Node2D
 
 	func _ready() -> void:
+		spr = Sprite2D.new()
+		spr.texture = load("res://assets/gen/explosives/prox.png")
+		spr.hframes = 2
+		spr.offset = Vector2(0, -4)    # its base sits on the rock 4 px below its centre
+		add_child(spr)
+		lamp = Node2D.new()            # amber / flash lamp, drawn over the sprite
+		lamp.draw.connect(_draw_lamp)
+		add_child(lamp)
 		ring = Sprite2D.new()
 		ring.texture = load("res://assets/gen/ring.png")
 		ring.scale = Vector2.ONE * (mine.mine_trigger() * Balance.CELL * 2.0 / 64.0)
@@ -283,18 +293,21 @@ class ProxMine extends Node2D:
 			trip()
 		else:
 			ring.modulate = Color(1.0, 0.35, 0.25, 0.16 + 0.08 * sin(t * 5.0))
-		queue_redraw()
 
-	func _draw() -> void:
-		draw_rect(Rect2(-6, 1, 12, 3), Color("3c3f4a"))
-		draw_colored_polygon(PackedVector2Array([Vector2(-5, 1), Vector2(-3, -3), Vector2(3, -3), Vector2(5, 1)]), Color("6b7080"))
-		draw_rect(Rect2(-3, -3, 6, 1), Color("9aa0b4"))
-		var lit := Color(1.0, 0.85, 0.3)      # amber: not armed yet
+	func _process(_delta: float) -> void:
+		# sheet frame 1 has the lamp lit red (armed blink); amber while arming and
+		# a white/red flash once tripped are painted over the lamp by `lamp`.
+		spr.frame = 1 if (armed and tripped < 0.0 and fmod(t, 0.8) < 0.4) else 0
+		lamp.queue_redraw()
+
+	func _draw_lamp() -> void:
+		var lit := Color(0, 0, 0, 0)
 		if tripped >= 0.0:
 			lit = Color(1, 1, 1) if int(tripped * 30.0) % 2 == 0 else Color(1.0, 0.2, 0.15)
-		elif armed:
-			lit = Color(1.0, 0.2, 0.15) if fmod(t, 0.8) < 0.4 else Color(0.4, 0.08, 0.06)
-		draw_rect(Rect2(-1, -5, 2, 2), lit)
+		elif not armed:
+			lit = Color(1.0, 0.85, 0.3)
+		if lit.a > 0.0:
+			lamp.draw_rect(Rect2(-1, -6, 2, 2), lit)
 
 
 ## Anchor bolt: driven into rock, it pins the cells around it so collapses,
@@ -347,8 +360,14 @@ class Lure extends Node2D:
 	var ping_t := 0.2
 	var pulse := 0.0
 	var glow: Sprite2D
+	var spr: Sprite2D
 
 	func _ready() -> void:
+		spr = Sprite2D.new()
+		spr.texture = load("res://assets/gen/explosives/lure.png")
+		spr.hframes = 2
+		spr.offset = Vector2(0, -1)
+		add_child(spr)
 		glow = Sprite2D.new()
 		glow.texture = load("res://assets/gen/glow.png")
 		glow.scale = Vector2(0.3, 0.3)
@@ -396,9 +415,7 @@ class Lure extends Node2D:
 		queue_redraw()
 
 	func _draw() -> void:
-		draw_rect(Rect2(-3, -2, 6, 5), Color("3d4652"))
-		draw_rect(Rect2(-3, -2, 6, 1), Color("8a9aa8"))
-		draw_circle(Vector2(0, -3), 1.6, Color(0.4, 1.0, 0.9, 0.4 + 0.6 * pulse))
+		spr.frame = 1 if (pulse > 0.2 or (stuck and fmod(life, 0.6) < 0.3)) else 0
 		if pulse > 0.0:
 			draw_arc(Vector2.ZERO, 6.0 + (1.0 - pulse) * 26.0, 0, TAU, 24, Color(0.4, 1.0, 0.9, pulse * 0.6), 1.0)
 
@@ -409,6 +426,11 @@ class Cryo extends Node2D:
 	var mine: Node
 	var vel := Vector2.ZERO
 	var age := 0.0
+
+	func _ready() -> void:
+		var spr := Sprite2D.new()
+		spr.texture = load("res://assets/gen/explosives/cryo.png")
+		add_child(spr)
 
 	func _physics_process(delta: float) -> void:
 		age += delta
@@ -426,12 +448,6 @@ class Cryo extends Node2D:
 			return
 		global_position = np
 		rotation += delta * 9.0
-		queue_redraw()
-
-	func _draw() -> void:
-		draw_rect(Rect2(-3, -4, 6, 8), Color("cfe8f2"))
-		draw_rect(Rect2(-3, -4, 6, 2), Color("6fd8ff"))
-		draw_circle(Vector2(0, 1), 1.5, Color(0.5, 0.95, 1.0))
 
 
 ## Sonar ping (gadget): an expanding ring, then marks on ore, gas and loose

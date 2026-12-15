@@ -46,6 +46,7 @@ func _ready() -> void:
 	_slider(list, "Effects volume", "sfx_volume", 0.0, 1.0, 0.05)
 	_slider(list, "Music volume", "music_volume", 0.0, 1.0, 0.05)
 	_slider(list, "Screen shake", "screen_shake", 0.0, 1.0, 0.1)
+	_slider(list, "Vibration", "vibration", 0.0, 1.0, 0.1)
 	var feel_row := HBoxContainer.new()
 	feel_row.add_child(_name("Game feel intensity"))
 	var gf := OptionButton.new()

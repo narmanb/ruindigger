@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.36.0
+**New explosive and gadget art**
+- Demo, sticky, shear and remote charges each have their own sprite: red dynamite with a timer, the sticky one sitting in green goo, a blue shear wedge, and a radio pack with an aerial. Before, they were one sprite in different tints. All of them still blink as the fuse burns.
+- The drill rocket is a real rocket now: red fins, a banded body and a drill cone that spins as it flies. The exhaust flame comes from its tail.
+- The proximity mine, lure beacon and cryo canister are sprites instead of plain boxes. The mine's lamp still shows amber while it arms, blinks red once armed, and flashes when tripped.
+- The art is drawn in code by `tools/assetgen/gen_explosives.py`, on the same pixel grid as the rest of the world.
+
+**Vibration (Android)**
+- A new Vibration slider in Settings (0 turns it off; default 70%). Anything that shakes the screen also buzzes the phone, with the strength and length set by how big the shake is: blasts, collapses, rockfalls, brute charges and taking damage. Breaking basalt or cracked rock with the drill gives a short tick. Buzzes don't pile up: a new one waits for the last to finish unless it is much stronger.
+- The Android build now asks for the vibrate permission.
+
+**Economy pass: upgrade prices and a Mk.V tier**
+- A new probe (`tests/eco_probe.tscn`) measured what ore is worth per cargo unit across 24 maps: about 9 CR in the Dustworks, 21 in the Spore Veins, 31 in the Drowned Aqueducts, 51 in the Crystal Hollows and 71 in the deepest zone. A late-game dive with a big rack brought home 4,000-12,000 CR, while the whole shop cost about 8,000 CR, so one or two deep dives bought everything.
+- First levels keep their price. Second and third levels cost more (for example, Drill Head 280 -> 320 and 560 -> 800; Cargo Rack 220 -> 260 and 450 -> 750).
+- Every outpost upgrade has a new fifth level, priced as a long-term goal:
+  - Drill Head Mk.V, 3,200 CR: +220% bore speed.
+  - Heat Sink, 2,600 CR: +260% heat capacity and faster cooling.
+  - Cargo Rack, 3,600 CR: 240 ore units.
+  - Hull Plating, 2,800 CR: 260 hull.
+  - Scaffold Hopper, 2,200 CR: 220 ladder energy.
+- The five tracks now cost about 19,900 CR in total (was about 4,200). Levels you already own are kept.
+
+**Fixes**
+- Opening an outpost panel and closing it in the same frame no longer logs a script error. This was why CI had been failing since 0.35.1.
+
 ## 0.35.2
 **More villages in the deep zones (generator V8)**
 - The Drowned Aqueducts and Crystal Hollows are narrow wings that used to fill up with landmarks, geodes and water pockets before villages were placed, so only about 1 village in 9 stood there. Now, in 40% of dives, the generator holds a village site in one of them before those features are added, and the dive's first village goes there. Across 500 test dives, deep-zone villages went from 72 to 242 (11% to 35% of all villages): Dustworks 323, Spore Veins 118, Crystal Hollows 136, Drowned Aqueducts 106. Dives with no village dropped from 19 to 12. Every map stayed valid with no repairs and no traps.

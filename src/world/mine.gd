@@ -914,6 +914,7 @@ static func _make_shake_noise() -> FastNoiseLite:
 
 func shake(amount: float) -> void:
 	trauma = minf(1.0, trauma + amount)
+	Haptics.rumble(amount)
 
 
 ## Shake from something at `pos`: in full within SHAKE_NEAR cells of the
@@ -1324,6 +1325,8 @@ func drill_cell(c: Vector2i, amount: float, tier: int, by: Player) -> void:
 		by.drill_kick("blocked")
 	elif res["broken"]:
 		by.drill_kick("break")
+		if not soft:
+			Haptics.tick(Cell.sound_class(m) == "hard")
 	else:
 		fx.chips(contact, toward + Vector2(randf_range(-0.4, 0.4), -0.3), Cell.debris_color(m, s), 8 if soft else 14)
 		if not soft:

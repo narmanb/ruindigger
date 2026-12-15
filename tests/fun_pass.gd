@@ -1095,7 +1095,7 @@ static func charges(t: Node) -> void:
 		if e is Hazards.Rocket:
 			rk = e
 	t.check(rk != null and int(Game.run["charges2"]) == 1, "the backup button fires a drill rocket and uses one")
-	t.check(is_zero_approx(pl.drill_regrow) and rk.bit != null, "the rocket is your own drill: it leaves the arm")
+	t.check(is_zero_approx(pl.drill_regrow) and rk.bit != null and rk.bit.hframes == 3, "the rocket flies with its own spinning drill cone")
 	pl.input_override = {"drill": true}
 	await t._frames(6)
 	t.check(not pl.drilling and not pl.drill_sprite.visible, "the arm is bare for a moment and cannot drill")

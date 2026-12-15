@@ -32,7 +32,7 @@ const FALL_DAMAGE_SPEED := 9999.0   # no fall damage: we want digging down to fe
 
 # --- Drill ---
 const DRILL_TICK := 0.085           # seconds between impact ticks
-const DRILL_POWER := [4.2, 5.8, 7.8, 10.5]   # hp per second by drill level
+const DRILL_POWER := [4.2, 5.8, 7.8, 10.5, 13.5]   # hp per second by drill level
 const DRILL_ENEMY_DPS := 75.0
 const DRILL_HITSTUN := 0.3          # enemies hit by the drill can't attack for this long
 const DRILL_KNOCKBACK := true
@@ -41,9 +41,9 @@ const DRILL_KNOCKBACK := true
 # you up onto the step. Holding it climbs a staircase.
 const DIAG_HOP := 215.0              # px/s upward: just over one cell
 const DIAG_HOP_PUSH := 0.35          # s of forward push that carries you onto the step
-const HEAT_CAPACITY := [100.0, 145.0, 200.0, 270.0]
+const HEAT_CAPACITY := [100.0, 145.0, 200.0, 270.0, 360.0]
 const HEAT_PER_SEC := 8.5          # while drilling soft material
-const HEAT_COOL_PER_SEC := [30.0, 36.0, 44.0, 55.0]
+const HEAT_COOL_PER_SEC := [30.0, 36.0, 44.0, 55.0, 66.0]
 const HEAT_COOL_DELAY := 0.35
 const HEAT_RECOVER_FRACTION := 0.35 # overheated drill unlocks below this
 
@@ -68,7 +68,7 @@ const ORE := {
 	4: {"name": "Fossil", "value": 22, "color": "efe5c4", "drops": 1},
 	5: {"name": "Scrap", "value": 4, "color": "b8c4d4", "drops": 1},
 }
-const CARGO_CAPACITY := [60, 90, 130, 180]
+const CARGO_CAPACITY := [60, 90, 130, 180, 240]
 # Ore grade: the same ore is worth more the deeper the zone it came from.
 # Indexed by stratum (zone id). A cargo key packs ore id + 16 * grade.
 const ORE_GRADE_MULT := [1.0, 1.3, 2.3, 1.7, 1.7, 3.5]
@@ -231,25 +231,30 @@ const KEEPSAKES := [
 ]
 
 # --- Hull ---
-const HULL := [100.0, 130.0, 165.0, 210.0]
+const HULL := [100.0, 130.0, 165.0, 210.0, 260.0]
 
 # --- Upgrades: cost per next level (index = current level) ---
+# Economy pass (0.36.0): a dive pays roughly cargo x CR per unit, and a unit is
+# worth ~9 CR in the Dustworks, ~21 in Spore, 31-51 in the wings and ~71 in the
+# deepest zone (tests/eco_probe). Level 1 stays an easy first buy, levels 2-3
+# are a few mid dives each, and Mk.V is a long-term goal: no single deep dive
+# (4k-12k) buys a whole track's top tier and everything else with it.
 const UPGRADES := {
-	"drill": {"name": "DRILL HEAD", "costs": [120, 280, 560],
-		"desc": ["Mk.I tungsten bit", "Mk.II +38% bore speed", "Mk.III +86% bore speed", "Mk.IV cuts ruin alloy"]},
-	"heat": {"name": "HEAT SINK", "costs": [100, 240, 480],
-		"desc": ["Stock radiator", "+45% heat capacity", "+100% capacity, faster cooling", "+170% capacity, cryo vents"]},
-	"cargo": {"name": "CARGO RACK", "costs": [90, 220, 450],
-		"desc": ["60 ore units", "90 ore units", "130 ore units", "180 ore units"]},
-	"hull": {"name": "HULL PLATING", "costs": [110, 260, 520],
-		"desc": ["100 hull", "130 hull", "165 hull", "210 hull"]},
-	"scaffold": {"name": "SCAFFOLD HOPPER", "costs": [90, 210, 430],
-		"desc": ["40 ladder energy", "70 ladder energy", "110 ladder energy", "160 ladder energy"]},
+	"drill": {"name": "DRILL HEAD", "costs": [120, 320, 800, 3200],
+		"desc": ["Mk.I tungsten bit", "Mk.II +38% bore speed", "Mk.III +86% bore speed", "Mk.IV cuts ruin alloy", "Mk.V +220% bore speed"]},
+	"heat": {"name": "HEAT SINK", "costs": [100, 280, 700, 2600],
+		"desc": ["Stock radiator", "+45% heat capacity", "+100% capacity, faster cooling", "+170% capacity, cryo vents", "+260% capacity, twin cryo vents"]},
+	"cargo": {"name": "CARGO RACK", "costs": [90, 260, 750, 3600],
+		"desc": ["60 ore units", "90 ore units", "130 ore units", "180 ore units", "240 ore units"]},
+	"hull": {"name": "HULL PLATING", "costs": [110, 300, 720, 2800],
+		"desc": ["100 hull", "130 hull", "165 hull", "210 hull", "260 hull"]},
+	"scaffold": {"name": "SCAFFOLD HOPPER", "costs": [90, 240, 600, 2200],
+		"desc": ["40 ladder energy", "70 ladder energy", "110 ladder energy", "160 ladder energy", "220 ladder energy"]},
 }
 # --- Rubble Ladder (scaffold) ---
 # Broken rock packs into scaffold energy; spending it materialises a ladder
 # from the player's feet up to the first solid cell.
-const SCAFFOLD_CAPACITY := [40, 70, 110, 160]
+const SCAFFOLD_CAPACITY := [40, 70, 110, 160, 220]
 const SCAFFOLD_GAIN := {1: 1, 2: 2, 3: 1, 7: 1}   # per broken cell by material (soft, hard, loose, cracked)
 const SCAFFOLD_ORE_BONUS := 1
 const SCAFFOLD_ACTIVATE_COST := 2
@@ -314,6 +319,12 @@ const RECOIL_SPRING := 900.0         # stiffness; critically damped, so no overs
 const SQUASH_TIME := 0.16            # s for a landing squash to recover
 const SHAKE_NEAR := 8.0              # cells: a shake source this close counts in full
 const SHAKE_FAR := 30.0              # cells: ... and fades to nothing by this far
+const HAPTIC_MIN_SHAKE := 0.1        # shakes smaller than this don't buzz
+const HAPTIC_MS := Vector2(25, 140)   # buzz length (ms) for a shake of 0 .. 1
+const HAPTIC_AMP := Vector2(0.3, 1.0) # buzz strength for a shake of 0 .. 1 (x Vibration)
+const HAPTIC_TICK_MS := 12            # the drill breaking a rock cell
+const HAPTIC_TICK_AMP := 0.25
+const HAPTIC_GAP_MS := 30             # quiet time after a buzz before a weaker one may start
 const SHAKE_MAX_PX := 7.0            # most the camera moves at full trauma (x Screen Shake)
 const SHAKE_FREQ := 22.0             # how fast the shake wobbles (smooth noise, not white noise)
 const LAND_SHAKE_SPEED := 420.0      # px/s: landings faster than this nudge the camera

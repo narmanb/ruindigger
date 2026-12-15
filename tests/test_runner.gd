@@ -406,7 +406,7 @@ func _save() -> void:
 	# hostile values are clamped
 	Progress.from_dict({"credits": -50, "upgrades": {"drill": 99, "heat": "x", "cargo": 1.5}, "charges": 1e9, "stats": "nope"})
 	check(Progress.credits == 0, "negative credits clamped")
-	check(Progress.level("drill") == 3 and Progress.level("heat") == 0 and Progress.level("cargo") == 1, "upgrade levels clamped/validated")
+	check(Progress.level("drill") == (Balance.UPGRADES["drill"]["costs"] as Array).size() and Progress.level("heat") == 0 and Progress.level("cargo") == 1, "upgrade levels clamped/validated")
 	check(Progress.charges == Progress.carry("charge"), "charges clamped")
 	Progress.from_dict({"version": 2, "explosives": {"rocket": 1e9, "nope": 5, "mine": "x"}, "demo": {"power": 99, "radius": -4}, "slots": ["rocket", "rocket"]})
 	check(Progress.stock("rocket") == Progress.carry("rocket") and Progress.stock("mine") == 0 and not Progress.explosives.has("nope"), "explosive stock clamped / validated")
@@ -427,6 +427,26 @@ func _save() -> void:
 	check(Settings._sanitize("move_control", 7) == 2 and Settings._sanitize("move_control", -3) == 0, "movement control mode clamped")
 	check(Settings._sanitize("stick_size", 0.1) == 0.6 and Settings._sanitize("stick_deadzone", NAN) == 0.15, "stick size / dead zone sanitised")
 	check(Settings._sanitize("pos_drill_x", 1e9) == 900.0 and Settings._sanitize("pos_jump_y", "left") == 0.0, "layout offsets sanitised")
+	# haptics: shakes buzz in proportion, rate-limited, and Vibration 0 is off
+	var keep_vib: float = Settings.get_value("vibration")
+	Haptics.force = true
+	Haptics.reset()
+	Settings.values["vibration"] = 1.0
+	Haptics.rumble(0.05)
+	check(Haptics.sent.is_empty(), "a tiny shake does not buzz")
+	Haptics.rumble(0.3)
+	Haptics.rumble(0.3)
+	check(Haptics.sent.size() == 1, "a second buzz waits for the first to end")
+	Haptics.rumble(1.0)
+	check(Haptics.sent.size() == 2 and int(Haptics.sent[1][0]) > int(Haptics.sent[0][0]) and float(Haptics.sent[1][1]) > float(Haptics.sent[0][1]), "a bigger shake cuts in, longer and stronger")
+	Haptics.reset()
+	Settings.values["vibration"] = 0.0
+	Haptics.rumble(1.0)
+	Haptics.tick(true)
+	check(Haptics.sent.is_empty() and not Haptics.enabled(), "Vibration 0 turns haptics off")
+	Settings.values["vibration"] = keep_vib
+	Haptics.force = false
+	Haptics.reset()
 
 
 # ---------------------------------------------------------------------------
