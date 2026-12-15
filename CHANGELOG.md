@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.34.9
+**Balance**
+- Freeing a captive pays more: two cobalt and an aetherite (was two copper and a cobalt).
+- Raiders now drop a cobalt along with their scrap.
+
 ## 0.34.8
 **Yard art**
 - The yard outside has new Retro Diffusion props: crates, oil drums, stacked pipes, a supply chest, warning signs, ore carts and street lamps with a glowing lantern.

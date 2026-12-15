@@ -96,3 +96,13 @@ on a real screen.
 3. **Deep settlements**: only 11% are in the Drowned Aqueducts and Crystal
    Hollows. If villages should appear later in a run, raise their weight there.
 4. **No-settlement runs** (3.8%) look acceptable; keep unless playtests miss them.
+
+## Applied (0.34.9)
+
+1. Rescue reward is now `[2, 2, 3]` (two cobalt, one aetherite).
+2. `RAIDER_DROPS` gained a cobalt: `[5, 5, 5, 2]`.
+3. Deep settlements: not changed. Weighting the zone pick by 2x for the Aqueducts and
+   Hollows made no difference in a 125-seed sweep (same 36 + 36 villages out of 648): few
+   deep sites pass the scan (water, lava and crystal conflicts), so the pick rarely has a deep
+   zone to choose. More deep villages would need changes to the site scan, not the weights.
+4. No-settlement runs left as they are (19 of 500).

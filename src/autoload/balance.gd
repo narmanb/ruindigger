@@ -767,7 +767,7 @@ const RAIDER_CALM := 4.0
 const RAIDER_AWAKE := 40
 const RAIDER_SIGHT := 14
 const RAIDER_DIG := {1: 0.7, 3: 0.45}   # s to dig one cell: sediment, rubble. Never basalt or harder.
-const RAIDER_DROPS := [5, 5, 5]      # three scrap
+const RAIDER_DROPS := [5, 5, 5, 2]   # three scrap and a cobalt
 
 ## Per-faction guard tuning, read by Lizardfolk/Raider and Garrisons.
 const GUARD_TUNING := {
@@ -794,7 +794,7 @@ const GUARD_TUNING := {
 # --- Jail rescues (chunk G). Rewards are provisional. ---
 const RESCUE_CHANCE := 0.6            # share of raider camps with a captive in the jail bay
 const RESCUE_LOCK_HP := 120.0         # drill damage to break the padlock (about 1.6 s of drilling)
-const RESCUE_REWARD := [1, 1, 2]      # ore ids the freed captive leaves you: two copper and a cobalt
+const RESCUE_REWARD := [2, 2, 3]      # ore ids the freed captive leaves you: two cobalt and an aetherite
 const RESCUE_WALK_SPEED := 46.0       # px/s, walking out of the camp
 const RESCUE_STUCK := 2.5             # s without progress before a freed captive burrows out instead
 const RESCUE_CALL_R := 9              # cells: a captive calls for help when you are this close
