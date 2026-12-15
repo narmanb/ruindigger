@@ -20,6 +20,11 @@
 - **The Long Fuse.** Five alloy seals shut the corridor to the lift, and only an explosion opens them. Above them runs an old fuse line of dormant mines, one over each seal. Two links are missing and one is a gas pocket in the gallery roof. You get two charges and two mines (your own explosives stay at the outpost), which is too few to blast five seals one by one. Lay your mines in the gaps (marked GAP), then light the line from its west end and watch it run. Mines don't react to you on this map. Pays 450 CR.
 - The Missions terminal lists missions in a three-column grid with short names, so all five fit.
 
+**Encounter pockets**
+- New maps (generator V9) turn one or two side chambers per zone into small set pieces, each built around one creature: a brute standing over a rich vein, a den of three crawlers around a seam (Dustworks), a burrower nest with ore in its walls, a bomb-eater lurking by an explosives cache, a cluster of spore pods (Spore Veins), and eels in a flooded pocket with ore on its bed.
+- They are never on the main route, never near the start and never inside a village, so you can skip them. They add about 1,100 CR of ore to an average map.
+- Runs in progress keep the map they started with.
+
 **Brute charge fix**
 - A charging brute stopped after about 0.3 s (roughly 3 cells) on flat ground, because its "on the ground" check flickered every other frame. It now runs the full charge (about 15 cells) unless it actually leaves the ground. Brutes are more dangerous in open halls, and baiting one into rock from further away now works.
 

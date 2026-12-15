@@ -89,6 +89,17 @@ patrols on backbone chambers, wanderers in natural caves. No crawler is within
 Gas never touches the route. Each contract changes the landmark odds (gas
 fields always get vent clusters, rich seams always get a hanging gallery).
 
+**Encounter pockets (V9).** `src/gen/encounters.gd` runs after the settlement
+pass, on its own RNG stream, and turns up to `GEN_ENCOUNTERS[zone]` optional
+chambers per zone into set pieces: `den` (three crawlers, Dustworks only, within
+`CRAWLER_CAP`), `vein_guard` (a brute over a rich vein), `nest` (burrowers),
+`eater` (a bomb-eater by a 3-charge cache), `spores` (Spore Veins) and
+`eel_pool` (eels in a flooded pocket, ore on its bed). Each kind at most once a
+zone; nothing within `ENCOUNTER_SPAWN_DIST` of spawn or inside a village,
+anchor, gate or void claim. It only adds entities and ore through `_ore_ok`, so
+V9 keeps V8's cells, water and route exactly (the gen suite checks this). They
+are listed in `data["encounters"]`.
+
 **Props.** Landmark props go first, then props chosen by context: crates or
 canisters near water, scrap in the Engine, crates in Dustworks rooms, stones
 elsewhere. The total is capped by `DEBRIS_GENERATED_CAP` (12), which is a

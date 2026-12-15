@@ -942,6 +942,12 @@ const GEN_POCKETS :=      [[1, 2], [2, 3], [0, 1], [3, 5], [0, 1]]
 const GEN_ORE_VEINS :=    [24,  21,   10,    13,      16]
 const GEN_GAS :=          [2,   7,    2,     1,       3]
 const GEN_CRAWLERS :=     [3,   5,    2,     3,       3]
+# V9 encounter pockets: optional side chambers made into small set pieces
+const GEN_ENCOUNTERS :=   [1,   2,    1,     2,       2]
+const ENCOUNTER_SPAWN_DIST := 30     # manhattan cells from spawn (and 12 from the relay)
+const ENCOUNTER_CACHE_CHARGES := 3   # the cache a bomb-eater sits by
+const ENCOUNTER_POOL_MIN := 24       # water cells for an eel pool
+const ENCOUNTER_VEIN := {"den": 4, "vein_guard": 6, "nest": 5, "eel_pool": 4}
 const GEN_GEODES :=       [0,   [1, 2], [0, 1], [0, 1], [3, 5]]
 const GEN_AQUEDUCT_CHANNELS := [2, 3]
 # primary ore per zone for fault veins (Cell.ORE_* ids: 1 copper, 2 cobalt, 3 aetherite, 4 fossil)

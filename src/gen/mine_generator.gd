@@ -31,7 +31,8 @@ const COMPACT := 4
 const EXPANDED := 5
 const WORKSHOP := 6   # one neutral settlement (build 47)
 const SETTLEMENTS := 7   # one or two faction settlements (build 72)
-const VERSION := 8    # V7 plus a deep-zone village site held clear after the route
+const DEEP_VILLAGES := 8   # V7 plus a deep-zone village site held clear after the route
+const VERSION := 9    # V8 plus encounter pockets (guarded veins, nests, caches, pools)
 var world: WorldPlan
 var geo: Geology
 var space: GenSpace
@@ -52,7 +53,7 @@ var plug_cells: Array[Vector2i] = []
 
 
 func generate(seed_value: int, contract_in: Dictionary = {}, version: int = VERSION) -> Dictionary:
-	if version not in [LEGACY, COMPACT, EXPANDED, WORKSHOP, SETTLEMENTS, VERSION]:
+	if version not in [LEGACY, COMPACT, EXPANDED, WORKSHOP, SETTLEMENTS, DEEP_VILLAGES, VERSION]:
 		return {}
 	rng.seed = seed_value
 	contract = contract_in if not contract_in.is_empty() else Balance.CONTRACTS[0]
@@ -106,7 +107,7 @@ func generate(seed_value: int, contract_in: Dictionary = {}, version: int = VERS
 	_trace("_branches_and_loops()")
 	# V8: hold one deep-zone village site once the tunnels are dug, before geodes,
 	# water pockets and ore fill the wings. Released again just before the settlement pass.
-	if version >= VERSION:
+	if version >= DEEP_VILLAGES:
 		preload("res://src/gen/settlement_sites.gd").reserve(self)
 		_trace("village_reserve")
 	_roughen_route()
@@ -146,6 +147,10 @@ func generate(seed_value: int, contract_in: Dictionary = {}, version: int = VERS
 	elif version >= SETTLEMENTS:
 		preload("res://src/gen/settlement_sites.gd").place(self)
 		_trace("settlements")
+	# V9: encounter pockets. Own RNG stream; only adds creatures, a cache and ore.
+	if version >= VERSION:
+		preload("res://src/gen/encounters.gd").place(self)
+		_trace("encounters")
 	_validate_and_repair()
 	if geo:
 		data.valid = data.valid and data.water_at_rest and data.water_leaks.is_empty() and data.has("descent") and data.finds.size() == Balance.ZONE_COUNT

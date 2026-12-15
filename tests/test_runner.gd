@@ -572,6 +572,21 @@ func _generation(n: int) -> void:
 				crawlers += 1
 				check(not g.is_solid(e["cell"].x, e["cell"].y), tag + ": crawler not spawned in rock")
 		check(crawlers <= Balance.CRAWLER_CAP, tag + ": crawler cap respected")
+		# V9 encounter pockets: within budget, clear of spawn, creatures in open air
+		var enc: Array = d.get("encounters", [])
+		var per_zone := [0, 0, 0, 0, 0]
+		var enc_ok := true
+		for en: Dictionary in enc:
+			per_zone[int(en["zone"])] += 1
+			for ee: Dictionary in en["entities"]:
+				var ec: Vector2i = ee["cell"]
+				if g.is_solid(ec.x, ec.y) or absi(ec.x - d["spawn"].x) + absi(ec.y - d["spawn"].y) < Balance.ENCOUNTER_SPAWN_DIST \
+						or g.get_stratum(ec.x, ec.y) != int(en["zone"]) or gen.space.kind_at(ec) in ["settlement", "anchor", "void", "village_reserve", "gate"]:
+					enc_ok = false
+		for z in Balance.ZONE_COUNT:
+			if per_zone[z] > Balance.GEN_ENCOUNTERS[z]:
+				enc_ok = false
+		check(enc.size() >= 4 and enc_ok, tag + ": encounter pockets placed in budget, away from spawn and villages (%d)" % enc.size())
 		var ore_in_protected := 0
 		for idx in g.mat.size():
 			if g.ore[idx] != 0 and (g.flags[idx] & Cell.F_PROTECTED):
@@ -602,6 +617,14 @@ func _generation(n: int) -> void:
 			check(_grid_hash(again["grid"]) == _grid_hash(g) and again.get("water_props", []) == d.get("water_props", []), tag + ": terrain and prop generation are deterministic")
 			check(_full_hash(again) == _full_hash(d), tag + ": terrain, water, entities and props fully deterministic")
 	print("  seeds needing repair: %d / %d, slowest generation %d ms, water units %d, hanging boulders %d" % [repaired, n, worst_ms, total_water, total_boulders])
+	# V9 only adds encounter creatures and ore on top of V8: same cells, water and route
+	for sv in [1000, 8919]:
+		var d8 := MineGenerator.new().generate(sv, Balance.CONTRACTS[0], MineGenerator.DEEP_VILLAGES)
+		var d9 := MineGenerator.new().generate(sv, Balance.CONTRACTS[0], MineGenerator.VERSION)
+		var g8: TerrainGrid = d8["grid"]
+		var g9: TerrainGrid = d9["grid"]
+		check(g8.mat == g9.mat and g8.water == g9.water and str(d8["route"]) == str(d9["route"]) and not d8.has("encounters"),
+			"seed %d: V9 keeps V8 terrain, water and route" % sv)
 	check(total_water > 0, "mines contain water")
 	check(total_boulders > n, "mines contain hanging boulders (avg > 1 per seed)")
 	check(repaired == 0, "guaranteed route never needed the repair fallback")
@@ -642,7 +665,7 @@ func _generation_v2_checks(tag: String, d: Dictionary, gen: MineGenerator, m: Di
 			big_s1 = true
 		check(int(wf.get("settled_volume", 0)) > int(wf.get("volume", 0)) * 0.4, tag + ": %s keeps its water after settling" % wf["kind"])
 	check(big_s1, tag + ": a significant water encounter in the Spore Veins")
-	check(int(m["ore_value"]) >= 10000 and int(m["ore_value"]) <= 28000, tag + ": ore value in balance band (%d)" % m["ore_value"])
+	check(int(m["ore_value"]) >= 10000 and int(m["ore_value"]) <= 29500, tag + ": ore value in balance band (%d)" % m["ore_value"])  # V9 encounter veins add ~1k
 	check(int(m["first_reward"]) >= 0 and int(m["first_reward"]) <= 90, tag + ": first reward within reach (%d)" % m["first_reward"])
 	var gas_on_route := 0
 	for rc in d["route"]:

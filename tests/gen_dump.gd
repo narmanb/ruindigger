@@ -20,7 +20,7 @@ func _ready() -> void:
 			version = int(a2.substr(8))
 		if a2.begins_with("contract="):
 			ci = int(a2.substr(9))
-	if version not in [MineGenerator.LEGACY, MineGenerator.COMPACT, MineGenerator.EXPANDED, MineGenerator.WORKSHOP, MineGenerator.SETTLEMENTS, MineGenerator.VERSION] or ci < 0 or ci >= Balance.CONTRACTS.size():
+	if version not in [MineGenerator.LEGACY, MineGenerator.COMPACT, MineGenerator.EXPANDED, MineGenerator.WORKSHOP, MineGenerator.SETTLEMENTS, MineGenerator.DEEP_VILLAGES, MineGenerator.VERSION] or ci < 0 or ci >= Balance.CONTRACTS.size():
 		push_error("Unknown generation version or contract")
 		get_tree().quit(2)
 		return

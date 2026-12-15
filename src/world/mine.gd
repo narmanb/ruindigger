@@ -298,7 +298,8 @@ func _spawn_entities() -> void:
 				spawn_kin(String(e["kind"]), cell)
 			"brute":
 				spawn_brute(cell)
-				brute_pen = cell
+				if stage == "mission":
+					brute_pen = cell
 			"laid_mine":
 				# a dormant mine laid by the old crews (The Long Fuse): only a
 				# blast sets it off, never someone walking by
