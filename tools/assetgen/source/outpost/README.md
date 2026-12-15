@@ -17,3 +17,10 @@ foundation strip at 0.3 without `remove_bg`. Whole-wall "bays" at 0.5-0.7 did no
 (RD shrinks the building and tiles don't match), hence the pieces. Headframe seed 1 and
 cage seed 2 were used as drawn at 0.7; `gen_outpost.py` clears the purple RD put between
 the headframe's braces. The sign text is drawn in code.
+
+## Interior (0.34.5)
+
+`wall_tile.png` (96x160) and `floor_tile.png` (96x48): blueprints `int_wall` and `int_floor`
+in the blueprints script, redrawn at strength 0.18, seed 2, no `remove_bg`, prompt "seamless
+repeating tile, edge to edge with no border or frame". Strength 0.3 added borders that
+showed as seams. The ceiling, girders, pipes and cables are still drawn in code.

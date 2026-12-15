@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.34.5
+**Interior art**
+- The factory's back wall and floor use Retro Diffusion tiles: riveted steel panels with a hazard rail, and a plated, worn floor.
+
 ## 0.34.4
 **New building front and lift**
 - The outpost's front is rebuilt from Retro Diffusion pieces over a corrugated wall: riveted roof edge, amber windows, a louvre, rooftop vents, a sign plate and a steel door frame with a hazard-striped lintel.

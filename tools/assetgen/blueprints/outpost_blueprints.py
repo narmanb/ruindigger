@@ -274,3 +274,58 @@ if __name__ == "__main__":
     os.makedirs(out, exist_ok=True)
     for n, fn in [("bay_a", bay_a), ("bay_b", bay_b), ("bay_sign", bay_sign), ("door", door), ("headframe", headframe), ("cage", cage), ("el_window", el_window), ("el_sign", el_sign), ("el_louver", el_louver), ("el_door", el_door), ("el_vent", el_vent), ("el_parapet", el_parapet), ("el_found", el_found), ("el_wall", el_wall)]:
         fn().im.save(os.path.join(out, n + "_in.png"))
+
+
+# ---- interior (dark palette, matches OutpostArt's code-drawn fallback) ----
+def _h(s):
+    return tuple(int(s[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
+
+
+I_WALL, I_LIGHT, I_DARK, I_SEAM = _h("2d2733"), _h("3b3342"), _h("221d29"), _h("1c1822")
+I_STEEL, I_STEEL_L, I_BEAM = _h("4a4558"), _h("6c6580"), _h("352f3f")
+I_FLOOR_TOP, I_FLOOR, I_FLOOR_D = _h("7a6a5e"), _h("4a4048"), _h("2f2830")
+
+
+def int_wall():
+    p = Pic(96, 160)
+    p.r(0, 0, 96, 160, I_WALL)
+    for x in range(0, 96, 32):
+        p.r(x, 0, 1, 104, I_SEAM)
+        p.r(x + 1, 0, 1, 104, I_LIGHT)
+        for ry in (24, 76):
+            p.r(x + 4, ry, 2, 2, I_SEAM)
+            p.r(x + 26, ry, 2, 2, I_SEAM)
+    p.r(0, 104, 96, 56, I_DARK)
+    p.r(0, 104, 96, 2, I_STEEL)
+    p.hazard(0, 106, 96, 3)
+    for x in range(0, 96, 16):
+        p.r(x, 112, 1, 48, I_SEAM)
+    return p
+
+
+def int_floor():
+    p = Pic(96, 48)
+    p.r(0, 0, 96, 48, I_FLOOR)
+    p.r(0, 0, 96, 7, I_FLOOR_TOP)
+    p.r(0, 7, 96, 1, I_FLOOR_D)
+    for x in range(0, 96, 32):
+        p.r(x, 8, 1, 40, I_FLOOR_D)
+        p.r(x + 3, 11, 2, 2, I_FLOOR_D)
+        p.r(x + 27, 11, 2, 2, I_FLOOR_D)
+    p.r(0, 24, 96, 1, I_FLOOR_D)
+    return p
+
+
+def int_ceiling():
+    p = Pic(96, 16)
+    p.r(0, 0, 96, 16, I_BEAM)
+    p.r(0, 14, 96, 2, I_SEAM)
+    for x in range(0, 96, 24):
+        p.r(x, 2, 1, 12, I_SEAM)
+    return p
+
+
+if __name__ == "__main__":
+    out = sys.argv[1]
+    for n, fn in [("int_wall", int_wall), ("int_floor", int_floor), ("int_ceiling", int_ceiling)]:
+        fn().im.save(os.path.join(out, n + "_in.png"))
