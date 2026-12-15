@@ -75,8 +75,8 @@ Garrisons are built for every settlement faction that has an entry in
 - `src/world/garrisons.gd`: works per faction. With `alarm_on_sight` there is
   no hiss: the spotter calls `provoke`. `cell_ok` keeps raiders inside the
   leash, out of safe spots and out of other villages.
-- `tools/assetgen/gen_raiders.py`: **placeholder art**, recoloured from the
-  molefolk sheet (miner → scrapper, builder → bruiser). There are 20 columns:
+- `tools/assetgen/gen_raiders.py`: lays out the Retro Diffusion source art in
+  `tools/assetgen/source/raiders/` (scrapper and bruiser; see its README). There are 20 columns:
   - idle (8 frames);
   - walk (8 frames);
   - windup;
