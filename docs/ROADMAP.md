@@ -481,6 +481,54 @@ sprite generator and the light cone, which touch the player code.
 
 ---
 
+## Owner-approved ideas (December 2026, unscheduled)
+
+Picked from a brainstorm after 0.35.2. Not designed in detail yet.
+
+### Villages
+- **Village traders.** Each faction trades differently: molefolk swap ore for
+  repairs or supplies, lizardfolk trade for short buffs, raiders sell stolen gear
+  at a markup. Pairs with the reputation design above (hostile villages refuse).
+- **Village requests.** Small optional jobs posted in a village ("our pump is
+  flooded, drain it", "bring 5 copper", "clear the crawlers by the gate").
+  Rewards: reputation plus a gift.
+- **Captives come back.** A mole you rescued turns up again later (at the
+  outpost or in a later village) and hands over a one-off reward: credits or a
+  few explosives. Not a permanent bonus.
+
+### Deep zones
+- **Deep-only faction buildings.** Villages in the Drowned Aqueducts and
+  Crystal Hollows get their own building variants (waterwheels and sluices,
+  crystal lanterns and growth), so they read differently from surface villages.
+- **Zone hazard events.** Aqueducts: sluice gates that open on a timer and send
+  water through. Crystal Hollows: resonance, where heavy drilling shakes loose
+  rock down nearby.
+
+### Runs
+- **More dive modifiers, including extreme ones** (bigger pay): for example no
+  lights, double gas, everything loose, permanent mine pressure, one-hit
+  deaths, no ladders, rising water.
+- **Hidden ruin vaults.** Large sealed rooms that need a key fragment from each
+  zone: a longer goal across one dive, with a big payout. Hand-built vault
+  layouts placed by the generator (see the note on authored pieces below).
+
+### Feel and tooling
+- **Android haptics.** Short vibrations for hard rock, blasts and collapses,
+  with a setting to turn them off.
+- **Dynamic music layers.** Music tension follows the mine pressure meter and
+  raider chases.
+- **Performance budget test in CI.** A fixed test dive that fails the build if
+  frame or generation time passes a threshold.
+
+### Note: authored pieces inside procedural maps
+Keep the procedural backbone (zones, route, fairness checks) and add more
+hand-built pieces the generator places and validates: vault rooms, set-piece
+chambers, village variants. The generator already does this with chamber
+archetypes, landmark templates and the fixed mission maps; a simple text or
+image format for new pieces would make them quick to author.
+
+---
+
 ## Future Ideas (unscheduled)
 
 - Optional tutorials accessible from the main menu (not required)
