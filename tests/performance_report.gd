@@ -5,6 +5,10 @@ extends Node
 const SEED := 572950
 const DT := 1.0 / 60.0
 const N := 240
+## Settlement scenes: contract seed and the faction to stand in. The player
+## waits at the camp mouth so the crew sees them, chases and swings.
+const TOWN_SEEDS := {"camp": [2, "raiders"], "village": [VILLAGE_SEED, "molefolk"]}
+const VILLAGE_SEED := 22
 var ok := true
 
 
@@ -21,10 +25,16 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	_kernels()
+	if not " ".join(OS.get_cmdline_user_args()).contains("only="):
+		_kernels()
 	if "kernels" not in OS.get_cmdline_user_args():
-		for scenario in ["mine", "deep", "split", "weigh", "cast"]:
-			await _scene(scenario)
+		var only := ""
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("only="):
+				only = a.substr(5)
+		for scenario in ["mine", "deep", "split", "weigh", "cast", "camp", "village"]:
+			if only.is_empty() or scenario in only.split(","):
+				await _scene(scenario)
 		await Game.goto("title", true)
 	print("PROFILE_OK ", ok)
 	get_tree().quit(0 if ok else 1)
@@ -106,11 +116,11 @@ func _kernels() -> void:
 
 func _scene(label: String) -> void:
 	seed(SEED)
-	if label in ["mine", "deep"]:
+	if label in ["mine", "deep", "camp", "village"]:
 		Game.contract = Balance.CONTRACTS[0].duplicate()
-		Game.contract.seed = SEED
+		Game.contract.seed = int(TOWN_SEEDS[label][0]) if label in TOWN_SEEDS else SEED
 		Game.start_run(false)
-		Game.run.stage = label
+		Game.run.stage = "mine" if label in TOWN_SEEDS else label
 		Game.run.no_pressure = true
 		await Game.goto("mine", true)
 	else:
@@ -123,6 +133,16 @@ func _scene(label: String) -> void:
 	var pl: Player = m.player
 	pl.invuln = 1e9
 	pl.input_override = {"x": 0.0}
+	if label in TOWN_SEEDS:
+		var found := false
+		for site: Dictionary in Settlements.sites(m.data):
+			if Settlements.faction(site) == TOWN_SEEDS[label][1]:
+				var room: Rect2i = site.rect
+				var c: Vector2i = site.mouth if label == "camp" else Vector2i(room.get_center().x, room.end.y - 1)
+				pl.global_position = Vector2((c.x + 0.5) * Balance.CELL, (c.y + 1) * Balance.CELL - Player.HALF.y)
+				found = true
+				break
+		ok = ok and found
 	for frame in 30:
 		await get_tree().process_frame
 	if m.works:
