@@ -1,11 +1,11 @@
-"""Mole raider sprites (chunk F2). PLACEHOLDER art.
+"""Mole raider sprites (chunk F2).
 
     python3 tools/assetgen/gen_raiders.py   ->  assets/gen/raider.png
 
-Until raiders get their own Retro Diffusion art, they reuse the molefolk
-source art (gen_molefolk.py) recoloured into a rougher crew: rust-red
-overalls, iron helmets, darker fur. Rows: scrapper (from the miner, with
-the drill) and bruiser (from the builder, with the hammer).
+Art: Retro Diffusion source in tools/assetgen/source/raiders/ (see its README),
+laid out as a sheet here. Without that folder the script falls back to the old
+molefolk placeholder recoloured into a rougher crew. Rows: scrapper (drill gun)
+and bruiser (sledgehammer).
 
 48x32 frames like the molefolk: feet on row 31, centred on x=18.
 Columns: idle0..7, walk0..7, windup (the wave pose: tool raised), swing
@@ -61,7 +61,7 @@ def swing(still: Image.Image) -> Image.Image:
 
 
 def stun(still: Image.Image) -> Image.Image:
-    f = M.stand(still)
+    f = still.copy() if still.size == (M.FW, M.FH) else M.stand(still)
     for sx, sy in ((10, 4), (18, 1), (26, 4)):
         for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
             f.putpixel((sx + dx, sy + dy), STAR)
@@ -76,10 +76,43 @@ def frames(outfit: str) -> list[Image.Image]:
     return [recolour(f) for f in out]
 
 
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "source", "raiders")
+
+
+def _grid(name: str) -> list[Image.Image]:
+    """8 frames of a 4x2 grid of 48x48 RD frames, the bottom 32 rows of each."""
+    im = Image.open(os.path.join(SRC, name)).convert("RGBA")
+    return [im.crop(((i % 4) * 48, (i // 4) * 48 + 16, (i % 4) * 48 + 48, (i // 4) * 48 + 48)) for i in range(8)]
+
+
+def lift(im: Image.Image, k: float = 1.35) -> Image.Image:
+    """The RD art is dark; camps are dimly lit, so brighten it a little (outline pixels stay dark)."""
+    out = im.copy()
+    px = out.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            r, g, b, a = px[x, y]
+            if a and max(r, g, b) > 50:
+                px[x, y] = (min(255, round(r * k)), min(255, round(g * k)), min(255, round(b * k)), a)
+    return out
+
+
+def rd_frames(row: str) -> list[Image.Image]:
+    def load(n: str) -> Image.Image:
+        return Image.open(os.path.join(SRC, "%s_%s.png" % (row, n))).convert("RGBA")
+
+    still = load("still")
+    out = _grid(row + "_idle.png") + _grid(row + "_walk.png") + [load("windup"), load("swing"), load("hurt")]
+    return [lift(f) for f in out] + [stun(lift(still))]
+
+
 def main() -> None:
     sheet = Image.new("RGBA", (M.FW * len(COLS), M.FH * len(ROWS)), (0, 0, 0, 0))
     for r, (_, outfit) in enumerate(ROWS):
-        for c, f in enumerate(frames(outfit)):
+        row_name = ROWS[r][0]
+        fr = rd_frames(row_name) if os.path.isdir(SRC) else frames(outfit)
+        assert len(fr) == len(COLS)
+        for c, f in enumerate(fr):
             sheet.alpha_composite(f, (c * M.FW, r * M.FH))
     os.makedirs(OUT, exist_ok=True)
     sheet.save(os.path.join(OUT, "raider.png"))

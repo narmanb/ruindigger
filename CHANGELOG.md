@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.0
+**Raider art**
+- Raiders have their own Retro Diffusion look instead of recoloured molefolk: scruffy mole bandits in spiked rusty helmets. The scrapper carries a drill gun and the bruiser a sledgehammer, each with idle, walk, windup, swing and hurt frames. Hit boxes and timings are unchanged.
+
 ## 0.34.10
 **Settlement art**
 - Retro Diffusion art for the three village entrances (a pawprint signpost for molefolk, carved jade-runed pillars for lizardfolk, log posts with a red banner for raiders) and the inside of the raider jail cell. The bars, door and padlock are still drawn live so the rescue door still swings.

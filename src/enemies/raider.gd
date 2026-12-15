@@ -12,7 +12,7 @@ extends Lizardfolk
 ##    cells (Mine.enemy_can_dig). It never digs outside its leash, near a safe
 ##    zone or into another village (Garrisons.cell_ok). The cells break
 ##    through Mine.damage_cell, so cave-ins and debris work as usual.
-## Art is a placeholder: tools/assetgen/gen_raiders.py.
+## Art: Retro Diffusion source, laid out by tools/assetgen/gen_raiders.py.
 
 const R_FRAMES := 20
 const R_SPR_W := 48
