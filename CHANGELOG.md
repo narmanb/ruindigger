@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.33.4
+**Digger touch-up**
+- The digger keeps its blocky robot shape and every animation, with better shading: a rounded helmet lit from the upper left, a framed visor with a glint, a bevelled chest plate, an air hose from the backpack, a blinking antenna light, lit legs and boots.
+- The drill arm has a lit top, a shaded underside and clearer spiral grooves.
+
 ## 0.33.3
 **Performance report fix**
 - Turning on Record performance in the middle of a dive now starts recording straight away, instead of waiting for the next dive. The pause menu then shows COPY PERFORMANCE REPORT.

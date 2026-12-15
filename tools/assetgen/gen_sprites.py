@@ -17,73 +17,139 @@ META: dict = {}
 FW = FH = 32
 
 
+def shade_ellipse(c: Canvas, x, y, w, h, ramp: str, levels=(1, 2, 3, 4), light=(-0.55, -0.7)):
+    """Fill an ellipse with a lit-dome ramp (light from the upper left)."""
+    m = Canvas(c.w, c.h)
+    m.ellipse(x, y, w, h, 1)
+    a = m.arr()
+    cx, cy = x + (w - 1) / 2.0, y + (h - 1) / 2.0
+    lx, ly = light
+    for py, px in zip(*np.nonzero(a)):
+        nx = (px - cx) / (w / 2.0)
+        ny = (py - cy) / (h / 2.0)
+        nz = math.sqrt(max(0.0, 1.0 - nx * nx - ny * ny))
+        v = (nx * lx + ny * ly) * 0.9 + nz * 0.25
+        i = 0 if v < -0.3 else 1 if v < 0.62 else 2 if v < 0.86 else 3
+        c.px(px, py, P("%s%d" % (ramp, levels[i])))
+
+
 def draw_leg(c: Canvas, hx, hy, ang_thigh, ang_shin, back=False):
     """Two-segment leg from hip (hx,hy). Angles in radians from straight down."""
-    sh = "steel1" if back else "steel2"
     th = 5
     kx = hx + math.sin(ang_thigh) * th
     ky = hy + math.cos(ang_thigh) * th
     fx = kx + math.sin(ang_shin) * 5
     fy = ky + math.cos(ang_shin) * 5
-    c.line(hx, hy, kx, ky, P(sh), 3)
+    # thigh: jointed steel, lit along its front edge
+    c.line(hx, hy, kx, ky, P("steel1" if back else "steel2"), 3)
+    if not back:
+        c.line(hx - 1, hy, kx - 1, ky, P("steel3"))
+    # shin: armoured shell guard
     c.line(kx, ky, fx, fy, P("shell1" if back else "shell2"), 3)
-    c.px(round(kx), round(ky), P("steel3" if not back else "steel2"))
-    # boot
+    if not back:
+        c.line(kx - 1, ky + 1, fx - 1, fy - 1, P("shell3"))
+        c.line(kx + 1, ky + 1, fx + 1, fy - 1, P("shell1"))
+    # knee cap
+    rx, ry = round(kx), round(ky)
+    c.px(rx, ry, P("steel3" if not back else "steel2"))
+    # boot: toe cap, laces, heel and a dark sole
     bx, by = round(fx), round(fy)
     c.rect(bx - 2, by - 1, 5, 2, P("boot1" if back else "boot2"))
     c.rect(bx - 2, by + 1, 6, 1, P("boot0"))
     if not back:
-        c.px(bx + 2, by - 1, P("boot3"))
+        c.rect(bx + 1, by - 1, 2, 1, P("boot3"))
+        c.px(bx + 3, by, P("boot2"))
+        c.px(bx - 1, by - 1, P("boot1"))
+        c.px(bx - 2, by, P("boot1"))
+    else:
+        c.px(bx + 3, by, P("boot1"))
 
 
-def draw_body(c: Canvas, ox, oy, lean=0, squash=0, hurt=False, blink=False):
+def draw_body(c: Canvas, ox, oy, lean=0, squash=0, hurt=False, blink=False, tip=True):
     """Torso + helmet + backpack. (ox,oy) is the hip centre."""
     tx = ox + lean
     ty = oy - 9 + squash
-    # backpack (behind, to the left)
+    hx, hy = tx - 1, ty - 10 + (1 if squash > 0 else 0)
+    # air hose from the pack into the back of the helmet (behind everything)
+    c.line(tx - 6, ty - 1, hx - 3, hy + 6, P("steel1"), 2)
+    c.px(hx - 3, hy + 5, P("steel2"))
+    # backpack: bevelled steel case with a status screen and vents
     c.rect(tx - 9, ty - 1, 5, 9, P("steel1"))
     c.rect(tx - 9, ty - 1, 5, 1, P("steel3"))
-    c.rect(tx - 8, ty + 2, 3, 4, P("pack1"))
-    c.rect(tx - 8, ty + 3, 2, 2, P("pack2"))
-    c.px(tx - 8, ty + 3, P("pack3"))
-    c.line(tx - 8, ty - 2, tx - 9, ty - 6, P("steel2"))  # antenna
-    c.px(tx - 9, ty - 7, P("red2"))
-    # torso shell: boxy armoured chest
+    c.rect(tx - 9, ty, 1, 7, P("steel2"))
+    c.px(tx - 9, ty - 1, P("steel4"))
+    c.rect(tx - 9, ty + 7, 5, 1, P("steel0"))
+    c.rect(tx - 8, ty + 1, 3, 5, P("steel0"))
+    c.rect(tx - 8, ty + 2, 3, 3, P("pack1"))
+    c.rect(tx - 8, ty + 2, 2, 2, P("pack2"))
+    c.px(tx - 8, ty + 2, P("pack3"))
+    c.px(tx - 8, ty + 6, P("steel3"))
+    c.px(tx - 6, ty + 6, P("steel3"))
+    # antenna with a blinking tip
+    c.line(tx - 8, ty - 2, tx - 9, ty - 6, P("steel2"))
+    c.px(tx - 8, ty - 2, P("steel3"))
+    c.px(tx - 9, ty - 7, P("red2" if tip else "red1"))
+    if tip:
+        c.px(tx - 9, ty - 8, P("red3"))
+    # torso shell: boxy armoured chest, lit from the upper left
     c.rect(tx - 5, ty, 11, 9, P("shell2"))
     c.rect(tx - 4, ty - 1, 9, 1, P("shell2"))
-    c.rect(tx - 5, ty + 7, 11, 2, P("shell1"))
     c.rect(tx - 4, ty, 8, 1, P("shell4"))
-    c.rect(tx - 5, ty + 1, 2, 5, P("shell3"))
+    c.rect(tx - 5, ty + 1, 1, 6, P("shell3"))
+    c.px(tx - 5, ty, P("shell3"))
     c.rect(tx + 5, ty + 1, 1, 6, P("shell1"))
+    c.rect(tx + 4, ty + 2, 1, 5, P("shell1"))
+    c.rect(tx - 5, ty + 7, 11, 1, P("shell1"))
+    # raised chest plate with a bevel and corner rivets
+    c.rect(tx - 3, ty + 2, 6, 4, P("shell2"))
+    c.rect(tx - 3, ty + 2, 6, 1, P("shell3"))
+    c.rect(tx - 3, ty + 6, 7, 1, P("shell1"))
+    c.px(tx - 4, ty + 1, P("shell4"))
+    c.px(tx - 4, ty + 6, P("shell1"))
     # shoulder pad
     c.rect(tx + 1, ty - 1, 5, 3, P("shell3"))
     c.rect(tx + 2, ty - 1, 3, 1, P("shell4"))
-    # hazard stripe chest plate
+    c.rect(tx + 1, ty + 1, 5, 1, P("shell2"))
+    c.px(tx + 5, ty + 1, P("shell1"))
+    # hazard stripe chest plate (diagonal)
     for i in range(5):
         c.px(tx - 2 + i, ty + 4, P("hazard1") if i % 2 == 0 else P("hazard0"))
         c.px(tx - 2 + i, ty + 5, P("hazard0") if i % 2 == 0 else P("hazard1"))
-    # belt
+    # belt with a buckle
     c.rect(tx - 5, ty + 8, 11, 1, P("steel1"))
+    c.px(tx - 5, ty + 8, P("steel2"))
     c.px(tx + 1, ty + 8, P("gold3"))
+    c.px(tx + 2, ty + 8, P("gold2"))
     # neck collar
     c.rect(tx - 3, ty - 2, 7, 2, P("steel2"))
     c.rect(tx - 3, ty - 2, 7, 1, P("steel4"))
-    # helmet
-    hx, hy = tx - 1, ty - 10 + (1 if squash > 0 else 0)
-    c.ellipse(hx - 4, hy, 12, 10, P("shell2"))
-    c.ellipse(hx - 3, hy + 1, 6, 3, P("shell4"))
+    c.px(tx + 3, ty - 1, P("steel1"))
+    # helmet: shaded dome, a rim band and a dark lip
+    shade_ellipse(c, hx - 4, hy, 12, 10, "shell")
     c.rect(hx - 4, hy + 7, 12, 2, P("shell1"))
+    c.rect(hx - 4, hy + 7, 9, 1, P("shell2"))
+    c.px(hx - 4, hy + 7, P("shell3"))
     c.rect(hx - 4, hy + 8, 12, 1, P("ink0"))
-    # visor
+    # rivets along the rim band
+    for rx in (hx - 2, hx + 2):
+        c.px(rx, hy + 7, P("shell4"))
+    # visor: framed glass, darker at the bottom, with a diagonal glint
     vc = "red" if hurt else "visor"
     c.rect(hx + 1, hy + 3, 6, 4, P(vc + "1"))
     c.rect(hx + 2, hy + 3, 5, 2, P(vc + "2"))
+    c.rect(hx + 1, hy + 6, 6, 1, P(vc + "0"))
+    c.px(hx + 1, hy + 3, P(vc + "0"))
     if not blink:
         c.px(hx + 5, hy + 3, P(vc + "3"))
         c.px(hx + 6, hy + 4, P("white0"))
-    # helmet lamp
+        c.px(hx + 4, hy + 4, P(vc + "3"))
+    else:
+        c.rect(hx + 2, hy + 4, 5, 1, P(vc + "1"))
+    # helmet lamp in a small steel housing
+    c.px(hx + 1, hy, P("steel2"))
     c.px(hx + 2, hy, P("lamp2"))
-    c.px(hx + 3, hy, P("lamp1"))
+    c.px(hx + 3, hy, P("lamp3"))
+    c.px(hx + 4, hy, P("lamp1"))
     return (tx + 3, ty + 3)  # shoulder point
 
 
@@ -127,7 +193,7 @@ def player_frame(kind: str, t: float):
         legs = (math.sin(a) * 0.6, -0.8 + math.sin(a) * 0.5, -math.sin(a) * 0.6, -0.8 - math.sin(a) * 0.5)
     # back leg first
     draw_leg(c, hipx - 1, hipy, legs[2], legs[3], back=True)
-    shoulder = draw_body(c, hipx, hipy, lean, squash, hurt, blink)
+    shoulder = draw_body(c, hipx, hipy, lean, squash, hurt, blink, tip=not (kind == "idle" and t >= 0.5))
     draw_leg(c, hipx + 1, hipy, legs[0], legs[1], back=False)
     c.outline()
     return c, shoulder
@@ -157,24 +223,35 @@ def gen_drill():
             # upper arm + hydraulic piston
             c.rect(0, 6, 7, 5, P("steel2"))
             c.rect(0, 6, 7, 1, P("steel4"))
+            c.rect(0, 7, 7, 1, P("steel3"))
+            c.rect(0, 9, 7, 1, P("steel1"))
             c.rect(1, 10, 6, 1, P("steel1"))
+            c.px(2, 8, P("steel1"))
+            c.px(5, 8, P("steel1"))
             ext = (f % 2) if active else 0
             c.line(1, 5, 8 + ext, 5, P("steel4"))
             c.px(1, 5, P("steel1"))
-            # drill housing
+            # drill housing: bevelled orange collar with hazard studs
             c.rect(7, 4, 4, 9, P("shell2"))
             c.rect(7, 4, 4, 1, P("shell4"))
+            c.rect(7, 5, 1, 7, P("shell3"))
+            c.rect(10, 5, 1, 7, P("shell1"))
             c.rect(7, 12, 4, 1, P("shell0"))
             c.px(9, 6, P("hazard1"))
             c.px(9, 10, P("hazard1"))
-            # cone bit
+            c.px(8, 8, P("shell1"))
+            # cone bit: lit top half, shaded bottom half, spiral grooves
             pts = [(11, 4), (22, 8), (22, 9), (11, 13)]
             c.poly(pts, P("steel3"))
+            c.poly([(11, 9), (22, 9), (11, 13)], P("steel2"))
             for k in range(4):
                 x = 12 + ((k * 3 + f) % 10)
                 hgt = int(4.5 * (1 - (x - 11) / 11.0))
                 c.line(x, 8 - hgt, x + 1, 9 + hgt, P("steel1"))
+                if x + 1 <= 21 and hgt > 0:
+                    c.px(x - 1, 8 - hgt + 1, P("steel4"))
             c.line(11, 5, 20, 8, P("steel4"))
+            c.line(11, 12, 20, 9, P("steel1"))
             if active:
                 c.px(22, 8, P("gold4"))
                 c.px(23, 8, P("lamp2"))
