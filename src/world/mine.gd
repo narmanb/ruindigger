@@ -169,6 +169,7 @@ func _build_world() -> void:
 	var water_view := WaterRenderer.new()
 	add_child(water_view)
 	water_view.setup(grid, water, self)
+	water_view.warm_frames = Balance.FLUID_WARM_FRAMES
 	SandSim.min_level = Balance.SAND_MISSION_LEVEL if stage == "mission" and mission_info().get("fill", "water") == "sand" else 0
 	sand = SandSim.new(grid, water)
 	sand.occupied = _cell_occupied
@@ -188,6 +189,7 @@ func _build_world() -> void:
 		var lava_view := LavaRenderer.new()
 		add_child(lava_view)
 		lava_view.setup(grid, lava, steam, glow_root)
+		lava_view.warm_frames = Balance.FLUID_WARM_FRAMES
 	entity_root = Node2D.new()
 	add_child(entity_root)
 	collapse = Hazards.Collapse.new()

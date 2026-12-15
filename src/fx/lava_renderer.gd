@@ -30,6 +30,9 @@ var visible_lava := 0         # cells drawn last frame (telemetry/tests)
 var t := 0.0
 
 
+var warm_frames := 0   # the mine sets Balance.FLUID_WARM_FRAMES
+
+
 func setup(g: TerrainGrid, l: LavaSim, s: SteamField, glow_root: Node2D) -> void:
 	grid = g
 	lava = l
@@ -85,6 +88,12 @@ func _process(delta: float) -> void:
 	var want := Vector2i(int(ceil(size.x)) + 2, int(ceil(size.y)) + 2)
 	field.view_rect = Rect2(tl, Vector2(want))
 	var bounds := _ease(delta, field.view_rect)
+	# Draw a few empty frames while the loading screen is up, so the GPU
+	# compiles the fluid shader then and not when the first drop appears.
+	if warm_frames > 0:
+		warm_frames -= 1
+		if not bounds.has_area():
+			bounds = Rect2(field.view_rect.position + Vector2(24, 24), Vector2(4, 4))
 	var area := field.update_field(sv, bounds)
 	field.show_region(body, area)
 	if not area.has_area():

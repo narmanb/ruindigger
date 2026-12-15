@@ -183,6 +183,31 @@ func _terrain() -> void:
 	check(g2.edge_mask(3, 3) == 1, "edge mask reports open north side")
 	check(g2.depth_from_open(3, 6) == 3, "interior depth saturates at 3")
 	check(g2.depth_from_open(3, 3) == 0, "surface cell depth is 0")
+	# the chunk renderer's one-pass window must match the per-cell answers
+	var gw := TerrainGrid.new(40, 37)
+	var wr := RandomNumberGenerator.new()
+	wr.seed = 91
+	for y in gw.h:
+		for x in gw.w:
+			gw.put(x, y, Cell.SOFT if wr.randf() < 0.8 else Cell.AIR)
+	var win_ok := true
+	for key in [Vector2i(0, 0), Vector2i(1, 1), Vector2i(2, 2), Vector2i(2, 0)]:
+		var x0: int = key.x * TerrainGrid.CHUNK
+		var y0: int = key.y * TerrainGrid.CHUNK
+		var win := gw.depth_window(x0, y0, TerrainGrid.CHUNK, TerrainGrid.CHUNK)
+		var sol: PackedByteArray = win[0]
+		var dep: PackedByteArray = win[1]
+		var sw: int = win[2]
+		var bd: int = win[3]
+		for y in range(y0, mini(y0 + TerrainGrid.CHUNK, gw.h)):
+			for x in range(x0, mini(x0 + TerrainGrid.CHUNK, gw.w)):
+				var i := (y - y0 + bd) * sw + (x - x0 + bd)
+				var mask := (1 if sol[i - sw] == 0 else 0) | (2 if sol[i + 1] == 0 else 0) | (4 if sol[i + sw] == 0 else 0) | (8 if sol[i - 1] == 0 else 0)
+				if (sol[i] == 1) != gw.is_solid(x, y):
+					win_ok = false
+				elif sol[i] == 1 and (dep[i] != gw.depth_from_open(x, y) or mask != gw.edge_mask(x, y)):
+					win_ok = false
+	check(win_ok, "depth_window matches depth_from_open and edge_mask, edges included")
 	# serialisation
 	var dd := g.to_dict()
 	var g3 := TerrainGrid.from_dict(JSON.parse_string(JSON.stringify(dd)))

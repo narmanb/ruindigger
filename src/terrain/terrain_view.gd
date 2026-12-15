@@ -534,22 +534,34 @@ class TerrainChunk extends Node2D:
 		var y0 := key.y * CHUNK
 		var cracked_tex := view.tex_cracks
 		var sand_cells: Array = []        # drawn after the rock, so piles cover its top edge
+		# Solidity and interior depth for the chunk plus a border in one pass:
+		# per-cell neighbour searches made each redraw cost several ms on phones.
+		var win := g.depth_window(x0, y0, CHUNK, CHUNK)
+		var solid: PackedByteArray = win[0]
+		var depth: PackedByteArray = win[1]
+		var sw: int = win[2]
+		var bd: int = win[3]
+		var hide := view.hide_rect
+		var hiding := hide.has_area()
 		for ly in CHUNK:
 			var y := y0 + ly
 			if y >= g.h:
 				break
+			var wrow := (ly + bd) * sw + bd
 			for lx in CHUNK:
 				var x := x0 + lx
 				if x >= g.w:
 					break
-				var m := g.get_mat(x, y)
-				var p := Vector2(lx * C, ly * C)
-				var s := g.get_stratum(x, y)
-				if view.hide_rect.has_point(Vector2i(x, y)):
+				if hiding and hide.has_point(Vector2i(x, y)):
 					continue
-				if Cell.is_solid(m):
-					var mask := g.edge_mask(x, y)
-					var d := g.depth_from_open(x, y)
+				var m := g.mat[y * g.w + x]
+				var p := Vector2(lx * C, ly * C)
+				var s := g.stratum[y * g.w + x]
+				var i := wrow + lx
+				if solid[i] == 1:
+					var mask := (1 if solid[i - sw] == 0 else 0) | (2 if solid[i + 1] == 0 else 0) \
+							| (4 if solid[i + sw] == 0 else 0) | (8 if solid[i - 1] == 0 else 0)
+					var d: int = depth[i]
 					var sh: float = SHADE[d]
 					var col := Color(sh, sh, sh)
 					view.draw_tile(self, m, s, mask, x, y, p, col)

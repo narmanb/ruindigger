@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.2
+**Performance (from the RP5 report)**
+- Terrain redraws are about 5x cheaper. Each time a chunk of rock changed (digging, sand sliding, a ceiling collapse), its shading was worked out cell by cell with a neighbour search. That cost about 6 ms per chunk on a desktop and far more on handhelds, which caused the long slowdowns during collapses and the spikes while drilling. Shading is now computed for the whole chunk in one pass, with identical output.
+- The water and lava shaders are compiled while the screen fades in, instead of stalling a frame when the first drop appears.
+- Short sound effects are loaded at startup instead of on their first play.
+
 ## 0.35.1
 **Outpost panel fixes**
 - Terminal panels now shrink to fit the screen, so the Missions window is no longer stretched and cut off on 16:9 handhelds.

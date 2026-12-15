@@ -322,6 +322,69 @@ func depth_from_open(x: int, y: int) -> int:
 	return SHADE_REACH
 
 
+## Solidity and depth_from_open for a whole window in one pass, for chunk
+## drawing (calling depth_from_open per cell costs ~60 lookups each). Covers
+## the rect (x0, y0, ww, wh) plus a SHADE_REACH border. Returns
+## [solid, depth, stride, border]: index (y - y0 + border) * stride +
+## (x - x0 + border). solid is 1/0 (out of bounds counts as solid). depth
+## matches depth_from_open for every solid cell of the inner rect.
+func depth_window(x0: int, y0: int, ww: int, wh: int) -> Array:
+	var b := SHADE_REACH
+	var sw := ww + 2 * b
+	var sh := wh + 2 * b
+	var solid := PackedByteArray()
+	solid.resize(sw * sh)
+	var dist := PackedByteArray()
+	dist.resize(sw * sh)
+	var big := SHADE_REACH + 1
+	for ly in sh:
+		var y := y0 - b + ly
+		var row := ly * sw
+		var inside_y := y >= 0 and y < h
+		for lx in sw:
+			var x := x0 - b + lx
+			var s := true
+			if inside_y and x >= 0 and x < w:
+				s = Cell.is_solid(mat[y * w + x])
+			solid[row + lx] = 1 if s else 0
+			dist[row + lx] = big if s else 0
+	# Two-pass chessboard distance transform (exact for 8-neighbour unit steps;
+	# a window clipped to a rectangle keeps it exact for the inner rect).
+	for ly in sh:
+		for lx in sw:
+			var i := ly * sw + lx
+			var d := dist[i]
+			if d == 0:
+				continue
+			if lx > 0:
+				d = mini(d, dist[i - 1] + 1)
+			if ly > 0:
+				d = mini(d, dist[i - sw] + 1)
+				if lx > 0:
+					d = mini(d, dist[i - sw - 1] + 1)
+				if lx < sw - 1:
+					d = mini(d, dist[i - sw + 1] + 1)
+			dist[i] = d
+	for ly in range(sh - 1, -1, -1):
+		for lx in range(sw - 1, -1, -1):
+			var i := ly * sw + lx
+			var d := dist[i]
+			if d == 0:
+				continue
+			if lx < sw - 1:
+				d = mini(d, dist[i + 1] + 1)
+			if ly < sh - 1:
+				d = mini(d, dist[i + sw] + 1)
+				if lx < sw - 1:
+					d = mini(d, dist[i + sw + 1] + 1)
+				if lx > 0:
+					d = mini(d, dist[i + sw - 1] + 1)
+			dist[i] = d
+	for i in dist.size():
+		dist[i] = mini(SHADE_REACH, maxi(0, dist[i] - 1))
+	return [solid, dist, sw, b]
+
+
 func world_to_cell(p: Vector2) -> Vector2i:
 	return Vector2i(floori(p.x / Balance.CELL), floori(p.y / Balance.CELL))
 

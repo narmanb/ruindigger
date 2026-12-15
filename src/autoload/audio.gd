@@ -39,6 +39,19 @@ func _ready() -> void:
 		m.bus = "Music"
 		m.volume_db = -80.0
 		add_child(m)
+	_preload.call_deferred()
+
+
+## Load every short effect up front. Loading one on its first play stalled a
+## frame on handhelds (ambience loops stay lazy: they are large).
+func _preload() -> void:
+	var d := DirAccess.open(SFX_DIR)
+	if d == null:
+		return
+	for f in d.get_files():
+		var n := f.trim_suffix(".import").trim_suffix(".remap")
+		if n.ends_with(".wav") and not n.begins_with("amb_"):
+			stream(n.trim_suffix(".wav"))
 
 
 func _setup_buses() -> void:

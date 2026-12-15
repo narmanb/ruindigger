@@ -42,6 +42,9 @@ var disp: PackedFloat32Array   # eased display level per cell
 var visible_water := 0         # cells drawn last frame (telemetry/tests)
 
 
+var warm_frames := 0   # the mine sets Balance.FLUID_WARM_FRAMES
+
+
 func setup(g: TerrainGrid, s: WaterSim, parent: Node) -> void:
 	grid = g
 	sim = s
@@ -131,6 +134,12 @@ func _process(delta: float) -> void:
 		if margin.has_point(p):
 			var drop := Rect2(p - Vector2.ONE * 8, Vector2.ONE * 16)
 			bounds = bounds.merge(drop) if bounds.has_area() else drop
+	# Draw a few empty frames while the loading screen is up, so the GPU
+	# compiles the fluid shader then and not when the first drop appears.
+	if warm_frames > 0:
+		warm_frames -= 1
+		if not bounds.has_area():
+			bounds = Rect2(field.view_rect.position + Vector2(24, 24), Vector2(4, 4))
 	var area := field.update_field(sv, bounds)
 	field.show_region(back, area)
 	field.show_region(front, area)

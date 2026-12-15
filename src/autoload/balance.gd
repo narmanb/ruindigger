@@ -282,6 +282,8 @@ const GROUND_SINK := 4
 const GROUND_LIP_Z := 3               # above entities (0), below fx (4)
 
 ## Outpost station labels fade in as the digger walks up (pixels from the station).
+## Frames the water/lava renderers draw while loading to compile shaders early.
+const FLUID_WARM_FRAMES := 4
 const OUTPOST_LABEL_FAR := 70.0
 const OUTPOST_LABEL_FADE := 30.0
 const CAMERA_LOOK_AHEAD := 0.11     # fraction of the visible width
