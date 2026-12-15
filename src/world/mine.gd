@@ -280,6 +280,7 @@ func _spawn_entities() -> void:
 		rr.position = grid.cell_center(spec["cell"])
 		entity_root.add_child(rr)
 		run_relics.append(rr)
+	_load_special_walls()
 	for e in data["entities"]:
 		var cell: Vector2i = e["cell"]
 		var pos := Vector2(cell.x * C + 8, cell.y * C + 16)   # bottom-centre of the cell
@@ -295,6 +296,14 @@ func _spawn_entities() -> void:
 				lifts.append(l)
 			"kin":
 				spawn_kin(String(e["kind"]), cell)
+			"brute":
+				spawn_brute(cell)
+				brute_pen = cell
+			"laid_mine":
+				# a dormant mine laid by the old crews (The Long Fuse): only a
+				# blast sets it off, never someone walking by
+				var lm := spawn_mine(pos - Vector2(0, 4))
+				lm.dormant = true
 			"greenery":
 				var gr := Entities.Greenery.new()
 				gr.mine = self
@@ -1542,6 +1551,9 @@ func explode(pos: Vector2, radius_cells: float, tile_dmg: float, ent_dmg: float,
 			if m == Cell.LADDER:
 				ladders.append(cc)       # every ladder breaks, even a protected one
 				continue
+			if String(special_walls.get(cc, "")) == "blast":
+				open_wall(cc)
+				continue
 			if Cell.blast_proof(m) or grid.has_flag(cc.x, cc.y, Cell.F_PROTECTED):
 				continue
 			damage_cell(cc, tile_dmg * lerpf(1.0, 0.45, d), 99, true, "blast")
@@ -1929,6 +1941,84 @@ func spawn_rocket(pos: Vector2, dir: Vector2i) -> Hazards.Rocket:
 	return rk
 
 
+# --- mission walls ---------------------------------------------------------
+# Cells only one thing can open: "blast" seals (any explosion reaching them)
+# and "ram" doors (a charging brute). Both are protected from everything else.
+var special_walls: Dictionary = {}    # Vector2i -> "blast" | "ram"
+var goal_cells: Array = []            # cells a mission needs opened (mission_fill)
+var brute_pen := Vector2i(-1, -1)     # where a mission's brute comes from (it comes back if killed)
+var _brute_back_t := -1.0
+
+
+func _load_special_walls() -> void:
+	for c: Vector2i in data.get("seal_cells", []):
+		special_walls[c] = "blast"
+	for c: Vector2i in data.get("ram_cells", []):
+		special_walls[c] = "ram"
+	goal_cells = data.get("goal_cells", [])
+
+
+## Open a mission wall cell: it breaks like rock (dust, sound, ore).
+func open_wall(c: Vector2i) -> void:
+	if not special_walls.has(c):
+		return
+	special_walls.erase(c)
+	grid.set_flag(c.x, c.y, Cell.F_PROTECTED, false)
+	damage_cell(c, 9999.0, 99, true, "blast")
+
+
+## A charging brute hit `cells`: any ram-door column among them gives way.
+func ram_wall(cells: Array[Vector2i]) -> bool:
+	var cols := {}
+	for c in cells:
+		if String(special_walls.get(c, "")) == "ram":
+			cols[c.x] = true
+	if cols.is_empty():
+		return false
+	for c: Vector2i in special_walls.keys():
+		if cols.has(c.x) and String(special_walls[c]) == "ram":
+			open_wall(c)
+	Audio.play_at("rumble", grid.cell_center(cells[0]), 0.0)
+	shake(0.5)
+	var left := 0
+	for c: Vector2i in special_walls.keys():
+		if String(special_walls[c]) == "ram":
+			left += 1
+	toast("THE DOOR BUCKLES - one more hit" if left > 0 else "THE DOOR IS DOWN")
+	return true
+
+
+## How much of a mission's wall work is done (0..100).
+func walls_fill() -> int:
+	if goal_cells.is_empty():
+		return 0
+	var open := 0
+	for c: Vector2i in goal_cells:
+		if not grid.is_solid(c.x, c.y):
+			open += 1
+	return int(floor(100.0 * float(open) / float(goal_cells.size())))
+
+
+## A mission's brute was killed before the door came down: another one wanders
+## out of the pens a little later, so the vault can always be opened.
+func _brute_watch(delta: float) -> void:
+	if brute_pen.x < 0 or walls_fill() >= 100:
+		return
+	for e in enemies:
+		if e is Brute and is_instance_valid(e) and e.state != Brute.S.DEAD:
+			_brute_back_t = -1.0
+			return
+	if _brute_back_t < 0.0:
+		_brute_back_t = Balance.MISSION_BRUTE_BACK
+		return
+	_brute_back_t -= delta
+	if _brute_back_t <= 0.0:
+		_brute_back_t = -1.0
+		spawn_brute(brute_pen)
+		toast("Another brute lumbers out of the pens")
+		Audio.play_at("rumble", grid.cell_center(brute_pen), -4.0)
+
+
 func spawn_mine(pos: Vector2) -> Hazards.ProxMine:
 	var pm := Hazards.ProxMine.new()
 	pm.mine = self
@@ -1948,7 +2038,7 @@ func mine_trigger() -> float:
 
 ## MINE SENSOR at its top level: mines no longer react to the digger.
 func mines_ignore_digger() -> bool:
-	return Progress.demo_level("sensor") >= Balance.MINE_FRIENDLY_LEVEL
+	return Progress.demo_level("sensor") >= Balance.MINE_FRIENDLY_LEVEL or bool(Game.run.get("mines_friendly", false))
 
 
 ## A blast catches the mines in reach: they go off too, after their beep.
@@ -2132,6 +2222,7 @@ func _update_orders(delta: float) -> void:
 		return
 	_orders_t = 0.25
 	if stage == "mission":
+		_brute_watch(0.25)
 		Game.run["mission_fill"] = mission_fill()
 	for o: Dictionary in Orders.update(Game.run):
 		if String(o["kind"]) == "mission":
@@ -2151,6 +2242,8 @@ func mission_info() -> Dictionary:
 func mission_fill() -> int:
 	if works:
 		return 100 if works.state == WorksRig.WON else mini(99, WorksPlan.progress(works.plan, works.held))
+	if not goal_cells.is_empty():
+		return walls_fill()
 	if not data.has("bed") or int(data.get("bed_capacity", 0)) <= 0:
 		return 0
 	var sand_fill := String(mission_info().get("fill", "water")) == "sand"

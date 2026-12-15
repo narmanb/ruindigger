@@ -173,7 +173,7 @@ func goto(screen: String, instant: bool = false) -> void:
 	if screen == "mine":
 		# Only consume the packed supplies once a new dive has a valid map.
 		# An interrupted load costs nothing; descent continues the same run.
-		if run.get("stage") not in ["deep", "practice"] and not run.get("works_retry", false):
+		if run.get("stage") not in ["deep", "practice"] and not run.get("works_retry", false) and not run.get("fixed_loadout", false):
 			for kind: String in run.slots:
 				if kind != "":
 					Progress.explosives[kind] = 0
@@ -290,6 +290,16 @@ func _start_mission(id: String, works_seed: int, retry: bool) -> bool:
 		run.loadout = {}
 		for item in ["charges", "charges2", "bolts", "lures", "shears", "scaffold"]:
 			run[item] = 0
+	# a mission with its own kit (The Long Fuse): the outpost stock is untouched
+	var kit: Dictionary = m.get("loadout", {})
+	if not kit.is_empty():
+		run.fixed_loadout = true
+		run.slots = (kit.get("slots", ["", ""]) as Array).duplicate()
+		run.charges = int(kit.get("charges", 0))
+		run.charges2 = int(kit.get("charges2", 0))
+		for item in ["shears", "bolts"]:
+			run[item] = int(kit.get(item, 0))
+	run["mines_friendly"] = bool(m.get("mines_friendly", false))
 	run["mission_fill"] = 0
 	run["orders"] = [{"kind": "mission", "goal": m["goal"], "text": m["goal"], "need": int(round(float(m["target"]) * 100.0)),
 		"have": 0, "done": false, "reward": int(m["reward"]) / (2 if Progress.mission_done(id) else 1)}]

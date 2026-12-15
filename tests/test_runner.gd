@@ -59,6 +59,8 @@ func _run() -> void:
 		await load("res://tests/raiders.gd").run(self)
 	if suite == "rescues":
 		await load("res://tests/rescues.gd").run(self)
+	if suite == "missions":
+		await load("res://tests/missions_v2.gd").run(self)
 	if suite == "area_jump":
 		await load("res://tests/area_jump.gd").run(self)
 	if suite == "world":

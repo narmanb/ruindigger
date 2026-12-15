@@ -202,7 +202,11 @@ func _process(_d: float) -> void:
 				kn.queue_redraw()
 		if args.has("flier"):
 			mine.spawn_flier(pcell + Vector2i(int(args["flier"]), -3)).set_physics_process(false)
-	# explosives=1: a row of every explosive and gadget, frozen in air beside the digger
+	# cx=X cy=Y: stand on cell (X, Y) (the cell your feet are in)
+	if frame == 18 and mine and mine.get("player") != null and args.has("cx"):
+		mine.player.global_position = Vector2(int(args["cx"]) * 16 + 8, (int(args["cy"]) + 1) * 16 - Player.HALF.y - 0.5)
+		mine.player.velocity = Vector2.ZERO
+		# explosives=1: a row of every explosive and gadget, frozen in air beside the digger
 	if frame == 20 and mine and mine.get("player") != null and args.has("explosives"):
 		var ep: Vector2 = mine.player.global_position + Vector2(-60, -34)
 		var row: Array[Node] = []

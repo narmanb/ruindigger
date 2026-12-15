@@ -15,6 +15,14 @@
 - Each zone keepsake has its own icon: a brass Miner's Token, a corked Glowspore vial, a violet Engine Cog, a stamped Aqueduct Seal, a Crystal Bloom and the First Light lens. Their glow lights the cave around them without washing out the icon.
 - Drawn in code by `tools/assetgen/gen_objects.py`.
 
+**Two new missions** (open after The Dry Dock)
+- **Bull in a China Shop.** A sealed vault at the end of a long basalt hall. Nothing you carry dents the door, but the Shielded Brute kept in the pens at the far end can. Wake it, lead it down the hall, stand in front of the door and climb the ladder there when it braces. Its charge brings the door down (and stuns it), and the lift inside powers up. If you kill the brute first, another one comes out of the pens a few seconds later, so the mission can't get stuck. Pays 450 CR.
+- **The Long Fuse.** Five alloy seals shut the corridor to the lift, and only an explosion opens them. Above them runs an old fuse line of dormant mines, one over each seal. Two links are missing and one is a gas pocket in the gallery roof. You get two charges and two mines (your own explosives stay at the outpost), which is too few to blast five seals one by one. Lay your mines in the gaps (marked GAP), then light the line from its west end and watch it run. Mines don't react to you on this map. Pays 450 CR.
+- The Missions terminal lists missions in a three-column grid with short names, so all five fit.
+
+**Brute charge fix**
+- A charging brute stopped after about 0.3 s (roughly 3 cells) on flat ground, because its "on the ground" check flickered every other frame. It now runs the full charge (about 15 cells) unless it actually leaves the ground. Brutes are more dangerous in open halls, and baiting one into rock from further away now works.
+
 **Vibration (Android)**
 - A new Vibration slider in Settings (0 turns it off; default 70%). Anything that shakes the screen also buzzes the phone, with the strength and length set by how big the shake is: blasts, collapses, rockfalls, brute charges and taking damage. Breaking basalt or cracked rock with the drill gives a short tick. Buzzes don't pile up: a new one waits for the last to finish unless it is much stronger.
 - The Android build now asks for the vibrate permission.

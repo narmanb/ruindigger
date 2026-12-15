@@ -38,6 +38,7 @@ var spr: Sprite2D
 var mat: ShaderMaterial
 var eye_glow: Sprite2D
 var _step_t := 0.0
+var air_t := 0.0                  # s since it last stood on something (on_floor flickers on flat ground)
 
 
 func _ready() -> void:
@@ -186,7 +187,7 @@ func _physics_process(delta: float) -> void:
 				mine.shake(0.4)
 				charge_cd = Balance.BRUTE_CHARGE_COOLDOWN
 				_go(S.HUNT)
-			elif state_t >= Balance.BRUTE_CHARGE_TIME or not on_floor and state_t > 0.3:
+			elif state_t >= Balance.BRUTE_CHARGE_TIME or air_t > Balance.BRUTE_CHARGE_AIR and state_t > 0.3:
 				charge_cd = Balance.BRUTE_CHARGE_COOLDOWN
 				_go(S.HUNT)
 		S.SMASH:
@@ -248,6 +249,7 @@ func _move(want: float, delta: float) -> void:
 				global_position.y = snap
 			on_floor = true
 		vel.y = 0.0
+	air_t = 0.0 if on_floor else air_t + delta
 	if want == 0.0 or state in [S.STUNNED, S.DEAD]:
 		return
 	var dir := 1 if want > 0.0 else -1
@@ -278,6 +280,8 @@ func _move(want: float, delta: float) -> void:
 			smash_cells = cells
 			_smash_now()          # a charge goes straight through soft ground
 		else:
+			if mine.has_method("ram_wall"):
+				mine.ram_wall(cells)  # a mission's ram door gives way (it still hurts)
 			_slam()
 	elif soft and state == S.HUNT:
 		smash_cells = cells

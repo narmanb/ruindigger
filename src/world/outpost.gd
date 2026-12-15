@@ -904,16 +904,19 @@ func _missions_panel() -> Control:
 	var v: VBoxContainer = fr[1]
 	if _mission_pick == "" or Balance.mission(_mission_pick).is_empty():
 		_mission_pick = String(Balance.MISSIONS[0]["id"])
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
+	# a grid of short names: the full name and the rest show below
+	var row := GridContainer.new()
+	row.columns = 3
+	row.add_theme_constant_override("h_separation", 4)
+	row.add_theme_constant_override("v_separation", 4)
 	v.add_child(row)
 	for m: Dictionary in Balance.MISSIONS:
 		var id: String = m["id"]
-		var mark := "[DONE] " if Progress.mission_done(id) else ("" if Progress.mission_open(id) else "[LOCKED] ")
-		var b := UIKit.button(("> " if id == _mission_pick else "") + mark + String(m["name"]), func() -> void:
+		var mark := "DONE " if Progress.mission_done(id) else ("" if Progress.mission_open(id) else "LOCKED ")
+		var b := UIKit.button(("> " if id == _mission_pick else "") + mark + String(m.get("short", m["name"])), func() -> void:
 			_mission_pick = id
 			Audio.play("ui_click")
-			_open_panel(_missions_panel()), 200)
+			_open_panel(_missions_panel()), 134)
 		row.add_child(b)
 	var m: Dictionary = Balance.mission(_mission_pick)
 	v.add_child(UIKit.label(String(m["name"]), 12, UIKit.AMBER, true))
@@ -922,7 +925,10 @@ func _missions_panel() -> Control:
 	d.custom_minimum_size.x = 410
 	v.add_child(d)
 	v.add_child(UIKit.label("GOAL: %s     REWARD: %d CR%s" % [m["goal"], int(m["reward"]), "  (first time)" if not Progress.mission_done(_mission_pick) else "  (done: half on repeats)"], 10, UIKit.TEAL))
-	var free := UIKit.label("Free to start. Your explosives, gadgets and upgrades go with you. Cargo is lost if you die." + ("" if bool(m.get("pressure", true)) else " The mine stays calm here."), 9, UIKit.MUTED)
+	var kit_note := "Your explosives, gadgets and upgrades go with you."
+	if m.has("loadout"):
+		kit_note = "You get the mission's own explosives; yours stay at the outpost."
+	var free := UIKit.label("Free to start. " + kit_note + " Cargo is lost if you die." + ("" if bool(m.get("pressure", true)) else " The mine stays calm here."), 9, UIKit.MUTED)
 	free.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	free.custom_minimum_size.x = 410
 	v.add_child(free)

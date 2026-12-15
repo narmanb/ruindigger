@@ -97,7 +97,9 @@ pressure on, extra enemy type), like "High Water" for the lake.
 
 Built: **The Dry Dock (sand)**, 0.20.0.
 
-Picked for building:
+Built in 0.36.0: **Bull in a China Shop** and **The Long Fuse** (see CHANGELOG).
+
+Picked for building (done):
 - **Bull in a China Shop (brute):** a sealed vault the player cannot open.
   Lure a Shielded Brute into charging the wall. The enemy is the tool.
 - **The Long Fuse (explosives):** fixed loadout of charges, remotes and mines.

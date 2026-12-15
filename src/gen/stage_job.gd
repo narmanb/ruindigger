@@ -77,4 +77,8 @@ static func mission_map(m: Dictionary) -> Dictionary:
 		return WorksPlan.generate(m.id, m.seed)
 	if String(m.get("map", "lake")) == "dock":
 		return DockGenerator.new().generate(m)
+	if String(m.get("map", "")) == "vault":
+		return VaultGenerator.new().generate(m)
+	if String(m.get("map", "")) == "fuse":
+		return FuseGenerator.new().generate(m)
 	return LakeGenerator.new().generate(m)

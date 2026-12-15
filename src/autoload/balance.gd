@@ -553,6 +553,7 @@ const BRUTE_BRACE := 0.7             # s of bracing before a charge (the warning
 const BRUTE_CHARGE_TIME := 1.6
 const BRUTE_CHARGE_DAMAGE := 30.0
 const BRUTE_CHARGE_COOLDOWN := 5.0
+const BRUTE_CHARGE_AIR := 0.12       # s off the ground that ends a charge (it ran off an edge)
 const BRUTE_SLAM_STUN := 2.5         # s stunned after charging into rock it cannot break
 const BRUTE_SMASH := 0.7             # s to break through sediment, rubble or cracked rock in its way
 const BRUTE_RUBBLE_DAMAGE := 55.0    # falling rock ignores the plate
@@ -980,7 +981,7 @@ const FAIR_DIG_BUDGET_UP := 200.0     # way out, using Rubble Ladders
 #   target  share of the lake bed that must be filled (0..1)
 #   pressure  false: the mine does not wake during this mission
 const MISSIONS := [
-	{"id": "lake", "name": "THE SUNKEN LAKE", "map": "lake", "seed": 4107, "reward": 300,
+	{"id": "lake", "name": "THE SUNKEN LAKE", "short": "LAKE", "map": "lake", "seed": 4107, "reward": 300,
 		"desc": "A dry lake bed lies under a cavern full of trapped water. Drill and blast channels so the water runs down into the bed. Fill it to the top and the lift beside it powers up.",
 		"goal": "Fill the lake bed to the top", "target": 1.0, "water": 0.5, "lakes": 2, "bed_depth": 14, "eels": 2, "pressure": false, "needs": {}},
 	{"id": "dock", "name": "THE DRY DOCK", "map": "dock", "seed": 5531, "reward": 400, "fill": "sand", "full": 0.9, "short": "DOCK",
@@ -988,11 +989,23 @@ const MISSIONS := [
 		"goal": "Fill the dock pit with sand", "target": 1.0, "crawlers": 4, "pressure": false,
 		"done_banner": "DOCK FILLED", "done_toast": "THE PIT IS FULL - walk across, the lift is online. Ride it out for +%d CR",
 		"locked_toast": "NO POWER - fill the dock pit with sand first (now %d%%)", "needs": {"after": ["lake"]}},
-	{"id": "lake2", "name": "THE SUNKEN LAKE: HIGH WATER", "map": "lake", "seed": 9263, "reward": 650,
+	{"id": "lake2", "name": "THE SUNKEN LAKE: HIGH WATER", "short": "HIGH WATER", "map": "lake", "seed": 9263, "reward": 650,
 		"desc": "A different cavern over a deeper bed, with less water to spare and more eels in it. This time the mine wakes while you work.",
 		"goal": "Fill the deep lake bed to the top", "target": 1.0, "water": 0.6, "lakes": 2, "bed_depth": 18, "eels": 4, "pressure": true,
 		"needs": {"after": ["lake"], "depth": 130}},
+	{"id": "vault", "name": "BULL IN A CHINA SHOP", "map": "vault", "seed": 7193, "reward": 450, "short": "VAULT", "crawlers": 2,
+		"desc": "A sealed vault at the end of a long basalt hall. Nothing you carry dents its door, but the Shielded Brute kept in the pens at the far end can. Wake it, lead it down the hall, stand in front of the door and climb the ladder there when it braces to charge.",
+		"goal": "Get the brute to break the vault door", "target": 1.0, "pressure": false,
+		"done_banner": "VAULT OPEN", "done_toast": "THE VAULT IS OPEN - its lift is online. Ride it out for +%d CR",
+		"locked_toast": "NO POWER - the lift is inside the vault (door %d%% down)", "needs": {"after": ["dock"]}},
+	{"id": "fuse", "name": "THE LONG FUSE", "map": "fuse", "seed": 3881, "reward": 450, "short": "FUSE", "crawlers": 2,
+		"desc": "Five alloy seals shut the corridor to the lift, and only a blast opens them. Above them runs the old fuse line: dormant mines, one over each seal. Two links are missing and one is a gas pocket. You get two charges and two mines, too few to blast the seals one by one. Fill the gaps, then light the line from its west end.",
+		"goal": "Blow all five seals", "target": 1.0, "pressure": false, "mines_friendly": true,
+		"loadout": {"slots": ["charge", "mine"], "charges": 2, "charges2": 2},
+		"done_banner": "SEALS BLOWN", "done_toast": "ALL FIVE SEALS ARE DOWN - the lift is online. Ride it out for +%d CR",
+		"locked_toast": "NO POWER - blow the seals first (%d%% down)", "needs": {"after": ["dock"]}},
 ]
+const MISSION_BRUTE_BACK := 6.0     # s before a killed mission brute is replaced from its pen
 const MISSION_FILL_TICK := 0.25      # s between measurements of the lake bed
 const MISSION_FULL := 0.98           # share of a lake bed that counts as full (the top row never lies quite level); a mission's "full" overrides it
 const SAND_MISSION_LEVEL := 1        # missions built on sand keep Sand physics at least this high

@@ -226,6 +226,7 @@ class ProxMine extends Node2D:
 	var armed := false
 	var tripped := -1.0
 	var vy := 0.0
+	var dormant := false          # laid by the map: never arms, only a blast sets it off
 	var ring: Sprite2D
 	var spr: Sprite2D
 	var lamp: Node2D
@@ -285,6 +286,8 @@ class ProxMine extends Node2D:
 			if tripped <= 0.0:
 				mine.charge_blast(global_position)
 				queue_free()
+		elif dormant:
+			ring.visible = false
 		elif not armed:
 			if t >= Balance.MINE_ARM and not _digger_near():
 				armed = true
@@ -304,7 +307,7 @@ class ProxMine extends Node2D:
 		var lit := Color(0, 0, 0, 0)
 		if tripped >= 0.0:
 			lit = Color(1, 1, 1) if int(tripped * 30.0) % 2 == 0 else Color(1.0, 0.2, 0.15)
-		elif not armed:
+		elif not armed and not dormant:
 			lit = Color(1.0, 0.85, 0.3)
 		if lit.a > 0.0:
 			lamp.draw_rect(Rect2(-1, -6, 2, 2), lit)
