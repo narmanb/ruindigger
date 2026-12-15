@@ -522,8 +522,7 @@ Picked from a brainstorm after 0.35.2. Not designed in detail yet.
   layouts placed by the generator (see the note on authored pieces below).
 
 ### Feel and tooling
-- **Android haptics.** Short vibrations for hard rock, blasts and collapses,
-  with a setting to turn them off.
+- ~~**Android haptics.**~~ Built in 0.36.0 (Vibration slider in Settings).
 - **Dynamic music layers.** Music tension follows the mine pressure meter and
   raider chases.
 - **Performance budget test in CI.** A fixed test dive that fails the build if
