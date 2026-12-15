@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.34.1
+**New station art**
+- Each outpost station has its own Retro Diffusion look and size: a map-monitor for missions, a gear-and-anvil workbench for upgrades, a ticket kiosk for contracts, a red detonator box for demolitions and a green locker for supplies.
+
 ## 0.34.0
 **New start area**
 - The outpost is now a factory you start inside. The counters (missions, upgrades, contracts, demolitions, supply locker) are indoors under hanging lamps. Walk right through the door and the building swaps to its front, with the sign, windows and roof, and the yard opens up.

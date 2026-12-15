@@ -122,7 +122,7 @@ func _build() -> void:
 	_build_yard(lc)
 	var tp := [["UPGRADES", 17.0], ["CONTRACTS", 25.0], ["DEMO", 31.5], ["MISSIONS", 9.0]]
 	for e: Array in tp:
-		_terminal(Vector2(float(e[1]) * C, GROUND * C + Balance.GROUND_SINK), String(e[0]))
+		_terminal(Vector2(float(e[1]) * C, GROUND * C), String(e[0]))
 	stations = [
 		{"name": "missions", "x": 9.0 * C, "label": "MISSIONS"},
 		{"name": "upgrades", "x": 17.0 * C, "label": "UPGRADE TERMINAL"},
@@ -175,7 +175,12 @@ func _build_building() -> void:
 	_prop("crate", Vector2(13.5 * C, GROUND * C - 14), interior)
 	_prop("pipe", Vector2(21.0 * C, GROUND * C), interior)
 	_prop("sign", Vector2(28.0 * C, GROUND * C - 24), interior)
-	_prop("cache", Vector2(38.0 * C, GROUND * C), interior)
+	var lk := Sprite2D.new()
+	lk.texture = OutpostArt.tex("supply")
+	lk.centered = false
+	lk.offset = Vector2(-lk.texture.get_width() / 2.0, -lk.texture.get_height())
+	lk.position = Vector2(38.0 * C, GROUND * C)
+	interior.add_child(lk)
 	_prop("crate", Vector2(44.0 * C, GROUND * C), interior)
 	_prop("crate", Vector2(45.0 * C, GROUND * C), interior)
 	for lx in [6.0, 14.0, 22.0, 30.0, 38.0, 46.0]:
@@ -299,18 +304,23 @@ func _lamp_post(p: Vector2) -> void:
 func _terminal(p: Vector2, title: String) -> void:
 	var n := TerminalProp.new()
 	n.title = title
+	n.art = OutpostArt.tex(String(ART.get(title, "")))
 	n.position = p
 	interior.add_child(n)
 	var g := Sprite2D.new()
 	g.texture = load("res://assets/gen/glow.png")
 	g.modulate = Color(0.3, 1.0, 0.8, 0.35)
-	g.position = p + Vector2(0, -26)
+	g.position = p + Vector2(0, -(n.art.get_height() * 0.6 if n.art != null else 26.0))
 	glow_root.add_child(g)
 	_reg_glow(g, _glow_in)
 
 
+const ART := {"MISSIONS": "missions", "UPGRADES": "upgrades", "CONTRACTS": "contracts", "DEMO": "demolitions"}
+
+
 class TerminalProp extends Node2D:
 	var title := ""
+	var art: Texture2D = null
 	var t := 0.0
 
 	func _process(d: float) -> void:
@@ -318,18 +328,24 @@ class TerminalProp extends Node2D:
 		queue_redraw()
 
 	func _draw() -> void:
-		draw_rect(Rect2(-14, -40, 28, 40), Color("2a2238"))
-		draw_rect(Rect2(-14, -40, 28, 2), Color("7c6ca6"))
-		draw_rect(Rect2(-11, -36, 22, 15), Color("08261f"))
-		for i in 4:
-			var w := 6.0 + fmod(t * 7.0 + i * 3.7, 12.0)
-			draw_rect(Rect2(-9, -34 + i * 3, w, 1), Color(0.4, 1.0, 0.8, 0.8))
-		draw_rect(Rect2(-14, -18, 28, 3), Color("574a78"))
-		draw_rect(Rect2(-4, -12, 8, 12), Color("1a1424"))
+		var top := -40.0
+		if art != null:
+			var sz := art.get_size()
+			draw_texture(art, Vector2(-sz.x * 0.5, -sz.y))
+			top = -sz.y
+		else:
+			draw_rect(Rect2(-14, -40, 28, 40), Color("2a2238"))
+			draw_rect(Rect2(-14, -40, 28, 2), Color("7c6ca6"))
+			draw_rect(Rect2(-11, -36, 22, 15), Color("08261f"))
+			for i in 4:
+				var w := 6.0 + fmod(t * 7.0 + i * 3.7, 12.0)
+				draw_rect(Rect2(-9, -34 + i * 3, w, 1), Color(0.4, 1.0, 0.8, 0.8))
+			draw_rect(Rect2(-14, -18, 28, 3), Color("574a78"))
+			draw_rect(Rect2(-4, -12, 8, 12), Color("1a1424"))
 		var f := UIKit.font_head()
 		var tw := f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-		draw_rect(Rect2(-tw * 0.5 - 3, -54, tw + 6, 11), Color(0.05, 0.04, 0.07, 0.9))
-		draw_string(f, Vector2(-tw * 0.5, -45), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("ffb347"))
+		draw_rect(Rect2(-tw * 0.5 - 3, top - 14, tw + 6, 11), Color(0.05, 0.04, 0.07, 0.9))
+		draw_string(f, Vector2(-tw * 0.5, top - 5), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("ffb347"))
 
 
 func _build_ui() -> void:
