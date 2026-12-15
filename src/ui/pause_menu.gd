@@ -8,6 +8,7 @@ var map_view: Minimap
 var resume_btn: Button
 var is_open := false
 var jump_btn: Button
+var perf_btn: Button
 var jump_panel: PanelContainer
 var jump_back: Button
 var jump_note: Label
@@ -54,13 +55,13 @@ func _ready() -> void:
 		jump_btn = UIKit.button("JUMP TO AREA", _show_jump)
 		v.add_child(jump_btn)
 		_build_jump_panel(hb)
-	if Perf.active:
-		v.add_theme_constant_override("separation", 4)
-		var pb := UIKit.button("COPY PERFORMANCE REPORT", func() -> void: pass)
-		pb.pressed.connect(func() -> void:
-			pb.text = "COPIED - PASTE IT ANYWHERE" if Perf.copy_report() else "TOO SOON - PLAY A LITTLE FIRST"
-			Audio.play("ui_confirm"))
-		v.add_child(pb)
+	v.add_theme_constant_override("separation", 4)
+	perf_btn = UIKit.button("COPY PERFORMANCE REPORT", func() -> void: pass)
+	perf_btn.pressed.connect(func() -> void:
+		perf_btn.text = "COPIED - PASTE IT ANYWHERE" if Perf.copy_report() else "TOO SOON - PLAY A LITTLE FIRST"
+		Audio.play("ui_confirm"))
+	v.add_child(perf_btn)
+	_perf_visible()
 	v.add_child(UIKit.button("CODEX", _codex))
 	v.add_child(UIKit.button("SETTINGS", _settings))
 	v.add_child(UIKit.button("EXIT PRACTICE" if mine.stage == "practice" else "ABANDON RUN", _abandon))
@@ -171,6 +172,7 @@ func open() -> void:
 	if is_open:
 		return
 	is_open = true
+	_perf_visible()
 	if map_view.mine == null:
 		# share the HUD minimap texture instead of building a second one
 		map_view.mine = mine
@@ -188,6 +190,13 @@ func open() -> void:
 		mine.player.stop_sounds()
 	Audio.play("ui_click")
 	resume_btn.grab_focus()
+
+
+## Shown while a dive is being recorded or a finished report is waiting.
+func _perf_visible() -> void:
+	if perf_btn:
+		perf_btn.visible = Perf.active or Perf.has_report()
+		perf_btn.text = "COPY PERFORMANCE REPORT"
 
 
 func close() -> void:

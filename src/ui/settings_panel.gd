@@ -72,14 +72,19 @@ func _ready() -> void:
 	_toggle(list, "30 FPS cap (battery)", "fps_30")
 	_toggle(list, "Show FPS", "show_fps")
 	_toggle(list, "Record performance", "perf_record")
+	# Never greyed out: pressing it says what is missing instead.
 	var perf_btn := UIKit.button("COPY PERFORMANCE REPORT", func() -> void: pass, 240.0)
-	perf_btn.disabled = not Perf.has_report()
 	perf_btn.pressed.connect(func() -> void:
 		if Perf.copy_report():
 			perf_btn.text = "COPIED - PASTE IT ANYWHERE"
 			Audio.play("ui_confirm")
 		else:
-			perf_btn.text = "NO REPORT YET - PLAY A DIVE"
+			if Perf.active:
+				perf_btn.text = "RECORDING - PLAY A FEW SECONDS"
+			elif Settings.get_value("perf_record"):
+				perf_btn.text = "RECORDING STARTS IN A DIVE"
+			else:
+				perf_btn.text = "TURN ON RECORD PERFORMANCE"
 			Audio.play("ui_deny"))
 	list.add_child(perf_btn)
 	var row := HBoxContainer.new()

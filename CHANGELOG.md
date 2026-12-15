@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.3
+**Performance report fix**
+- Turning on Record performance in the middle of a dive now starts recording straight away, instead of waiting for the next dive. The pause menu then shows COPY PERFORMANCE REPORT.
+- Turning it off finishes the report, so it can still be copied.
+- The Settings copy button is no longer greyed out. If there is nothing to copy yet, pressing it says why.
+
 ## 0.33.2
 **Feet on the ground**
 - Characters and buildings no longer look like they hover a pixel or two above the floor. The rough top edge of the ground is now drawn in front of anything standing on it, and everything standing on the ground sits a few pixels into it, so feet and walls meet the ground's visible surface. The digger, residents, captives, lizardfolk, raiders, brutes and every settlement building are covered.

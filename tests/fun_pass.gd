@@ -2389,7 +2389,28 @@ static func perf(t: Node) -> void:
 	t.check(ok, "leaving the dive finishes the report: device, summary, slow frames and timeline (%d characters)" % rep.length())
 	t.check(Perf.last_path != "" and FileAccess.file_exists(Perf.last_path), "the report is also saved as a text file")
 	t.check(rep.length() < 120000, "the report is small enough to paste")
-	Settings.values["perf_record"] = keep
+	# 0.33.3: switched on in the middle of a dive (from pause > settings).
+	Settings.values["perf_record"] = false
+	Perf.last_report = ""
+	Game.start_run()
+	await _settle(t)
+	t.check(not Perf.active, "a dive started with recording off is not recorded")
+	var pause: Node = Game.current.pause_menu
+	Settings.set_value("perf_record", true)
+	t.check(Perf.active and Perf.mine == Game.current, "turning it on mid-dive starts recording at once")
+	for k in 400:
+		await t._frames(1)
+		if Perf.frames >= 90:
+			break
+	pause.open()
+	var pb: Button = pause.get("perf_btn")
+	t.check(pb != null and pb.visible, "the pause menu offers the copy button once recording starts")
+	pause.close()
+	Settings.set_value("perf_record", false)
+	t.check(not Perf.active and Perf.has_report() and Perf.last_report.begins_with("RUIN DIGGER PERFORMANCE REPORT"), "turning it off finishes the report and keeps it for copying")
+	Game.goto("title", true)
+	await _settle(t)
+	Settings.set_value("perf_record", keep)
 
 
 ## 0.19.0: missions and The Sunken Lake.

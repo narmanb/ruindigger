@@ -38,6 +38,18 @@ var _start := {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	Settings.changed.connect(_on_settings)
+
+
+## Turning the setting on in the middle of a dive starts recording at once;
+## turning it off finishes the report so it can still be copied.
+func _on_settings() -> void:
+	if wanted() and not active:
+		var m: Node = Game.current
+		if is_instance_valid(m) and m.get("view") != null and m.get("grid") != null and m.is_inside_tree():
+			begin(m)
+	elif not wanted() and active:
+		finish()
 
 
 func wanted() -> bool:
