@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.34.4
+**New building front and lift**
+- The outpost's front is rebuilt from Retro Diffusion pieces over a corrugated wall: riveted roof edge, amber windows, a louvre, rooftop vents, a sign plate and a steel door frame with a hazard-striped lintel.
+- The lift now has a rusty lattice headframe with a winding wheel, and a railed cage on the pit floor.
+
 ## 0.34.3
 **Station polish**
 - Screen animations now sit exactly inside the upgrade, contract and demolitions screens.

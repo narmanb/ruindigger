@@ -22,11 +22,18 @@ const FLOOR_DARK := Color("2f2830")
 const LAMP := Color("ffd08a")
 
 
+static var _tex_cache := {}
+
+
 static func tex(name: String) -> Texture2D:
+	if _tex_cache.has(name):
+		return _tex_cache[name]
 	var path := "res://assets/gen/outpost/%s.png" % name
+	var t: Texture2D = null
 	if ResourceLoader.exists(path):
-		return load(path)
-	return null
+		t = load(path)
+	_tex_cache[name] = t
+	return t
 
 
 static func _hazard(n: CanvasItem, r: Rect2, step := 4.0) -> void:
@@ -153,23 +160,79 @@ class Facade extends Node2D:
 		t += d
 		queue_redraw()
 
+	## Tile a texture across a rect without stretching it.
+	func _tile(tx: Texture2D, r: Rect2) -> void:
+		var ts := tx.get_size()
+		var y := r.position.y
+		while y < r.end.y:
+			var h := minf(ts.y, r.end.y - y)
+			var x := r.position.x
+			while x < r.end.x:
+				var cw := minf(ts.x, r.end.x - x)
+				draw_texture_rect_region(tx, Rect2(x, y, cw, h), Rect2(0, 0, cw, h))
+				x += ts.x
+			y += ts.y
+
 	func _draw() -> void:
-		var wall_tex := OutpostArt.tex("facade_tile")
+		var wall := OutpostArt.tex("facade_wall")
+		if wall == null:
+			_draw_plain()
+			return
+		var roof_y := top + 16.0
+		_tile(wall, Rect2(0, roof_y, w, floor_y - 16.0 - roof_y))
+		_tile(OutpostArt.tex("facade_parapet"), Rect2(-6, top, w + 12, 16))
+		_tile(OutpostArt.tex("facade_found"), Rect2(0, floor_y - 16, w, 16))
+		# roof units and the chimney
+		var vent := OutpostArt.tex("facade_vent")
+		for vx in [96.0, 300.0, 560.0]:
+			draw_texture(vent, Vector2(vx, top - vent.get_height() + 2))
+		draw_rect(Rect2(690, top - 46, 22, 46), Color("4a3b36"))
+		draw_rect(Rect2(690, top - 46, 22, 3), Color("7a625a"))
+		draw_rect(Rect2(686, top - 50, 30, 6), Color("2a2022"))
+		for i in 3:
+			var u := fmod(t * 0.35 + i * 0.33, 1.0)
+			draw_circle(Vector2(701 + sin(u * 6.0 + i) * 6.0, top - 56 - u * 40.0), 4.0 + u * 7.0, Color(0.62, 0.55, 0.58, 0.35 * (1.0 - u)))
+		# windows (one bay has a louvre instead) and the sign
+		var win := OutpostArt.tex("facade_window")
+		var lou := OutpostArt.tex("facade_louver")
+		var wx := 40.0
+		var bay := 0
+		while wx < door_x - 120.0:
+			if bay == 3:
+				draw_texture(lou, Vector2(wx - 20, roof_y + 40))
+			else:
+				draw_texture(win, Vector2(wx + 2, roof_y + 44))
+			wx += 120.0
+			bay += 1
+		var sign_t := OutpostArt.tex("facade_sign")
+		var sx := door_x - sign_t.get_width() - 24.0
+		draw_texture(sign_t, Vector2(sx, roof_y + 4))
+		var f := UIKit.font_head()
+		var label := "OUTPOST 7"
+		var fs := 16
+		var sw := f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		while sw > sign_t.get_width() - 20 and fs > 8:
+			fs -= 1
+			sw = f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_string(f, Vector2(sx + (sign_t.get_width() - sw) * 0.5, roof_y + 4 + sign_t.get_height() * 0.5 + fs * 0.35), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("ffb347"))
+		# the door unit, over a dark opening that glows a little at the floor
+		var dh := floor_y - door_y
+		var dt := OutpostArt.tex("facade_door")
+		draw_texture(dt, Vector2(door_x - 6, floor_y - dt.get_height()))
+		draw_rect(Rect2(door_x, door_y, 32, dh), Color("120f16"))
+		for i in 6:
+			draw_rect(Rect2(door_x + 2, door_y + dh - 6 - i * 3, 28, 3), Color(0.9, 0.55, 0.25, 0.05 * (6 - i)))
+
+	func _draw_plain() -> void:
 		var roof_y := top + 16.0
 		# wall: corrugated steel, ribs every 4 px
 		draw_rect(Rect2(0, roof_y, w, floor_y - roof_y), Color("3f3a4c"))
-		if wall_tex:
-			var x := 0.0
-			while x < w:
-				draw_texture_rect(wall_tex, Rect2(x, roof_y, wall_tex.get_width(), floor_y - roof_y), false)
-				x += wall_tex.get_width()
-		else:
-			for x in range(0, int(w), 4):
-				draw_rect(Rect2(x, roof_y, 1, floor_y - roof_y), Color("524c61"))
-				draw_rect(Rect2(x + 2, roof_y, 1, floor_y - roof_y), Color("332e3f"))
-			for y in [roof_y + 32.0, floor_y - 72.0]:
-				draw_rect(Rect2(0, y, w, 3), Color("2a2533"))
-				draw_rect(Rect2(0, y, w, 1), Color("6c6580"))
+		for x in range(0, int(w), 4):
+			draw_rect(Rect2(x, roof_y, 1, floor_y - roof_y), Color("524c61"))
+			draw_rect(Rect2(x + 2, roof_y, 1, floor_y - roof_y), Color("332e3f"))
+		for y in [roof_y + 32.0, floor_y - 72.0]:
+			draw_rect(Rect2(0, y, w, 3), Color("2a2533"))
+			draw_rect(Rect2(0, y, w, 1), Color("6c6580"))
 		# roof: parapet with a lit edge, vents and a chimney
 		draw_rect(Rect2(-6, top, w + 12, 16), Color("2a2533"))
 		draw_rect(Rect2(-6, top, w + 12, 3), Color("6c6580"))

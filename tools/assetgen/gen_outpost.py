@@ -8,6 +8,7 @@ stand it on the ground by its bottom centre.
 """
 from __future__ import annotations
 
+import colorsys
 import os
 
 from PIL import Image
@@ -18,6 +19,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "source", "outpost")
 DST = os.path.join(OUT, "outpost")
 STATIONS = ["missions", "upgrades", "contracts", "demolitions", "supply"]
+# building front and lift: pieces drawn over a code-drawn wall; the strips and the
+# wall tile are full-bleed and are copied as they are, the rest are trimmed to content
+PIECES = ["facade_window", "facade_sign", "facade_louver", "facade_vent", "headframe", "lift_cage"]
+FULL = ["facade_door", "facade_wall", "facade_parapet", "facade_found"]
 
 
 GEAR_BOX = (22, 10, 37, 25)    # upgrades: the gear is cut out so the game can spin it
@@ -65,6 +70,21 @@ def main() -> None:
         if n == "upgrades":
             im, gear = split_gear(im)
             gear.save(os.path.join(DST, "upgrades_gear.png"))
+        im.save(os.path.join(DST, n + ".png"))
+        print(n, im.size)
+
+    for n in PIECES + FULL:
+        im = Image.open(os.path.join(SRC, n + ".png")).convert("RGBA")
+        if n == "headframe":              # RD filled the gaps between braces with purple; clear it
+            px = im.load()
+            for y in range(im.height):
+                for x in range(im.width):
+                    r, g, b, a = px[x, y]
+                    h, sat, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+                    if a and 0.72 < h < 0.92 and sat > 0.35 and v > 0.3:
+                        px[x, y] = (0, 0, 0, 0)
+        if n in PIECES:
+            im = im.crop(im.getchannel("A").point(lambda a: 255 if a > 8 else 0).getbbox())
         im.save(os.path.join(DST, n + ".png"))
         print(n, im.size)
 

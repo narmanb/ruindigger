@@ -221,25 +221,28 @@ func _build_building() -> void:
 
 func _build_yard(lc: int) -> void:
 	var gy := float(GROUND * C)
-	# the headframe over the lift
-	_prop("wheel", Vector2(lc * C, (GROUND - 8) * C + 20.0))
-	var frame := Line2D.new()
-	for pt in [Vector2((lc - 4) * C, gy), Vector2((lc - 1) * C, (GROUND - 8) * C), Vector2((lc + 1) * C, (GROUND - 8) * C), Vector2((lc + 4) * C, gy)]:
-		frame.add_point(pt)
-	frame.width = 3.0
-	frame.default_color = Color("5c2a14")
-	frame.z_index = -2
-	add_child(frame)
+	# the headframe over the lift, and the cage on the pit floor
+	var hf := OutpostArt.tex("headframe")
+	var cg := OutpostArt.tex("lift_cage")
+	var hs := Sprite2D.new()
+	hs.texture = hf
+	hs.centered = false
+	hs.position = Vector2(lc * C - hf.get_width() / 2.0, gy + Balance.GROUND_SINK - hf.get_height())
+	hs.z_index = -2
+	add_child(hs)
 	var cable := Line2D.new()
-	cable.add_point(Vector2(lc * C, (GROUND - 8) * C + 10))
-	cable.add_point(Vector2(lc * C, (GROUND + 2) * C - 40))
+	var cage_top := float((GROUND + 2) * C) - cg.get_height()
+	cable.add_point(Vector2(lc * C, hs.position.y + 34.0))
+	cable.add_point(Vector2(lc * C, cage_top + 2.0))
 	cable.width = 1.0
-	cable.default_color = Color(0.15, 0.13, 0.16)
+	cable.default_color = Color(0.1, 0.09, 0.12)
+	cable.z_index = -1
 	add_child(cable)
-	var lift := Sprite2D.new()
-	lift.texture = SpriteDB.prop_texture("lift")
-	lift.position = Vector2(lc * C, (GROUND + 2) * C - 20)
-	add_child(lift)
+	var cs := Sprite2D.new()
+	cs.texture = cg
+	cs.centered = false
+	cs.position = Vector2(lc * C - cg.get_width() / 2.0, cage_top)
+	add_child(cs)
 	# yard clutter: a little near the door, a lot of open room to the right of the lift
 	for e: Array in [["crate", 56.0], ["crate", 57.0], ["pipe", 61.5], ["sign", 66.0], ["cache", 70.0], ["pebbles", 83.0],
 			["crate", 88.0], ["pipe", 92.0], ["crate", 93.5], ["sign", 98.0], ["pebbles", 101.0], ["bones", 104.0]]:

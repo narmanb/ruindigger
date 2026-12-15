@@ -7,3 +7,13 @@ Generated source files: don't edit by hand.
 - **Input:** a plain code-drawn blueprint of each station's silhouette (different
   shape and size per station), with the first approved terminal as style reference.
 - Seeds: missions 1, upgrades 2, contracts 1, supply 2. Demolitions was redesigned (dynamite, timer, plunger) at strength 0.7, seed 1. The screens and lamps are animated in code (src/world/outpost.gd).
+
+## Building front and lift (0.34.4)
+
+Blueprints come from `tools/assetgen/blueprints/outpost_blueprints.py`. Small pieces
+(window, sign, louvre, door, vent) were redrawn at strength 0.3 with the prompt "exactly
+the same layout and shapes, add detailed pixel shading...", the wall tile, roof edge and
+foundation strip at 0.3 without `remove_bg`. Whole-wall "bays" at 0.5-0.7 did not work
+(RD shrinks the building and tiles don't match), hence the pieces. Headframe seed 1 and
+cage seed 2 were used as drawn at 0.7; `gen_outpost.py` clears the purple RD put between
+the headframe's braces. The sign text is drawn in code.
