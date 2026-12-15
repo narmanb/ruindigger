@@ -13,6 +13,8 @@ var glow_parent: Node2D            # node inside the additive glow layer
 var chunks: Dictionary = {}        # Vector2i -> TerrainChunk
 var glow_chunks: Dictionary = {}   # Vector2i -> GlowChunk
 var back_chunks: Dictionary = {}   # Vector2i -> BackChunk (tunnel back-walls + decor)
+## Cells in this rect still collide but are not drawn (the outpost building draws its own walls and floor).
+var hide_rect := Rect2i()
 var lip_chunks: Dictionary = {}    # Vector2i -> LipChunk (floor edges in front of entities)
 var bodies: Dictionary = {}        # Vector2i -> RID
 var platform_bodies: Dictionary = {} # (chunk x, world row) -> one-way-only RID
@@ -543,6 +545,8 @@ class TerrainChunk extends Node2D:
 				var m := g.get_mat(x, y)
 				var p := Vector2(lx * C, ly * C)
 				var s := g.get_stratum(x, y)
+				if view.hide_rect.has_point(Vector2i(x, y)):
+					continue
 				if Cell.is_solid(m):
 					var mask := g.edge_mask(x, y)
 					var d := g.depth_from_open(x, y)
@@ -595,7 +599,7 @@ class LipChunk extends Node2D:
 				if x >= g.w:
 					break
 				var m := g.get_mat(x, y)
-				if not Cell.is_solid(m) or g.is_solid(x, y - 1) or view.has_sand_shape(x, y - 1):
+				if not Cell.is_solid(m) or g.is_solid(x, y - 1) or view.has_sand_shape(x, y - 1) or view.hide_rect.has_point(Vector2i(x, y)):
 					continue
 				var p := Vector2(lx * C, ly * C)
 				var r := view.tile_rect(m, g.get_stratum(x, y), g.edge_mask(x, y), x, y)

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.34.0
+**New start area**
+- The outpost is now a factory you start inside. The counters (missions, upgrades, contracts, demolitions, supply locker) are indoors under hanging lamps. Walk right through the door and the building swaps to its front, with the sign, windows and roof, and the yard opens up.
+- The lift is out in the yard, with plenty of room to its right, so it sits in the middle of the screen when you reach it instead of under the touch buttons.
+- Props stand in the ground like the digger does, so nothing floats. The thin sand strips at the left and right edges are gone.
+- The terminals, facade and floor are code-drawn for now.
+
 ## 0.33.6
 **Digger helmet fix**
 - The top of the digger's helmet was cut off for a frame while running. The sprite has two more rows of headroom now; feet and drill stay exactly where they were.

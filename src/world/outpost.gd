@@ -3,9 +3,15 @@ extends Node2D
 ## supply locker and the lift headframe. Reuses the real player + terrain.
 
 const C := 16
-const GW := 44
+const GW := 108            # the factory is the first 52 cells, then the yard and the lift
 const GH := 24
 const GROUND := 17
+const BLD_W := 52          # building width in cells (walls included)
+const SLAB_ROW := 6        # ceiling slab; the free interior is the 10 rows below it
+const DOOR_COL := 50       # the doorway is cols 50-51, the 4 rows above the floor
+const EXTERIOR_TINT := Color(0.92, 0.78, 0.72)
+const INTERIOR_TINT := Color(0.8, 0.72, 0.76)
+const LIFT_CELL := 78      # the lift sits well clear of the right edge so it can be centred on screen
 
 var grid: TerrainGrid
 var view: TerrainView
@@ -20,6 +26,13 @@ var credits_label: Label
 var toast_label: Label
 var hints: HintStrip
 var _toast_t := 0.0
+var cm: CanvasModulate
+var interior: Node2D        # everything seen from inside the building
+var facade: Node2D          # the building's front, seen from the yard
+var shade: Node2D           # darkness around the building while you are inside
+var inside := 1.0           # 1 inside the factory, 0 in the yard; eases through the doorway
+var _glow_in: Array = []
+var _glow_out: Array = []
 var stations: Array = []   # {name, x, label}
 var panel: Control
 var touch: TouchControls
@@ -35,11 +48,11 @@ func _ready() -> void:
 	Audio.music("amb_outpost")
 	_build()
 	if not Progress.tutorial_done:
-		toast("Welcome, digger. Walk to the LIFT to take your first contract.")
+		toast("Welcome, digger. Head out the door on the right to the LIFT.")
 
 
 func _build() -> void:
-	# sky + skyline parallax
+	# sky + skyline parallax (the yard)
 	var sky := Sprite2D.new()
 	sky.texture = load("res://assets/gen/outpost_sky.png")
 	sky.centered = false
@@ -62,8 +75,8 @@ func _build() -> void:
 		s.position = Vector2(0, layer[2])
 		p.add_child(s)
 		add_child(p)
-	var cm := CanvasModulate.new()
-	cm.color = Color(0.92, 0.78, 0.72)
+	cm = CanvasModulate.new()
+	cm.color = EXTERIOR_TINT
 	add_child(cm)
 	var gl := CanvasLayer.new()
 	gl.layer = 1
@@ -81,89 +94,196 @@ func _build() -> void:
 				m = Cell.BEDROCK
 			grid.put(x, y, m)
 			grid.set_flag(x, y, Cell.F_PROTECTED)
-	# a few raised ledges and a dug pit near the lift
-	for x in range(4, 9):
-		grid.put(x, GROUND - 1, Cell.SOFT)
-	for x in range(33, 39):
+	# the building: a ceiling slab, a thick left wall and a thick right wall with the doorway
+	for x in BLD_W:
+		grid.put(x, SLAB_ROW, Cell.HARD)
+	for y in range(SLAB_ROW, GROUND):
+		for x in [0, 1]:
+			grid.put(x, y, Cell.HARD)
+		for x in [DOOR_COL, DOOR_COL + 1]:
+			grid.put(x, y, Cell.HARD if y < GROUND - 4 else Cell.AIR)
+	# the lift shaft: a dug pit with a hard floor
+	var lc := LIFT_CELL
+	for x in range(lc - 3, lc + 3):
 		grid.put(x, GROUND, Cell.AIR)
 		grid.put(x, GROUND + 1, Cell.AIR)
 		grid.set_flag(x, GROUND, Cell.F_DUG)
 		grid.set_flag(x, GROUND + 1, Cell.F_DUG)
-	for x in range(33, 39):
 		grid.put(x, GROUND + 2, Cell.HARD)
 	view = TerrainView.new()
+	# the building draws its own walls and floor; the terrain only collides there
+	view.hide_rect = Rect2i(0, 0, BLD_W, GROUND + 3)
 	add_child(view)
 	view.setup(grid, glow_root)
 	fx = Fx.new()
 	add_child(fx)
 	fx.setup(glow_root)
-	# props
-	_prop("wheel", Vector2(36 * C, (GROUND - 8) * C))
-	var frame := Line2D.new()
-	for pt in [Vector2(32 * C, GROUND * C), Vector2(35 * C, (GROUND - 8) * C), Vector2(37 * C, (GROUND - 8) * C), Vector2(40 * C, GROUND * C)]:
-		frame.add_point(pt)
-	frame.width = 3.0
-	frame.default_color = Color("5c2a14")
-	frame.z_index = -2
-	add_child(frame)
-	var cable := Line2D.new()
-	cable.add_point(Vector2(36 * C, (GROUND - 8) * C + 10))
-	cable.add_point(Vector2(36 * C, (GROUND + 2) * C - 40))
-	cable.width = 1.0
-	cable.default_color = Color(0.15, 0.13, 0.16)
-	add_child(cable)
-	var lift := Sprite2D.new()
-	lift.texture = SpriteDB.prop_texture("lift")
-	lift.position = Vector2(36 * C, (GROUND + 2) * C - 20)
-	add_child(lift)
-	_prop("crate", Vector2(10 * C, GROUND * C - 7))
-	_prop("crate", Vector2(11 * C, GROUND * C - 7))
-	_prop("crate", Vector2(10.5 * C, GROUND * C - 20))
-	_prop("pipe", Vector2(17 * C, GROUND * C - 5))
-	_prop("cache", Vector2(27 * C, GROUND * C - 7))
-	_prop("sign", Vector2(30 * C, GROUND * C - 6))
-	_prop("pebbles", Vector2(22 * C, GROUND * C - 4))
-	_prop("bones", Vector2(6 * C, (GROUND - 1) * C - 4))
-	for lx in [7, 15.5, 25.4, 31]:
-		_lamp_post(Vector2(lx * C, GROUND * C))
-	_terminal(Vector2(13 * C, GROUND * C), "UPGRADES")
-	_terminal(Vector2(20 * C, GROUND * C), "CONTRACTS")
-	_terminal(Vector2(23.5 * C, GROUND * C), "DEMO")
-	_terminal(Vector2(4 * C, (GROUND - 1) * C), "MISSIONS")
+	_build_building()
+	_build_yard(lc)
+	var tp := [["UPGRADES", 17.0], ["CONTRACTS", 25.0], ["DEMO", 31.5], ["MISSIONS", 9.0]]
+	for e: Array in tp:
+		_terminal(Vector2(float(e[1]) * C, GROUND * C + Balance.GROUND_SINK), String(e[0]))
 	stations = [
-		{"name": "missions", "x": 4 * C, "label": "MISSIONS"},
-		{"name": "upgrades", "x": 13 * C, "label": "UPGRADE TERMINAL"},
-		{"name": "contracts", "x": 20 * C, "label": "CONTRACT BOARD"},
-		{"name": "demolitions", "x": 23.5 * C, "label": "DEMOLITIONS"},
-		{"name": "supply", "x": 27 * C, "label": "SUPPLY LOCKER"},
-		{"name": "lift", "x": 36 * C, "label": "DESCEND"},
+		{"name": "missions", "x": 9.0 * C, "label": "MISSIONS"},
+		{"name": "upgrades", "x": 17.0 * C, "label": "UPGRADE TERMINAL"},
+		{"name": "contracts", "x": 25.0 * C, "label": "CONTRACT BOARD"},
+		{"name": "demolitions", "x": 31.5 * C, "label": "DEMOLITIONS"},
+		{"name": "supply", "x": 38.0 * C, "label": "SUPPLY LOCKER"},
+		{"name": "lift", "x": float(lc) * C, "label": "DESCEND"},
 	]
 	player = Player.new()
 	player.mine = self
 	player.grid = grid
-	player.position = Vector2(8 * C, GROUND * C - Player.HALF.y - 1)
+	player.position = Vector2(4.5 * C, GROUND * C - Player.HALF.y - 1)
+	player.z_index = 2          # above the shade, so the doorway never dims the digger
 	add_child(player)
 	player.setup_stats()
 	player.lamp.energy = 0.6
 	camera = Camera2D.new()
 	camera.position_smoothing_enabled = true
 	camera.limit_left = 0
-	camera.limit_right = GW * C
+	camera.limit_right = (GW - 1) * C
 	camera.limit_bottom = GH * C - 8
 	add_child(camera)
+	_set_inside(1.0)
 	_build_ui()
 
 
-func _prop(n: String, p: Vector2) -> void:
+## A prop standing on the floor: p.x is its centre, the bottom sinks into the
+## ground a few pixels like the digger does, so nothing hovers.
+func _build_building() -> void:
+	var bw := float(BLD_W * C)
+	# the floor slab shows from both sides, so it is always there
+	var floor_art := OutpostArt.Floor.new()
+	floor_art.w = bw
+	floor_art.floor_y = float(GROUND * C)
+	floor_art.z_index = -3
+	add_child(floor_art)
+	# inside
+	interior = Node2D.new()
+	interior.z_index = -6
+	add_child(interior)
+	var inner := OutpostArt.Interior.new()
+	inner.w = bw
+	inner.top = float(SLAB_ROW * C)
+	inner.floor_y = float(GROUND * C)
+	inner.door_y = float((GROUND - 4) * C)
+	inner.door_x = float(DOOR_COL * C)
+	interior.add_child(inner)
+	_prop("crate", Vector2(13.0 * C, GROUND * C), interior)
+	_prop("crate", Vector2(14.0 * C, GROUND * C), interior)
+	_prop("crate", Vector2(13.5 * C, GROUND * C - 14), interior)
+	_prop("pipe", Vector2(21.0 * C, GROUND * C), interior)
+	_prop("sign", Vector2(28.0 * C, GROUND * C - 24), interior)
+	_prop("cache", Vector2(38.0 * C, GROUND * C), interior)
+	_prop("crate", Vector2(44.0 * C, GROUND * C), interior)
+	_prop("crate", Vector2(45.0 * C, GROUND * C), interior)
+	for lx in [6.0, 14.0, 22.0, 30.0, 38.0, 46.0]:
+		var chain := Line2D.new()
+		chain.add_point(Vector2(lx * C, (SLAB_ROW + 1) * C))
+		chain.add_point(Vector2(lx * C, (SLAB_ROW + 3) * C + 2))
+		chain.width = 1.0
+		chain.default_color = Color("17131c")
+		interior.add_child(chain)
+		var lamp := Entities.Lamp.new()
+		lamp.mine = self
+		lamp.position = Vector2(lx * C, (SLAB_ROW + 3) * C + 4)
+		interior.add_child(lamp)
+		_reg_glow(lamp.glow, _glow_in)
+	# the front, seen from the yard
+	facade = Node2D.new()
+	facade.z_index = -4
+	add_child(facade)
+	var front := OutpostArt.Facade.new()
+	front.w = bw
+	front.top = float((SLAB_ROW - 1) * C)
+	front.floor_y = float(GROUND * C)
+	front.door_y = float((GROUND - 4) * C)
+	front.door_x = float(DOOR_COL * C)
+	facade.add_child(front)
+	var door_light := PointLight2D.new()
+	door_light.texture = load("res://assets/gen/light.png")
+	door_light.color = Color(1.0, 0.78, 0.5)
+	door_light.texture_scale = 1.1
+	door_light.energy = 0.9
+	door_light.position = Vector2((DOOR_COL + 2) * C + 6, (GROUND - 4) * C)
+	facade.add_child(door_light)
+	# darkness around the building while you are in it
+	shade = OutpostArt.Shade.new()
+	shade.rect = Rect2(0, SLAB_ROW * C, bw, float(GROUND + 3 - SLAB_ROW) * C)
+	shade.z_index = 1
+	add_child(shade)
+
+
+func _build_yard(lc: int) -> void:
+	var gy := float(GROUND * C)
+	# the headframe over the lift
+	_prop("wheel", Vector2(lc * C, (GROUND - 8) * C + 20.0))
+	var frame := Line2D.new()
+	for pt in [Vector2((lc - 4) * C, gy), Vector2((lc - 1) * C, (GROUND - 8) * C), Vector2((lc + 1) * C, (GROUND - 8) * C), Vector2((lc + 4) * C, gy)]:
+		frame.add_point(pt)
+	frame.width = 3.0
+	frame.default_color = Color("5c2a14")
+	frame.z_index = -2
+	add_child(frame)
+	var cable := Line2D.new()
+	cable.add_point(Vector2(lc * C, (GROUND - 8) * C + 10))
+	cable.add_point(Vector2(lc * C, (GROUND + 2) * C - 40))
+	cable.width = 1.0
+	cable.default_color = Color(0.15, 0.13, 0.16)
+	add_child(cable)
+	var lift := Sprite2D.new()
+	lift.texture = SpriteDB.prop_texture("lift")
+	lift.position = Vector2(lc * C, (GROUND + 2) * C - 20)
+	add_child(lift)
+	# yard clutter: a little near the door, a lot of open room to the right of the lift
+	for e: Array in [["crate", 56.0], ["crate", 57.0], ["pipe", 61.5], ["sign", 66.0], ["cache", 70.0], ["pebbles", 83.0],
+			["crate", 88.0], ["pipe", 92.0], ["crate", 93.5], ["sign", 98.0], ["pebbles", 101.0], ["bones", 104.0]]:
+		_prop(String(e[0]), Vector2(float(e[1]) * C, gy))
+	_prop("crate", Vector2(56.5 * C, gy - 14))
+	for lx in [54.5, 66.0, 74.0, 83.0, 96.0]:
+		_lamp_post(Vector2(lx * C, gy))
+
+
+func _reg_glow(g: Sprite2D, list: Array) -> void:
+	g.set_meta("a", g.modulate.a)
+	list.append(g)
+
+
+## Ease between the factory (1) and the yard (0): which art is shown, the
+## ambient light, and the glow sprites that belong to each side.
+func _set_inside(v: float) -> void:
+	inside = v
+	interior.visible = v > 0.02
+	interior.modulate.a = v
+	facade.visible = v < 0.98
+	facade.modulate.a = 1.0 - v
+	shade.visible = v > 0.02
+	shade.modulate.a = v
+	cm.color = EXTERIOR_TINT.lerp(INTERIOR_TINT, v)
+	# the ground's front lip draws above everything; fade it with the yard
+	for lip: Node2D in view.lip_chunks.values():
+		lip.modulate.a = 1.0 - v
+	for g: Sprite2D in _glow_in:
+		g.modulate.a = float(g.get_meta("a", 0.4)) * v
+	for g: Sprite2D in _glow_out:
+		g.modulate.a = float(g.get_meta("a", 0.5)) * (1.0 - v)
+
+
+func _prop(n: String, p: Vector2, parent: Node = null) -> Sprite2D:
 	var s := Sprite2D.new()
-	s.texture = SpriteDB.prop_texture(n)
-	s.position = p
-	add_child(s)
+	var t := SpriteDB.prop_texture(n)
+	s.texture = t
+	s.centered = false
+	s.offset = Vector2(-t.region.size.x / 2.0, -t.region.size.y)
+	s.position = Vector2(p.x, p.y + Balance.GROUND_SINK)
+	(parent if parent != null else self).add_child(s)
+	return s
 
 
 func _lamp_post(p: Vector2) -> void:
 	var post := Line2D.new()
-	post.add_point(p)
+	post.add_point(p + Vector2(0, Balance.GROUND_SINK))
 	post.add_point(p + Vector2(0, -40))
 	post.add_point(p + Vector2(6, -42))
 	post.width = 2.0
@@ -173,18 +293,20 @@ func _lamp_post(p: Vector2) -> void:
 	lamp.mine = self
 	lamp.position = p + Vector2(6, -40)
 	add_child(lamp)
+	_reg_glow(lamp.glow, _glow_out)
 
 
 func _terminal(p: Vector2, title: String) -> void:
 	var n := TerminalProp.new()
 	n.title = title
 	n.position = p
-	add_child(n)
+	interior.add_child(n)
 	var g := Sprite2D.new()
 	g.texture = load("res://assets/gen/glow.png")
 	g.modulate = Color(0.3, 1.0, 0.8, 0.35)
 	g.position = p + Vector2(0, -26)
 	glow_root.add_child(g)
+	_reg_glow(g, _glow_in)
 
 
 class TerminalProp extends Node2D:
@@ -279,10 +401,16 @@ func _process(delta: float) -> void:
 		prompt.text = "[%s] %s" % [key, it["label"]]
 	else:
 		prompt.text = ""
+	# step through the doorway and the building swaps for its front (and back again)
+	var door_mid := float((DOOR_COL + 2) * C) + 6.0
+	var target := clampf((door_mid - player.global_position.x) / 28.0, 0.0, 1.0)
+	if not is_equal_approx(inside, target):
+		_set_inside(move_toward(inside, target, delta * 5.0))
 	_dust_t -= delta
 	if _dust_t <= 0.0:
 		_dust_t = 0.6
-		fx.dust(Vector2(randf_range(0, GW * C), GROUND * C - 4), Color(0.9, 0.7, 0.5))
+		if inside < 0.5:
+			fx.dust(Vector2(randf_range(BLD_W * C, GW * C), GROUND * C - 4), Color(0.9, 0.7, 0.5))
 
 
 func _unhandled_input(event: InputEvent) -> void:
