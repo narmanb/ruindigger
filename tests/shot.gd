@@ -84,6 +84,34 @@ func _process(_d: float) -> void:
 			physics_times.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 		previous_us = now
 	var mine: Node = Game.current
+	# gif=DIR: scripted walk, drill and jump; saves a crop around the player
+	# every second frame from frame 30 to frame 210 as DIR/fNNN.png.
+	if args.has("gif") and mine and mine.get("player") != null and frame >= 30:
+		var t := frame - 30
+		var o := {"x": 0.0}
+		if t < 40:
+			o = {"x": -1.0}
+		elif t < 75:
+			o = {"x": -1.0, "drill": true}
+		elif t < 100:
+			o = {"x": 1.0}
+		elif t < 125:
+			o = {"drill": true, "y": -1.0}
+		elif t < 150:
+			o = {"x": 1.0, "jump": t < 135, "jump_just": t == 125}
+		else:
+			o = {"drill": true, "y": 1.0}
+		mine.player.input_override = o
+		mine.player.invuln = 99.0
+		if t % 2 == 0 and t <= 180:
+			var img := get_viewport().get_texture().get_image()
+			var sp: Vector2 = get_viewport().get_canvas_transform() * mine.player.global_position
+			sp *= Vector2(img.get_size()) / get_viewport().get_visible_rect().size
+			var r := Rect2i(Vector2i(sp) - Vector2i(110, 90), Vector2i(220, 150)).intersection(Rect2i(Vector2i.ZERO, img.get_size()))
+			img.get_region(r).save_png("%s/f%03d.png" % [args["gif"], t])
+		if t > 180:
+			get_tree().quit()
+		return
 	if args.has("relay") and frame == 4:
 		mine._open_panel(mine._works_panel())
 	if args.has("pour") and frame == 6:
@@ -215,6 +243,15 @@ func _process(_d: float) -> void:
 		var p: PackedStringArray = args["teleport"].split(",")
 		mine.player.global_position = Vector2(float(p[0]) * 16 + 8, float(p[1]) * 16)
 		mine.camera.reset_smoothing()
+	# hold=key:value;key:value from frame hold_at (default 25): keep player input
+	# pressed, e.g. hold=drill:1;y:1 to drill straight down, hold=x:1 to run right.
+	if mine and mine.get("player") != null and args.has("hold") and frame >= int(args.get("hold_at", "25")):
+		var o := {}
+		for part: String in String(args["hold"]).split(";"):
+			var kv := part.split(":")
+			o[kv[0]] = true if kv[0] in ["drill", "drill_diag", "jump"] and kv[1] == "1" else float(kv[1])
+		mine.player.input_override = o
+		mine.player.invuln = 99.0
 	# rescue=N (chunk G): clear the raider crews at frame 21, free the captives at frame N.
 	if mine and args.has("rescue") and mine.get("rescues") != null:
 		if frame == 21:
