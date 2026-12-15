@@ -11,10 +11,13 @@ from art_common import OUT, Canvas, P, hexc, save, sheet, to_image
 META: dict = {}
 
 # --------------------------------------------------------------------------
-# Player: 32x32 frames, facing right, feet at y=30, body centred at x=16.
+# Player: 32x34 frames, facing right, feet at y=32, body centred at x=16.
+# Two spare rows on top so the helmet is never cut off when the run bobs up.
 # Drill arm is a separate sheet attached at a per-frame shoulder point.
 # --------------------------------------------------------------------------
-FW = FH = 32
+FW = 32
+FH = 34
+TOP = FH - 32   # extra rows above the original 32x32 layout
 
 
 def shade_ellipse(c: Canvas, x, y, w, h, ramp: str, levels=(1, 2, 3, 4), light=(-0.55, -0.7)):
@@ -139,7 +142,7 @@ def draw_body(c: Canvas, ox, oy, lean=0, squash=0, hurt=False, blink=False, tip=
 
 def player_frame(kind: str, t: float):
     c = Canvas(FW, FH)
-    hipx, hipy = 16, 20
+    hipx, hipy = 16, 20 + TOP
     lean = 0
     squash = 0
     legs = (0.0, 0.0, 0.0, 0.0)

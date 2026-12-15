@@ -90,7 +90,8 @@ func _ready() -> void:
 	body_sprite.texture = load("res://assets/gen/player.png")
 	body_sprite.hframes = 8
 	body_sprite.vframes = 3
-	body_sprite.offset = Vector2(0, -3)  # sprite feet (y=30) sit on collider bottom (13)
+	# sprite feet (2 rows above the frame bottom) sit on the collider bottom
+	body_sprite.offset = Vector2(0, 11.0 - (_frame_h() - 2.0) + _frame_h() / 2.0)
 	body_sprite.material = flash_mat
 	add_child(body_sprite)
 	drill_sprite = Sprite2D.new()
@@ -915,10 +916,10 @@ func _animate(delta: float, ax: float) -> void:
 	body_sprite.position = vib
 	# drill arm at the shoulder point of this frame
 	var shoulders: Array = meta.get("shoulders", [])
-	var sh := Vector2(19, 13)
+	var sh := Vector2(19, 13 + _frame_h() - 32.0)
 	if frame_i < shoulders.size():
 		sh = Vector2(shoulders[frame_i][0], shoulders[frame_i][1])
-	var local := Vector2(sh.x - 16, sh.y - 16 - 3)
+	var local := Vector2(sh.x - 16, sh.y - _frame_h() / 2.0 + body_sprite.offset.y)
 	if facing < 0:
 		local.x = -local.x
 	_step_recoil(delta)
@@ -995,3 +996,8 @@ class TargetPreview extends Node2D:
 				var sy := 1.0 if corner.y == r.position.y else -1.0
 				draw_line(corner, corner + Vector2(sx * k, 0), col, 1.0)
 				draw_line(corner, corner + Vector2(0, sy * k), col, 1.0)
+
+
+## Height of one body frame in the player sheet (32, or 34 with headroom).
+func _frame_h() -> float:
+	return float(meta.get("fh", 32))

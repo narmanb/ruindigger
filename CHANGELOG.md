@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.33.6
+**Digger helmet fix**
+- The top of the digger's helmet was cut off for a frame while running. The sprite has two more rows of headroom now; feet and drill stay exactly where they were.
+
 ## 0.33.5
 **New digger design**
 - Redrawn from the owner's concept: a bigger wraparound visor, a vented helmet with a crown lamp, a backpack with vents, a big green light and a red beacon antenna, dark thighs with bolted orange shin guards and chunky boots.

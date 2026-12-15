@@ -29,6 +29,7 @@ static func run(t: Node) -> void:
 			"ladders": await ladder_blasts(t)
 			"dock": await dock(t)
 			"feel": await feel(t)
+			"feet": await feet(t)
 		return
 	await economy(t)
 	await orders(t)
@@ -979,6 +980,9 @@ static func feet(t: Node) -> void:
 	t.check(is_equal_approx(pl._sink, expect) and is_equal_approx(pl.body_sprite.position.y, round(pl._sink)), "the feet sink behind the ground lip onto the visible rock (%.1f px)" % pl._sink)
 	var lip: Node2D = view.lip_chunks.get(Vector2i(int(pl.global_position.x / 16.0) / TerrainView.CHUNK, cy / TerrainView.CHUNK))
 	t.check(lip != null and lip.z_index > pl.z_index and Balance.GROUND_LIP > Balance.GROUND_SINK, "the ground's front lip draws in front of the digger and covers the sunk feet")
+	var fh: float = float(pl.meta.get("fh", 32))
+	var tex_h: float = float(pl.body_sprite.texture.get_height()) / pl.body_sprite.vframes
+	t.check(is_equal_approx(tex_h, fh) and is_equal_approx((fh - 2.0) - fh / 2.0 + pl.body_sprite.offset.y, 11.0), "the sprite's feet row lands on the collider bottom whatever the frame height (%d px frames)" % int(fh))
 	t.check(view.surface_depth(pl.global_position.x, cy + 1) == 0, "buried cells report no surface")
 	pl.velocity.y = -200.0
 	pl.global_position.y -= 40.0
