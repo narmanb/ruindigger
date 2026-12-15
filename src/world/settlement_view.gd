@@ -104,6 +104,17 @@ func _art(kind: String, x: int, w: int, v: int, mirror := false) -> bool:
 	return true
 
 
+## Single-image art (gates, the jail cell): null when the file is missing.
+static var _extra_cache := {}
+
+
+func _extra(n: String) -> Texture2D:
+	if not _extra_cache.has(n):
+		var path := "res://assets/gen/buildings/%s.png" % n
+		_extra_cache[n] = load(path) if ResourceLoader.exists(path) else null
+	return _extra_cache[n]
+
+
 func _px(cell_x: int) -> int:
 	return (cell_x - room_x) * Balance.CELL
 
@@ -652,6 +663,12 @@ func _raider_forge(x: int, w: int, v: int) -> void:
 ## only the cage is drawn here: Rescues draws the bars, the padlocked door
 ## and, once you break the lock, the door swung open, in front of the captive.
 func _raider_jail(x0: int, jw: int) -> void:
+	var cell := _extra("jail")
+	if cell != null:
+		draw_texture(cell, Vector2(x0, h - cell.get_height()))
+		if not captive:
+			jail_bars(self, x0, jw, h, site.mouth.x < site.rect.position.x, true)
+		return
 	var top := h - 58
 	_bar(x0, top - 3, jw, 4, IRON)
 	_bar(x0, top - 3, jw, 1, IRON_LT)
@@ -703,6 +720,13 @@ static func jail_bars(c: CanvasItem, x0: int, jw: int, h: int, door_left: bool, 
 # --- Entrances --------------------------------------------------------------
 func _gate(x: int, gate_left: bool) -> void:
 	var gw := Balance.SETTLEMENT_GATE_W * Balance.CELL
+	var art := _extra("gate_" + faction)
+	if art != null:
+		var dest := Rect2(x, h - art.get_height(), art.get_width(), art.get_height())
+		if gate_left:         # the art is drawn for an entrance on the right
+			dest = Rect2(dest.end.x, dest.position.y, -art.get_width(), art.get_height())
+		draw_texture_rect(art, dest, false)
+		return
 	var post := x + (gw - 6 if gate_left else 2)
 	match faction:
 		"molefolk":

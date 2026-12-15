@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.34.10
+**Settlement art**
+- Retro Diffusion art for the three village entrances (a pawprint signpost for molefolk, carved jade-runed pillars for lizardfolk, log posts with a red banner for raiders) and the inside of the raider jail cell. The bars, door and padlock are still drawn live so the rescue door still swings.
+
 ## 0.34.9
 **Balance**
 - Freeing a captive pays more: two cobalt and an aetherite (was two copper and a cobalt).

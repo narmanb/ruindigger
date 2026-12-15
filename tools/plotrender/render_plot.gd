@@ -23,7 +23,7 @@ func _ready() -> void:
 	view.pw = w
 	view.position = Vector2.ZERO
 	view.material = null
-	view.set("captive", false)
+	view.set("captive", args.get("captive", "0") == "1")
 	vp.add_child(view)
 	for i in 5:
 		await get_tree().process_frame

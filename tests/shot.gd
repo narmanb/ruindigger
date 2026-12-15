@@ -243,6 +243,21 @@ func _process(_d: float) -> void:
 		var p: PackedStringArray = args["teleport"].split(",")
 		mine.player.global_position = Vector2(float(p[0]) * 16 + 8, float(p[1]) * 16)
 		mine.camera.reset_smoothing()
+	# town=raiders|molefolk|lizardfolk [town_at=mouth|center|inner]: stand in that faction's first
+	# settlement (frame 20) and draw nothing else of note. Seeds: raiders 2, molefolk 22.
+	if frame == 20 and mine and mine.get("player") != null and args.has("town"):
+		for site: Dictionary in Settlements.sites(mine.data):
+			if Settlements.faction(site) == args["town"]:
+				var room: Rect2i = site.rect
+				var c := Vector2i(room.get_center().x, room.end.y - 1)
+				match String(args.get("town_at", "center")):
+					"mouth": c = site.mouth
+					"inner": c = Vector2i(room.end.x - 3 if site.mouth.x < room.position.x else room.position.x + 3, room.end.y - 1)
+				mine.player.global_position = Vector2((c.x + 0.5) * 16, (c.y + 1) * 16 - Player.HALF.y)
+				mine.player.velocity = Vector2.ZERO
+				mine.player.invuln = 1e9
+				mine.camera.reset_smoothing()
+				break
 	# hold=key:value;key:value from frame hold_at (default 25): keep player input
 	# pressed, e.g. hold=drill:1;y:1 to drill straight down, hold=x:1 to run right.
 	if mine and mine.get("player") != null and args.has("hold") and frame >= int(args.get("hold_at", "25")):

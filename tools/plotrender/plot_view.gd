@@ -9,4 +9,5 @@ func _draw() -> void:
 	match kind:
 		"terrace": _lizard_terrace(0, w, variant, true)
 		"jail": _raider_jail(0, w)
+		"gate": _gate(0, false)
 		_: call("_%s_%s" % [{"molefolk": "mole", "lizardfolk": "lizard", "raiders": "raider"}[faction], kind], 0, w, variant)
