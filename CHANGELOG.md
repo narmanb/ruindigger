@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.34.3
+**Station polish**
+- Screen animations now sit exactly inside the upgrade, contract and demolitions screens.
+- The upgrade machine's gear really turns (it is cut out of the art and spun in game).
+- The dynamite no longer has a lit fuse.
+- Each screen has its own small glow, centred on the screen: teal for missions, green for upgrades and contracts, red for demolitions. The oversized glows are gone.
+
 ## 0.34.2
 **Animated stations, new demolitions station**
 - Every station screen is alive: a radar sweep and blinking pins on the mission map, scrolling readouts on the upgrade and contract screens, a countdown on the demolitions timer, and blinking lamps, a spinning gear, a printing ticket and a flickering fuse.

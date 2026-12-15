@@ -305,16 +305,30 @@ func _terminal(p: Vector2, title: String) -> void:
 	n.title = title
 	n.kind = String(ART.get(title, ""))
 	n.art = OutpostArt.tex(n.kind)
+	n.gear = OutpostArt.tex("upgrades_gear") if n.kind == "upgrades" else null
 	n.position = p
 	interior.add_child(n)
 	var g := Sprite2D.new()
 	g.texture = load("res://assets/gen/glow.png")
-	g.modulate = Color(0.3, 1.0, 0.8, 0.35)
-	g.position = p + Vector2(0, -(n.art.get_height() * 0.6 if n.art != null else 26.0))
+	var gl: Array = GLOWS.get(n.kind, [Vector2(0, 0), 0.0, Color(0.3, 1.0, 0.8, 0.35)])
+	g.modulate = gl[2]
+	g.scale = Vector2.ONE * float(gl[1])
+	if n.art != null:
+		g.position = p + Vector2(-n.art.get_width() / 2.0, -n.art.get_height()) + Vector2(gl[0])
+	else:
+		g.position = p + Vector2(0, -26)
+		g.scale = Vector2.ONE * 0.45
 	glow_root.add_child(g)
 	_reg_glow(g, _glow_in)
 
 
+## Glow round the screen only: [screen centre in sprite pixels, scale, colour]
+const GLOWS := {
+	"missions": [Vector2(23, 17), 0.55, Color(0.3, 1.0, 0.85, 0.35)],
+	"upgrades": [Vector2(10, 6), 0.26, Color(0.4, 1.0, 0.5, 0.3)],
+	"contracts": [Vector2(10.5, 18), 0.3, Color(0.4, 1.0, 0.5, 0.3)],
+	"demolitions": [Vector2(26, 23), 0.26, Color(1.0, 0.2, 0.15, 0.35)],
+}
 const ART := {"MISSIONS": "missions", "UPGRADES": "upgrades", "CONTRACTS": "contracts", "DEMO": "demolitions"}
 
 
@@ -322,6 +336,7 @@ class TerminalProp extends Node2D:
 	var title := ""
 	var art: Texture2D = null
 	var kind := ""
+	var gear: Texture2D = null
 	var t := 0.0
 
 	func _process(d: float) -> void:
@@ -366,31 +381,30 @@ class TerminalProp extends Node2D:
 					draw_rect(Rect2(o + pins[i], Vector2(2, 2)), Color(1.0, 0.95, 0.6, 0.55 * a))
 			"upgrades":
 				for i in 3:
-					var w := 2.0 + fmod(t * 5.0 + i * 2.3, 5.0)
-					draw_rect(Rect2(o.x + 5, o.y + 2 + i * 2, w, 1), Color(0.75, 1.0, 0.7, 0.8))
+					var w := 2.0 + fmod(t * 5.0 + i * 2.3, 4.0)
+					draw_rect(Rect2(o.x + 7, o.y + 4 + i * 2, w, 1), Color(0.75, 1.0, 0.7, 0.8))
 				draw_rect(Rect2(o.x + 23, o.y + 4, 11, 2), Color(1.0, 0.8, 0.3, 0.15 + 0.5 * blink))
-				var ang := t * 2.5
-				draw_rect(Rect2(o + Vector2(29, 17) + Vector2(cos(ang), sin(ang)) * 5.0, Vector2(2, 2)), Color(1, 1, 1, 0.8))
+				if gear != null:
+					draw_set_transform(o + Vector2(29.5, 17.5), t * 1.1)
+					draw_texture(gear, -gear.get_size() * 0.5)
+					draw_set_transform(Vector2.ZERO)
 				draw_rect(Rect2(o.x + 36, o.y + 30, 2, 2), Color(0.4, 1.0, 0.5, 0.3 + 0.7 * blink))
 			"contracts":
-				for i in 4:
+				for i in 3:
 					var w := 3.0 + fmod(t * 6.0 + i * 3.1, 6.0)
-					draw_rect(Rect2(o.x + 5, o.y + 15 + i * 2, w, 1), Color(0.5, 1.0, 0.6, 0.8))
+					draw_rect(Rect2(o.x + 6, o.y + 16 + i * 2, w, 1), Color(0.5, 1.0, 0.6, 0.8))
 				draw_rect(Rect2(o.x + 9, o.y + 3, 5, 2), Color(1.0, 0.8, 0.3, 0.2 + 0.8 * blink))
 				var feed := clampf(fmod(t, 4.0) * 3.0, 0.0, 4.0)
 				draw_rect(Rect2(o.x + 11, o.y + 33, 4, feed), Color("e8dcc0"))
 			"demolitions":
 				var tick := int(t * 2.0) % 10
-				draw_rect(Rect2(o.x + 21, o.y + 21, 7, 5), Color(0.25, 0.02, 0.02, 0.9))
+				draw_rect(Rect2(o.x + 22, o.y + 21, 8, 5), Color(0.25, 0.02, 0.02, 0.9))
 				for i in 2:
 					var d := (tick + i * 3) % 10
 					for r in range(0, 4):
 						if (d + r) % 3 != 0:
-							draw_rect(Rect2(o.x + 22 + i * 3.5, o.y + 22 + r, 2, 1), Color(1.0, 0.25 + 0.1 * r, 0.2, 0.95))
-				var fl := 0.5 + 0.5 * sin(t * 22.0)
-				draw_rect(Rect2(o.x + 5, o.y + 3, 2, 2), Color(1.0, 0.85, 0.3, 0.4 + 0.6 * fl))
-				draw_rect(Rect2(o.x + 4, o.y + 2, 4, 4), Color(1.0, 0.6, 0.2, 0.15 * fl))
-				draw_rect(Rect2(o.x + 31, o.y + 2, 2, 2), Color(1.0, 0.2, 0.2, 0.2 + 0.8 * blink))
+							draw_rect(Rect2(o.x + 23 + i * 3.5, o.y + 22 + r, 2, 1), Color(1.0, 0.25 + 0.1 * r, 0.2, 0.95))
+				draw_rect(Rect2(o.x + 29, o.y + 18, 2, 1), Color(1.0, 0.3, 0.2, 0.2 + 0.8 * blink))
 			"supply":
 				draw_rect(Rect2(o.x + 13, o.y + 2, 2, 2), Color(0.4, 1.0, 0.5, 0.3 + 0.7 * blink))
 
