@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.34.6
+**Ceiling and machinery**
+- The factory ceiling and its girders use Retro Diffusion art.
+- New props along the back wall: a manifold of copper pipes, a wall-mounted breaker box with a warning lamp, a diesel generator that smokes and a pressure tank that vents steam.
+
 ## 0.34.5
 **Interior art**
 - The factory's back wall and floor use Retro Diffusion tiles: riveted steel panels with a hazard rail, and a plated, worn floor.

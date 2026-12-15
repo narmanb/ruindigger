@@ -173,15 +173,17 @@ func _build_building() -> void:
 	_prop("crate", Vector2(13.0 * C, GROUND * C), interior)
 	_prop("crate", Vector2(14.0 * C, GROUND * C), interior)
 	_prop("crate", Vector2(13.5 * C, GROUND * C - 14), interior)
-	_prop("pipe", Vector2(21.0 * C, GROUND * C), interior)
+	_machine("gen_breaker", 21.0, float(GROUND * C) - 36.0)
+	_machine("gen_manifold", 6.0, float(GROUND * C))
+	_machine("gen_generator", 42.0, float(GROUND * C))
+	_machine("gen_tank", 47.5, float(GROUND * C))
 	_prop("sign", Vector2(28.0 * C, GROUND * C - 24), interior)
 	var lk := TerminalProp.new()
 	lk.kind = "supply"
 	lk.art = OutpostArt.tex("supply")
 	lk.position = Vector2(38.0 * C, GROUND * C)
 	interior.add_child(lk)
-	_prop("crate", Vector2(44.0 * C, GROUND * C), interior)
-	_prop("crate", Vector2(45.0 * C, GROUND * C), interior)
+	_prop("crate", Vector2(44.5 * C, GROUND * C), interior)
 	for lx in [6.0, 14.0, 22.0, 30.0, 38.0, 46.0]:
 		var chain := Line2D.new()
 		chain.add_point(Vector2(lx * C, (SLAB_ROW + 1) * C))
@@ -303,6 +305,22 @@ func _lamp_post(p: Vector2) -> void:
 	_reg_glow(lamp.glow, _glow_out)
 
 
+func _machine(art: String, cell: float, y: float) -> void:
+	var m := TerminalProp.new()
+	m.kind = art
+	m.art = OutpostArt.tex(art)
+	m.position = Vector2(cell * C, y)
+	interior.add_child(m)
+	if art == "gen_breaker":      # wall-mounted: a conduit runs up to the ceiling so it is not floating
+		var conduit := Line2D.new()
+		conduit.add_point(Vector2(cell * C, y - m.art.get_height()))
+		conduit.add_point(Vector2(cell * C, float((SLAB_ROW + 1) * C)))
+		conduit.width = 2.0
+		conduit.default_color = Color("17131c")
+		interior.add_child(conduit)
+		interior.move_child(conduit, m.get_index())
+
+
 func _terminal(p: Vector2, title: String) -> void:
 	var n := TerminalProp.new()
 	n.title = title
@@ -410,6 +428,18 @@ class TerminalProp extends Node2D:
 				draw_rect(Rect2(o.x + 29, o.y + 18, 2, 1), Color(1.0, 0.3, 0.2, 0.2 + 0.8 * blink))
 			"supply":
 				draw_rect(Rect2(o.x + 13, o.y + 2, 2, 2), Color(0.4, 1.0, 0.5, 0.3 + 0.7 * blink))
+			"gen_generator":
+				draw_rect(Rect2(o.x + 25, o.y + 26, 3, 2), Color(0.5, 1.0, 0.6, 0.25 + 0.5 * blink))
+				for i in 3:
+					var u := fmod(t * 0.6 + i * 0.33, 1.0)
+					draw_circle(o + Vector2(28.0 + sin(u * 7.0 + i) * 2.0, 3.0 - u * 18.0), 1.5 + u * 2.5, Color(0.6, 0.57, 0.62, 0.4 * (1.0 - u)))
+			"gen_tank":
+				var puff := fmod(t, 5.0)
+				if puff < 1.2:
+					var u := puff / 1.2
+					draw_circle(o + Vector2(11.5, -u * 10.0), 2.0 + u * 3.0, Color(0.85, 0.85, 0.9, 0.5 * (1.0 - u)))
+			"gen_breaker":
+				draw_rect(Rect2(o.x + 12, o.y + 21, 3, 3), Color(1.0, 0.35, 0.25, 0.15 + 0.7 * blink))
 
 
 func _build_ui() -> void:

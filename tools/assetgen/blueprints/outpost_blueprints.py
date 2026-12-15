@@ -325,7 +325,93 @@ def int_ceiling():
     return p
 
 
+def m_generator():
+    p = Pic(48, 40)
+    p.r(0, 8, 48, 32, OUT)
+    p.r(1, 9, 46, 30, (86, 74, 104, 255))
+    p.r(1, 9, 46, 3, LIGHT)
+    p.r(36, 0, 6, 10, OUT)
+    p.r(37, 1, 4, 9, DARK)
+    p.d.ellipse([6, 14, 24, 32], fill=OUT)
+    p.d.ellipse([8, 16, 22, 30], fill=(210, 200, 170, 255))
+    p.r(14, 22, 1, 6, (180, 40, 40, 255))
+    for i in range(4):
+        p.r(28, 16 + i * 4, 14, 2, OUT)
+    p.r(30, 33, 3, 3, (60, 220, 90, 255))
+    p.hazard(1, 36, 46, 3)
+    return p
+
+
+def m_tank():
+    p = Pic(32, 56)
+    p.r(4, 6, 24, 50, OUT)
+    p.r(5, 7, 22, 48, (92, 80, 112, 255))
+    p.r(5, 7, 5, 48, LIGHT)
+    p.r(24, 7, 3, 48, DARK)
+    for y in (16, 30, 44):
+        p.r(4, y, 24, 3, OUT)
+        p.r(5, y + 1, 22, 1, RUST_L)
+    p.r(12, 0, 8, 8, OUT)
+    p.r(13, 1, 6, 7, RIB)
+    p.d.ellipse([10, 20, 22, 32], fill=OUT)
+    p.d.ellipse([12, 22, 20, 30], fill=(210, 200, 170, 255))
+    p.r(8, 50, 16, 6, OUT)
+    return p
+
+
+def m_breaker():
+    p = Pic(28, 36)
+    p.r(0, 4, 28, 32, OUT)
+    p.r(1, 5, 26, 30, (80, 74, 96, 255))
+    p.r(1, 5, 26, 2, LIGHT)
+    for r in range(3):
+        for c in range(4):
+            p.r(4 + c * 6, 10 + r * 8, 3, 5, OUT)
+            p.r(4 + c * 6, 10 + (r * 8 if c % 2 else r * 8 + 2), 3, 3, (210, 200, 170, 255))
+    p.r(10, 0, 8, 6, OUT)
+    p.r(12, 28, 4, 4, RED_)
+    return p
+
+
+def m_manifold():
+    p = Pic(40, 36)
+    p.r(0, 28, 40, 8, OUT)
+    p.r(1, 29, 38, 6, DARK)
+    for y in (6, 16, 24):
+        p.r(0, y, 40, 5, OUT)
+        p.r(1, y + 1, 38, 3, RUST_L)
+    for x in (8, 30):
+        p.r(x, 0, 5, 30, OUT)
+        p.r(x + 1, 1, 3, 28, RUST)
+    p.d.ellipse([15, 8, 27, 20], fill=OUT)
+    p.d.ellipse([17, 10, 25, 18], fill=(190, 50, 50, 255))
+    return p
+
+
+RED_ = (200, 50, 50, 255)
+
+
+def m_girder():
+    p = Pic(20, 24)
+    p.r(7, 0, 6, 16, OUT)
+    p.r(8, 0, 4, 16, I_STEEL)
+    p.r(2, 14, 16, 5, OUT)
+    p.r(3, 15, 14, 3, I_STEEL_L)
+    return p
+
+
+def m_pipe():
+    p = Pic(96, 16)
+    p.r(0, 5, 96, 6, OUT)
+    p.r(0, 6, 96, 4, _h("5c3a2a"))
+    p.r(0, 6, 96, 1, _h("8f5a3c"))
+    p.r(38, 1, 6, 14, OUT)
+    p.r(39, 2, 4, 12, I_STEEL_L)
+    p.r(36, 1, 10, 2, I_STEEL)
+    return p
+
+
 if __name__ == "__main__":
     out = sys.argv[1]
-    for n, fn in [("int_wall", int_wall), ("int_floor", int_floor), ("int_ceiling", int_ceiling)]:
+    for n, fn in [("int_wall", int_wall), ("int_floor", int_floor), ("int_ceiling", int_ceiling), ("m_generator", m_generator), ("m_tank", m_tank), ("m_breaker", m_breaker), ("m_manifold", m_manifold), ("m_girder", m_girder), ("m_pipe", m_pipe)]:
         fn().im.save(os.path.join(out, n + "_in.png"))

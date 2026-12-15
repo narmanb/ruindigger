@@ -85,12 +85,22 @@ class Interior extends Node2D:
 			for x in range(0, int(w), 16):
 				draw_rect(Rect2(x, floor_y - 48, 1, 48), OutpostArt.PANEL_SEAM)
 		# ceiling slab and girders
-		draw_rect(Rect2(0, top, w, 16), OutpostArt.BEAM)
-		draw_rect(Rect2(0, top + 14, w, 2), OutpostArt.PANEL_SEAM)
-		for gx in range(0, int(w), 96):
-			draw_rect(Rect2(gx, top + 16, 6, 14), OutpostArt.STEEL)
-			draw_rect(Rect2(gx, top + 16, 2, 14), OutpostArt.STEEL_LIGHT)
-			draw_rect(Rect2(gx - 4, top + 28, 14, 3), OutpostArt.STEEL)
+		var ceil_t := OutpostArt.tex("ceiling_tile")
+		var gird := OutpostArt.tex("ceil_girder")
+		if ceil_t != null and gird != null:
+			var cx := 0.0
+			while cx < w:
+				draw_texture_rect_region(ceil_t, Rect2(cx, top, minf(96.0, w - cx), 16), Rect2(0, 0, minf(96.0, w - cx), 16), Color(0.7, 0.68, 0.75))
+				cx += 96.0
+			for gx in range(0, int(w), 96):
+				draw_texture(gird, Vector2(gx - 7, top + 16))
+		else:
+			draw_rect(Rect2(0, top, w, 16), OutpostArt.BEAM)
+			draw_rect(Rect2(0, top + 14, w, 2), OutpostArt.PANEL_SEAM)
+			for gx in range(0, int(w), 96):
+				draw_rect(Rect2(gx, top + 16, 6, 14), OutpostArt.STEEL)
+				draw_rect(Rect2(gx, top + 16, 2, 14), OutpostArt.STEEL_LIGHT)
+				draw_rect(Rect2(gx - 4, top + 28, 14, 3), OutpostArt.STEEL)
 		# a ceiling pipe run with valves, and a sagging cable
 		draw_rect(Rect2(0, top + 34, w, 5), Color("5c3a2a"))
 		draw_rect(Rect2(0, top + 34, w, 1), Color("8f5a3c"))

@@ -24,3 +24,11 @@ the headframe's braces. The sign text is drawn in code.
 in the blueprints script, redrawn at strength 0.18, seed 2, no `remove_bg`, prompt "seamless
 repeating tile, edge to edge with no border or frame". Strength 0.3 added borders that
 showed as seams. The ceiling, girders, pipes and cables are still drawn in code.
+
+## Ceiling and machinery (0.34.6)
+
+`ceiling_tile.png` (96x16, strength 0.18, seed 2, no `remove_bg`) and `ceil_girder.png` (0.35).
+Machines `gen_generator`, `gen_tank`, `gen_breaker` (seed 1) and `gen_manifold` (seed 2): blueprints
+`m_*` redrawn at 0.65 with a terminal as style reference. RD shrinks them a little inside the frame.
+Smoke, steam and lamp blinks are drawn in code (`_animate` in outpost.gd). The ceiling pipe run and
+cables are still code-drawn (an RD pipe strip came out incomplete).

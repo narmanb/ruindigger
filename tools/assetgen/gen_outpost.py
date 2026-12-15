@@ -21,8 +21,8 @@ DST = os.path.join(OUT, "outpost")
 STATIONS = ["missions", "upgrades", "contracts", "demolitions", "supply"]
 # building front and lift: pieces drawn over a code-drawn wall; the strips and the
 # wall tile are full-bleed and are copied as they are, the rest are trimmed to content
-PIECES = ["facade_window", "facade_sign", "facade_louver", "facade_vent", "headframe", "lift_cage"]
-FULL = ["wall_tile", "floor_tile", "facade_door", "facade_wall", "facade_parapet", "facade_found"]
+PIECES = ["facade_window", "facade_sign", "facade_louver", "facade_vent", "headframe", "lift_cage", "gen_generator", "gen_tank", "gen_breaker", "gen_manifold", "ceil_girder"]
+FULL = ["wall_tile", "ceiling_tile", "floor_tile", "facade_door", "facade_wall", "facade_parapet", "facade_found"]
 
 
 GEAR_BOX = (22, 10, 37, 25)    # upgrades: the gear is cut out so the game can spin it
