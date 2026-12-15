@@ -30,6 +30,32 @@ fixtures:
 | 31 | Raider camp (Dustworks, 22, left) | shack, forge, shack, jail |
 | 29 | Molefolk village (Spore Veins, 22, right) | farm, house, store, house; second site shortfall |
 
+## V8: deep-zone villages (0.35.2)
+
+The deep wings (Drowned Aqueducts, Crystal Hollows) are 60 cells wide and were
+mostly filled before the settlement pass ran, so only 72 of 648 V7 villages
+stood there (11%). V8 (`MineGenerator.VERSION` 8) holds one site early:
+
+- `SettlementSites.reserve` runs right after `_branches_and_loops()` (chambers,
+  route and their tunnels exist; landmarks too) and before geodes, water
+  pockets, ore and gas. Earlier, right after the route, did not work: the
+  branch and loop tunnels are dug later, ignore claims, and cut through the
+  held floor in 4 of 11 sample holds.
+- With `SETTLEMENT_DEEP_CHANCE` (0.4) and its own RNG stream
+  (`seed ^ 0x76726573 ^ hash(contract)`), it scans `SETTLEMENT_DEEP_ZONES` in a
+  seeded order with `village_pools` at the tallest faction height and claims
+  one site (`village_reserve`), plus no-feature marks so ore and gas stay out.
+  Rooms of 18 or wider in either zone are preferred; 14 only as a fallback.
+  Sites the claim grid refuses (left map edge) are filtered out first.
+- `place()` drops the claim and its marks before its scan. The first village
+  tries the widest room inside the held bounds (its height fits either
+  faction), then falls back to the ordinary draw. Everything else is as in V7.
+- V7 replays byte-identically (`BUILD_72` fixtures in `tests/world_v4.gd`, six
+  seeds). Contracts saved with `generation_version` 7 still generate V7.
+- Live fixtures (Standard Survey, `tests/settlement_live.gd` `V8_SEEDS`): seed 2
+  raider camp in the Aqueducts, seed 4 lizardfolk terraces in the Hollows,
+  seed 37 molefolk village in the Hollows.
+
 ## Versions and replay
 
 - `MineGenerator.VERSION` is 7. `WORKSHOP` (6) is the build 47 single neutral

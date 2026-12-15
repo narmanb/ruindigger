@@ -8,6 +8,11 @@ const MenuTest := preload("res://tests/area_jump.gd")
 #  8: lizardfolk terraces (Spore Veins) + a five-building molefolk village
 # 22: molefolk village entered from the right, with a mushroom farm
 const V7_SEEDS := [1, 8, 22]
+# V8 fixtures (Standard Survey), villages on a held deep-zone site:
+#  2: raider camp in the Drowned Aqueducts + molefolk village (Dustworks)
+#  4: lizardfolk terraces in the Crystal Hollows + molefolk village (Dustworks)
+# 37: molefolk village in the Crystal Hollows
+const V8_SEEDS := [2, 4, 37]
 
 
 static func run(t: Node) -> void:
@@ -17,9 +22,20 @@ static func run(t: Node) -> void:
 	t.section("V7 faction settlements on the live player controller")
 	var factions := {}
 	for seed_value in V7_SEEDS:
-		for f in await _dive(t, seed_value, MineGenerator.VERSION):
+		for f in await _dive(t, seed_value, MineGenerator.SETTLEMENTS):
 			factions[f] = true
 	t.check(factions.size() == Balance.SETTLEMENT_FACTIONS.size(), "fixtures cover every faction")
+	t.section("V8 deep-zone villages on the live player controller")
+	var deep := {}
+	for seed_value in V8_SEEDS:
+		for f in await _dive(t, seed_value, MineGenerator.VERSION):
+			deep[f] = true
+		var d := MineGenerator.new().generate(seed_value, Balance.CONTRACTS[0], MineGenerator.VERSION)
+		var held: Dictionary = d.get("village_reserve", {})
+		var first: Dictionary = Settlements.sites(d)[0] if not Settlements.sites(d).is_empty() else {}
+		t.check(not held.is_empty() and not first.is_empty() and first.zone == held.zone and first.zone in Balance.SETTLEMENT_DEEP_ZONES,
+				"seed %d: the first village stands on the held deep site" % seed_value)
+	t.check(deep.size() == Balance.SETTLEMENT_FACTIONS.size(), "deep fixtures cover every faction")
 
 
 static func _dive(t: Node, seed_value: int, version: int) -> Array:

@@ -9,6 +9,81 @@ const Scan := preload("res://src/gen/settlement_scan.gd")
 const Plan := preload("res://src/gen/settlement_plan.gd")
 const Room := preload("res://src/gen/settlement_room.gd")
 const SALT := 0x73697437   # "sit7"
+const RESERVE_SALT := 0x76726573   # "vres"
+const RESERVE_KIND := "village_reserve"
+
+
+## V8, run right after the route. The wings are narrow and later passes
+## (landmarks, geodes, water pockets, ore) used to fill them, so deep villages
+## were rare. With SETTLEMENT_DEEP_CHANCE, claim one village-sized site in a
+## deep zone now (tallest faction height, seeded width) and keep features out
+## of it. place() releases it and gives the first village that zone. Own RNG
+## stream: no other generation stream moves.
+static func reserve(gen: MineGenerator) -> void:
+	var d := gen.data
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(d.seed) ^ RESERVE_SALT ^ hash(str(gen.contract.get("id", "survey")))
+	if rng.randf() >= Balance.SETTLEMENT_DEEP_CHANCE:
+		return
+	var zones: Array = Balance.SETTLEMENT_DEEP_ZONES.duplicate()
+	var order: Array = [zones.pop_at(rng.randi_range(0, zones.size() - 1))]
+	order.append_array(zones)
+	var h := 0
+	for f: String in Balance.SETTLEMENT_HEIGHTS:
+		h = maxi(h, int(Balance.SETTLEMENT_HEIGHTS[f]))
+	var pools := Scan.new().village_pools(gen, [h], Balance.SETTLEMENT_WIDTHS)
+	var want: int = Balance.SETTLEMENT_WIDTHS[rng.randi_range(1, Balance.SETTLEMENT_WIDTHS.size() - 1)]
+	# Rooms of 18+ in either deep zone first; the 14-wide fallback only if
+	# neither has one (a 14 room holds two or three buildings).
+	var tries: Array = []
+	for z: int in order:
+		tries.append([z, Balance.SETTLEMENT_WIDTHS[1]])
+	for z: int in order:
+		tries.append([z, Balance.SETTLEMENT_WIDTHS[0]])
+	for t: Array in tries:
+		var z: int = t[0]
+		var min_w: int = t[1]
+		var w := -1
+		for o: int in Balance.SETTLEMENT_WIDTHS:
+			if o >= min_w and o <= want and not _in_zone(pools[Vector2i(o, h)], z, gen).is_empty():
+				w = o
+		if w < 0:
+			for o: int in Balance.SETTLEMENT_WIDTHS:
+				if o >= min_w and not _in_zone(pools[Vector2i(o, h)], z, gen).is_empty():
+					w = o
+					break
+		if w < 0:
+			continue
+		var pool := _in_zone(pools[Vector2i(w, h)], z, gen)
+		var pick: Dictionary = pool[rng.randi_range(0, pool.size() - 1)]
+		var box := Plan.bounds(pick)
+		if not gen.space.fits(box, 0):
+			continue
+		gen.space.claim(box, RESERVE_KIND, "deep_village")
+		var marked: Array[Vector2i] = []
+		for y in range(box.position.y, box.end.y):
+			for x in range(box.position.x, box.end.x):
+				var c := Vector2i(x, y)
+				if not gen.no_feature.has(c):
+					gen.no_feature[c] = true
+					marked.append(c)
+		gen.set_meta("village_reserve_marked", marked)
+		d.village_reserve = {"zone": z, "rect": pick.rect, "mouth": pick.mouth, "bounds": box}
+		return
+
+
+
+static func _in_zone(pool: Array, z: int, gen: MineGenerator = null) -> Array:
+	return pool.filter(func(site: Dictionary) -> bool: return site.zone == z and (gen == null or gen.space.fits(Plan.bounds(site), 0)))
+
+
+## Undo reserve(): drop its claim and the no-feature marks it added, so the
+## scan sees the held rock as ordinary free rock again.
+static func _release(gen: MineGenerator) -> void:
+	gen.space.claims = gen.space.claims.filter(func(c: Dictionary) -> bool: return c.kind != RESERVE_KIND)
+	var marked: Array[Vector2i] = gen.get_meta("village_reserve_marked", [] as Array[Vector2i])
+	for c in marked:
+		gen.no_feature.erase(c)
 
 
 static func place(gen: MineGenerator) -> void:
@@ -24,6 +99,9 @@ static func place(gen: MineGenerator) -> void:
 		var fh: int = Balance.SETTLEMENT_HEIGHTS[f]
 		if fh not in heights:
 			heights.append(fh)
+	var held: Dictionary = d.get("village_reserve", {})
+	if not held.is_empty():
+		_release(gen)
 	var scan := Scan.new()
 	# One read-only scan before any cut. Later sites stay SETTLEMENT_GAP away
 	# from earlier bounds, so the cells they test are unchanged by earlier cuts.
@@ -46,8 +124,26 @@ static func place(gen: MineGenerator) -> void:
 					by_zone[site.zone][w] = []
 				by_zone[site.zone][w].append(site)
 		var done := false
+		# V8: the first village tries the held deep site first (widest room that
+		# fits inside it), then falls back to the ordinary draw below.
+		if slot == 0 and not held.is_empty() and by_zone.has(held.zone):
+			var inside: Dictionary = {}
+			var hb: Rect2i = held.bounds
+			for w: int in by_zone[held.zone]:
+				for site: Dictionary in by_zone[held.zone][w]:
+					if hb.encloses(Plan.bounds(site)) and (inside.is_empty() or site.rect.size.x > inside.rect.size.x):
+						inside = site
+			if not inside.is_empty():
+				var hpick := inside.duplicate()
+				var hbox := Plan.bounds(hpick)
+				hpick.faction = faction
+				if gen.space.fits(hbox, 0) and not scan._flags(hbox, hpick.zone) and _carve(gen, hpick, hbox, centres):
+					used_zones.append(hpick.zone)
+					placed_bounds.append(hbox)
+					centres.append(hpick.centre)
+					done = true
 		for attempt in Balance.SETTLEMENT_SLOT_TRIES:
-			if by_zone.is_empty():
+			if done or by_zone.is_empty():
 				break
 			# Prefer zones with room for more than the smallest village.
 			var keys := []

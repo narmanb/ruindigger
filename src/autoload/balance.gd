@@ -679,6 +679,10 @@ const SETTLEMENT_TRIES := 4
 const SETTLEMENT_REACH := 6
 const SETTLEMENT_GAP := 12
 const SETTLEMENT_TWO_CHANCE := 0.5
+# V8: chance a dive holds a village site in a deep wing right after the route,
+# before landmarks, geodes and pockets fill it. That zone gets the first village.
+const SETTLEMENT_DEEP_CHANCE := 0.4
+const SETTLEMENT_DEEP_ZONES := [Z_AQUEDUCT, Z_CRYSTAL]
 const SETTLEMENT_FACTIONS := ["molefolk", "lizardfolk", "raiders"]
 # V7 rooms: one height per faction (floor and ceiling rows included), and a
 # width chosen per site. The pass rolls a target width and takes the widest

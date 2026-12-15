@@ -8,6 +8,15 @@ const BUILD_45 := [
 	[7, 2, "233f82a38c63de1e2ffff73a811cc52d81da4f14a4b602dbe681b13c77891579"],
 	[1000, 3, "d7cfe18c68e60b0efedaafeaf6ecebca33047d5cb169a66b1e0383b8a71fcfc1"]
 ]
+# V7 (build 72, before the V8 deep-village hold): one or two villages.
+const BUILD_72 := [
+	[7, 0, "14db0c48d2964768b73c5b96f0588e10bc4f15313b231ec2d7c84ae0b3dd8e7c"],
+	[9, 2, "53676c133c53f2b4fca807ae747da7e49e7f433c592fa72a1f3350950893b25e"],
+	[21, 1, "69b88b9937f5ce635861a60a4e9110cd805423fd7a1fc894e9ab8b8509d2ae73"],
+	[1000, 3, "0b918bafe67683433e1e26a495a298c7643bb42b4d1d61d69ddfb967a6dbe943"],
+	[8919, 0, "6f37fc9d67defd181f70c9b8665cba03d45dc4bd8c19126523255fa22ac43f08"],
+	[22, 0, "4df2e5f582cc9ea3116091de471594c3e5391fbe6f34c9dd8f3313c52a65bc99"]
+]
 const LEGACY := [
 	[7, 0, "eb4be92f43160eab3743d227b16a695e07da8da9b9b3a5b660e35cc705a15d48"],
 	[103947, 1, "f453074fc644ae9dcb9f61e7e405f3ac73357c4e8f06670e2246d05c8482da46"],
@@ -40,6 +49,11 @@ static func run(t: Node) -> void:
 		t.check(not old.matches(request), "a compact job cannot replace an expanded dive")
 		var d := old._generate()
 		t.check(d.version == 4 and d.grid.h == 236 and Report.fingerprint(d) == fixture[2], "V4 seed %d matches build 45" % fixture[0])
+	t.section("V7 settlement replay")
+	for fixture in BUILD_72:
+		var d := StageJob.new({"seed": fixture[0], "contract": Balance.CONTRACTS[fixture[1]], "generation_version": MineGenerator.SETTLEMENTS})._generate()
+		t.check(d.version == 7 and Report.fingerprint(d) == fixture[2], "V7 seed %d matches build 72" % fixture[0])
+		t.check(not d.has("village_reserve"), "V7 seed %d holds no deep village site" % fixture[0])
 	t.section("Expanded region envelopes and graph witnesses")
 	for s in [21, 7, 9, 41]:
 		var gen := MineGenerator.new()

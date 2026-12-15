@@ -105,4 +105,6 @@ on a real screen.
    Hollows made no difference in a 125-seed sweep (same 36 + 36 villages out of 648): few
    deep sites pass the scan (water, lava and crystal conflicts), so the pick rarely has a deep
    zone to choose. More deep villages would need changes to the site scan, not the weights.
+   Done in 0.35.2 as generator V8: a deep site is held before geodes, pockets and ore fill
+   the wings (see `docs/settlements.md`).
 4. No-settlement runs left as they are (19 of 500).

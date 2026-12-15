@@ -30,7 +30,8 @@ const LEGACY := 2
 const COMPACT := 4
 const EXPANDED := 5
 const WORKSHOP := 6   # one neutral settlement (build 47)
-const VERSION := 7    # one or two faction settlements
+const SETTLEMENTS := 7   # one or two faction settlements (build 72)
+const VERSION := 8    # V7 plus a deep-zone village site held clear after the route
 var world: WorldPlan
 var geo: Geology
 var space: GenSpace
@@ -51,7 +52,7 @@ var plug_cells: Array[Vector2i] = []
 
 
 func generate(seed_value: int, contract_in: Dictionary = {}, version: int = VERSION) -> Dictionary:
-	if version not in [LEGACY, COMPACT, EXPANDED, WORKSHOP, VERSION]:
+	if version not in [LEGACY, COMPACT, EXPANDED, WORKSHOP, SETTLEMENTS, VERSION]:
 		return {}
 	rng.seed = seed_value
 	contract = contract_in if not contract_in.is_empty() else Balance.CONTRACTS[0]
@@ -103,6 +104,11 @@ func generate(seed_value: int, contract_in: Dictionary = {}, version: int = VERS
 	_trace("_landmarks_v2()")
 	_branches_and_loops()
 	_trace("_branches_and_loops()")
+	# V8: hold one deep-zone village site once the tunnels are dug, before geodes,
+	# water pockets and ore fill the wings. Released again just before the settlement pass.
+	if version >= VERSION:
+		preload("res://src/gen/settlement_sites.gd").reserve(self)
+		_trace("village_reserve")
 	_roughen_route()
 	_trace("_roughen_route()")
 	_loose_ceilings()
@@ -137,7 +143,7 @@ func generate(seed_value: int, contract_in: Dictionary = {}, version: int = VERS
 	if version == WORKSHOP:
 		preload("res://src/gen/settlement_room.gd").place(self)
 		_trace("settlement")
-	elif version == VERSION:
+	elif version >= SETTLEMENTS:
 		preload("res://src/gen/settlement_sites.gd").place(self)
 		_trace("settlements")
 	_validate_and_repair()

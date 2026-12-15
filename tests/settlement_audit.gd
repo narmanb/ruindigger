@@ -8,11 +8,13 @@ static func check(gen: MineGenerator) -> String:
 	var sites := Settlements.sites(d)
 	if Settlements.bounds(d) != claims:
 		return "claim mismatch"
-	if d.version == MineGenerator.VERSION:
+	if d.version >= MineGenerator.SETTLEMENTS:
 		if not d.has("settlements") or d.has("settlement"):
 			return "v7 data shape"
 		if sites.size() + int(d.settlement_shortfall) != int(d.settlement_target) or int(d.settlement_target) not in [1, 2]:
 			return "target"
+		if gen.space.rects_of(preload("res://src/gen/settlement_sites.gd").RESERVE_KIND).size() > 0:
+			return "village reserve not released"
 	var seen_zones := []
 	var seen_factions := []
 	for i in sites.size():
@@ -23,7 +25,7 @@ static func check(gen: MineGenerator) -> String:
 		if site.zone in seen_zones:
 			return "shared zone"
 		seen_zones.append(site.zone)
-		if d.version == MineGenerator.VERSION:
+		if d.version >= MineGenerator.SETTLEMENTS:
 			var f := Settlements.faction(site)
 			if f not in Balance.SETTLEMENT_FACTIONS or f in seen_factions or site.id != i:
 				return "faction identity"
