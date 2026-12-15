@@ -63,6 +63,15 @@ Concrete steps (when ready):
 - Introduce new upgrade tracks for systems that lack them
 - Tune contract and mission rewards to match the new price curve
 - Make sure no single run can buy everything -- progression should span many runs
+- Wait for playtest numbers (credits brought home per dive, and which zone)
+  before changing prices. `tests/eco_probe.tscn` gives ore value per cargo
+  unit by zone (December 2026: ~9 Dustworks, ~21 Spore, ~31 Aqueducts,
+  ~51 Crystal, ~71 deepest); the 0.36.0 draft re-price was rolled back.
+- Owner idea: gate some upgrades behind conditions instead of credits alone:
+  a quest or mission reward, reaching a depth or zone, or finding something.
+- Owner idea: one-off upgrade parts found in the later zones. A part spawns
+  somewhere in a deep map until you pick it up; once you have it, it never
+  spawns again. If you miss it, it turns up in a later dive.
 
 ---
 
