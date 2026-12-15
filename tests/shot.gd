@@ -220,6 +220,43 @@ func _process(_d: float) -> void:
 		row.append(mine.spawn_rocket(ep + Vector2(row.size() * 20 + 10, 0), Vector2i(1, 0)))
 		for n: Node in row:
 			n.set_physics_process(false)
+		# objects=1 adds a row of the outpost-less objects below it
+		if args.has("objects"):
+			var op: Vector2 = ep + Vector2(0, -40)
+			var v := Entities.Valve.new()
+			v.mine = mine
+			v.position = op
+			mine.entity_root.add_child(v)
+			var v2 := Entities.Valve.new()
+			v2.mine = mine
+			v2.system = "coolant"
+			v2.open = true
+			v2.position = op + Vector2(22, 0)
+			mine.entity_root.add_child(v2)
+			var lv := Entities.BridgeSwitch.new()
+			lv.mine = mine
+			lv.hot = true
+			lv.position = op + Vector2(46, 0)
+			mine.entity_root.add_child(lv)
+			for k in 6:
+				var ks := ZoneKeepsake.new()
+				ks.mine = mine
+				ks.id = k
+				ks.position = op + Vector2(72 + k * 18, -8)
+				mine.entity_root.add_child(ks)
+				ks.set_process(false)
+			for k in 4:
+				var wp := WaterProp.new()
+				wp.mine = mine
+				wp.configure(["crate", "canister", "stone", "scrap"][k])
+				wp.position = op + Vector2(186 + k * 16, -6)
+				wp.freeze = true
+				mine.entity_root.add_child(wp)
+			var bo := Hazards.Bolt.new()
+			bo.mine = mine
+			bo.dir = Vector2i.UP
+			bo.position = op + Vector2(260, -6)
+			mine.entity_root.add_child(bo)
 	# at_green=N: stand by the Nth greenery patch; at_bed=1: on the lift ledge
 	if frame == 20 and mine and mine.get("player") != null and (args.has("at_green") or args.has("at_bed")):
 		var spot := Vector2.ZERO

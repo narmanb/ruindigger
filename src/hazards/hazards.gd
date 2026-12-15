@@ -320,6 +320,11 @@ class Bolt extends Node2D:
 
 	func _ready() -> void:
 		z_index = 3
+		var spr := Sprite2D.new()
+		spr.texture = load("res://assets/gen/objects/bolt.png")
+		spr.rotation = Vector2(dir).angle() + PI * 0.5   # drawn pointing up
+		spr.show_behind_parent = true      # the hold lamp (_draw) goes on top
+		add_child(spr)
 
 	func _process(delta: float) -> void:
 		t += delta
@@ -333,15 +338,10 @@ class Bolt extends Node2D:
 	func _draw() -> void:
 		var left := 1.0 - t / Balance.BOLT_TIME
 		var d := Vector2(dir)
-		var side := Vector2(-d.y, d.x)
-		# the plate against the rock and the bolt head
-		var plate := d * 6.0
-		draw_colored_polygon(PackedVector2Array([plate + side * 5.0, plate - side * 5.0, plate - side * 5.0 - d * 2.0, plate + side * 5.0 - d * 2.0]), Color("6a6f7a"))
-		draw_line(plate - d * 2.0, -d * 1.0, Color("9aa2b0"), 3.0)
-		draw_circle(-d * 1.0, 2.5, Color("c8d0dc"))
-		# how much hold is left: a small light that dims, then blinks near the end
+		# the sprite is the plate and bolt; this is how much hold is left: a
+		# small light on the head that dims, then blinks near the end
 		var blink := left > 0.15 or int(t * 6.0) % 2 == 0
-		draw_circle(-d * 1.0, 1.2, Color(0.45, 1.0, 0.85, (0.3 + 0.7 * left) if blink else 0.1))
+		draw_rect(Rect2(-d * 3.0 - Vector2(1, 1), Vector2(2, 2)), Color(0.45, 1.0, 0.85, (0.3 + 0.7 * left) if blink else 0.1))
 		if t < 1.2:
 			var a := 1.0 - t / 1.2
 			for c in cells:

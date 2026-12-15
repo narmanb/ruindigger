@@ -492,20 +492,20 @@ class BridgeSwitch extends Node2D:
 		Audio.play("lift_ding", -4.0)
 		Audio.play_at("rumble", global_position, -12.0)
 
+	var spr: Sprite2D
+
+	func _ready() -> void:
+		spr = Sprite2D.new()
+		spr.texture = load("res://assets/gen/objects/lever.png")
+		spr.hframes = 4
+		spr.offset = Vector2(0, -11)      # the stand's foot sits on the floor
+		add_child(spr)
+		queue_redraw()
+
+	## Frames: cold off/on, hot off/on (lamp amber when off, teal when on).
 	func _draw() -> void:
-		var on := extended()
-		var ink := Color("101822")
-		var lamp := Color("79edc6") if on else Color("ffcf55")
-		var tip := Vector2(5 if on else -5, -15)
-		draw_rect(Rect2(-8, -10, 16, 10), ink)
-		draw_rect(Rect2(-6, -8, 12, 7), Color("74614b"))
-		draw_rect(Rect2(-5, -4, 10, 2), Color("fa7545") if hot else Color("59c5ff"))
-		draw_line(Vector2(0, -7), tip, ink, 5)
-		draw_line(Vector2(0, -7), tip, Color("dddbc0"), 2)
-		draw_rect(Rect2(tip - Vector2(4, 4), Vector2(8, 8)), ink)
-		draw_rect(Rect2(tip - Vector2(3, 3), Vector2(6, 6)), lamp)
-		for x in [-5, 0, 5]:
-			draw_line(Vector2(x - 1, -5), Vector2(x + 1, -8), lamp, 2)
+		if spr:
+			spr.frame = (2 if hot else 0) + (1 if extended() else 0)
 
 
 ## A valve console in the Thermal Plant. USE opens (or closes) the floor of its
@@ -540,24 +540,27 @@ class Valve extends Node2D:
 		else:
 			mine.toast("COOLANT VALVE OPEN - water to the condenser" if open else "COOLANT VALVE CLOSED")
 
+	var spr: Sprite2D
+	var wheel: Sprite2D
+
+	func _ready() -> void:
+		spr = Sprite2D.new()
+		spr.texture = load("res://assets/gen/objects/valve.png")
+		spr.hframes = 4
+		spr.offset = Vector2(0, -11)      # the cabinet's foot sits on the floor
+		add_child(spr)
+		wheel = Sprite2D.new()
+		wheel.texture = load("res://assets/gen/objects/valve_wheel.png")
+		wheel.position = Vector2(0, -13)
+		add_child(wheel)
+
+	## Frames: heat shut/open, coolant shut/open (the lamp lights when open).
+	## The wheel turns while the valve is open.
 	func _process(d: float) -> void:
 		t += d
-		queue_redraw()
-
-	func _draw() -> void:
-		var bronze := Color("51422a")
-		var edge := Color("b59a5e")
-		var col := Color(1.0, 0.55, 0.2) if system == "heat" else Color(0.35, 0.85, 1.0)
-		draw_rect(Rect2(-5, -18, 10, 18), bronze)
-		draw_rect(Rect2(-5, -18, 10, 1), edge)
-		# the wheel turns while the valve is open
-		var c := Vector2(0, -12)
-		draw_arc(c, 4.0, 0, TAU, 12, edge, 1.5)
-		var a := t * 3.0 if open else 0.0
-		for k in 3:
-			var dir := Vector2.RIGHT.rotated(a + k * TAU / 3.0)
-			draw_line(c, c + dir * 4.0, edge, 1.0)
-		draw_rect(Rect2(-3, -4, 6, 2), col if open else Color(0.18, 0.14, 0.12))
+		spr.frame = (0 if system == "heat" else 2) + (1 if open else 0)
+		if open:
+			wheel.rotation = t * 3.0
 
 
 ## The Thermal Engine. It watches its two basins: enough lava in the heat

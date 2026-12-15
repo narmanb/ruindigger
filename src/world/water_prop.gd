@@ -41,6 +41,11 @@ func _ready() -> void:
 	pm.friction = Balance.PROP_FRICTION
 	pm.bounce = Balance.PROP_BOUNCE
 	physics_material_override = pm
+	var spr := Sprite2D.new()           # props.png: crate, canister, stone, scrap (12 px cells)
+	spr.texture = load("res://assets/gen/objects/props.png")
+	spr.hframes = 4
+	spr.frame = maxi(0, ["crate", "canister", "stone", "scrap"].find(kind))
+	add_child(spr)
 
 
 func fluid_acceleration() -> Vector2:
@@ -80,21 +85,3 @@ func damage(amount: float) -> void:
 		queue_free()
 
 
-func _draw() -> void:
-	var rect := Rect2(-half, half * 2.0)
-	match kind:
-		"crate":
-			draw_rect(rect, Color("805134"))
-			draw_rect(rect.grow(-1), Color("bd8850"), false, 1.0)
-			draw_line(-half + Vector2.ONE, half - Vector2.ONE, Color("e0b571"), 2.0)
-			draw_line(Vector2(-half.x + 1, half.y - 1), Vector2(half.x - 1, -half.y + 1), Color("593d2e"), 1.0)
-		"canister":
-			draw_rect(rect, Color("426d70"))
-			draw_rect(Rect2(-half.x, -half.y + 2, half.x * 2, 2), Color("a0d0bc"))
-			draw_rect(Rect2(-half.x, half.y - 3, half.x * 2, 2), Color("a0d0bc"))
-		"scrap":
-			draw_rect(rect, Color("6a6d87"))
-			draw_line(-half, Vector2(half.x, -half.y), Color("bcb5c6"), 2.0)
-		_:
-			draw_colored_polygon(PackedVector2Array([Vector2(-half.x, 0), Vector2(-half.x + 2, -half.y), Vector2(half.x - 1, -half.y), half, Vector2(-half.x + 1, half.y)]), Color("736d7e"))
-			draw_line(Vector2(-half.x + 2, -half.y), Vector2(half.x - 1, -half.y), Color("b0a7ae"), 1.0)

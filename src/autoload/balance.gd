@@ -314,6 +314,7 @@ const RECOIL_SPRING := 900.0         # stiffness; critically damped, so no overs
 const SQUASH_TIME := 0.16            # s for a landing squash to recover
 const SHAKE_NEAR := 8.0              # cells: a shake source this close counts in full
 const SHAKE_FAR := 30.0              # cells: ... and fades to nothing by this far
+const KEEPSAKE_SELF_LIGHT := 0.7    # how strongly a keepsake lights its own sprite
 const HAPTIC_MIN_SHAKE := 0.1        # shakes smaller than this don't buzz
 const HAPTIC_MS := Vector2(25, 140)   # buzz length (ms) for a shake of 0 .. 1
 const HAPTIC_AMP := Vector2(0.3, 1.0) # buzz strength for a shake of 0 .. 1 (x Vibration)

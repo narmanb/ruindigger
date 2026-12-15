@@ -7,6 +7,14 @@
 - The proximity mine, lure beacon and cryo canister are sprites instead of plain boxes. The mine's lamp still shows amber while it arms, blinks red once armed, and flashes when tripped.
 - The art is drawn in code by `tools/assetgen/gen_explosives.py`, on the same pixel grid as the rest of the world.
 
+**New object art**
+- Thermal Plant valves are bronze cabinets with pipe stubs in the system's colour, a lamp that lights when open, and a hand wheel that turns while open.
+- Bridge levers have a striped stand (orange for hot, blue for cold) and a throw arm whose knob is amber when the bridge is in and teal once it is out.
+- The anchor bolt is a plate, threaded shaft and nut; its hold light still dims and blinks near the end.
+- Floating crates, canisters, stones and scrap in flooded areas are sprites: a nailed plank crate, a banded canister with a hazard label, a chipped stone and a rusted plate.
+- Each zone keepsake has its own icon: a brass Miner's Token, a corked Glowspore vial, a violet Engine Cog, a stamped Aqueduct Seal, a Crystal Bloom and the First Light lens. Their glow lights the cave around them without washing out the icon.
+- Drawn in code by `tools/assetgen/gen_objects.py`.
+
 **Vibration (Android)**
 - A new Vibration slider in Settings (0 turns it off; default 70%). Anything that shakes the screen also buzzes the phone, with the strength and length set by how big the shake is: blasts, collapses, rockfalls, brute charges and taking damage. Breaking basalt or cracked rock with the drill gives a short tick. Buzzes don't pile up: a new one waits for the last to finish unless it is much stronger.
 - The Android build now asks for the vibrate permission.
