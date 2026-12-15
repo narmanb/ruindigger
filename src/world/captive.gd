@@ -48,7 +48,14 @@ func setup(m: Node, r: Node, v: int, site: Dictionary, column: int, seed_value: 
 	outfit = PRISONER_ROW
 	floor_y = site.mouth.y
 	var out := -1 if Settlements.gate_left(site) else 1
-	exit_x = (site.mouth.x + out + 0.5) * Balance.CELL
+	# One step past the entrance, unless the approach climbs right there (a
+	# wall at the street row): the entrance cell is already outside the camp,
+	# and a captive cannot climb more than one cell.
+	var g: TerrainGrid = m.grid
+	var past: int = site.mouth.x + out
+	if g.is_solid(past, floor_y) or g.is_solid(past, floor_y - 1):
+		past = site.mouth.x
+	exit_x = (past + 0.5) * Balance.CELL
 	facing = 1 if exit_x > (column + 0.5) * Balance.CELL else -1
 	position = Vector2((column + 0.5) * Balance.CELL, (floor_y + 1) * Balance.CELL)
 

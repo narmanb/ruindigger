@@ -5,6 +5,7 @@
 - The Drowned Aqueducts and Crystal Hollows are narrow wings that used to fill up with landmarks, geodes and water pockets before villages were placed, so only about 1 village in 9 stood there. Now, in 40% of dives, the generator holds a village site in one of them before those features are added, and the dive's first village goes there. In a 64-dive sample about 30% of villages were in the deep zones.
 - Held sites prefer rooms 18 cells or wider; a 14-cell room is only a fallback.
 - Older runs are unchanged: contracts saved with generator V7 still produce exactly the same maps.
+- Fix: a freed raider captive could get stuck at the camp entrance when the path outside climbs straight away (its exit point was one cell into the rock), and then had to dig out instead of walking. It now aims for the entrance cell in that case.
 
 **Performance (from the RP5 report)**
 - Terrain redraws are about 5x cheaper. Each time a chunk of rock changed (digging, sand sliding, a ceiling collapse), its shading was worked out cell by cell with a neighbour search. That cost about 6 ms per chunk on a desktop and far more on handhelds, which caused the long slowdowns during collapses and the spikes while drilling. Shading is now computed for the whole chunk in one pass, with identical output.
