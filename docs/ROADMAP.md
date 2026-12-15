@@ -433,6 +433,54 @@ Molefolk villages in every run, or an irreversible kill-on-sight state.
 
 ---
 
+## Digger Cosmetics & Swappable Parts (agreed design, unscheduled)
+
+Status: the new digger and drill were drawn in code in 0.33.5 from the owner's
+concept, with a headroom fix in 0.33.6. Everything below is planned, not built.
+
+**Part system first.** Helmet, backpack and drill become separate layers that
+the sprite generator stacks into one image per frame, then outlines as one, so
+a look is just a choice of pieces. The drill is already its own sheet, attached
+at a per-frame shoulder point, and the orange shoulder clamp is part of it so it
+turns with the drill. Cosmetics carry no stats, so there is nothing to balance.
+
+**Colour swaps (separate from shapes).** One palette-swap effect recolours all
+22 frames: suit, visor tint, backpack light and drill finish (steel, gold,
+cobalt, ember, obsidian). Drill finishes are colour cosmetics, not shapes, and
+work with every drill.
+
+**Helmets**
+- *Miner's lamp* (owner favourite): a big beam lamp on the crown. Adds a second,
+  cone-shaped light aimed where the digger faces or drills (forward, up, down,
+  diagonal), with a slight flicker and dust glinting in the beam. Start as a
+  look only; any reach bonus is a separate decision. Test cost with the
+  performance recorder first (it is one extra light on the phone lighting path).
+- *Hard hat*: redraw. The first mock looked like a bowl. A real one has a ridge
+  running front to back, a short brim at the front only and a lamp bracket.
+- Others sketched: crest (steel dome, red plume), round goggles on a leather cap,
+  spiked, glass bubble dome with a small face, gold plated. Unrated.
+
+**Drill shapes**
+- *Long lance*: a much longer, thinner bit. Option 1 (first): shorten the barrel
+  and spend the length on the bit inside the current 24 px image, no code
+  change. Option 2 (if still too short): make the drill image wider (about
+  36 px) and make its size a per-cosmetic setting in the player code, which
+  currently assumes 24 px.
+- *Twin drills*: bigger arm (barrel and collar about 20-22 px tall instead of
+  16) so two bits fit, with the two bits orbiting each other on a small ellipse
+  while each also spins (about 8 frames, the back bit drawn behind and darker).
+  The drill hitbox must stay the same so it plays identically. Needs the same
+  per-cosmetic drill-size setting as the lance, so build that once for both.
+
+**Build order:** 1) part system, 2) miner's lamp with the beam, 3) redrawn hard
+hat, 4) lance (option 1), 5) twin drills with the orbit, with the colour-swap
+system alongside. Suggest unlocking through upgrades (maxing an upgrade unlocks
+its look), zone keepsakes and rescues, picked from a wardrobe in the outpost.
+Start with about 4 helmets and 4 drills. Use Opus when fitting layers into the
+sprite generator and the light cone, which touch the player code.
+
+---
+
 ## Future Ideas (unscheduled)
 
 - Optional tutorials accessible from the main menu (not required)
