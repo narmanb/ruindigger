@@ -151,12 +151,14 @@ static func _rescue(t: Node, seed_value: int) -> void:
 	_clear_crew(m, v)
 	# Watch from the street, so it walks rather than slipping away off-screen.
 	p.global_position = _feet(site.mouth)
-	var drops0 := _pickups(m)
 	var walked := false
+	var out_at := Vector2.ZERO
 	var done := -1
 	for i in 900:
 		await t._frames(1)
 		var cc := r.captive(v)
+		if cc:
+			out_at = cc.position
 		if cc and cc.state == Captive.S.ESCAPE:
 			walked = true
 		if r.stage(v) == "rescued":
@@ -165,7 +167,8 @@ static func _rescue(t: Node, seed_value: int) -> void:
 	t.check(walked, tag + "once the camp is quiet the captive walks out")
 	t.check(done >= 0 and r.exits.get(v, "") == "walked", tag + "it walks out of the camp and the rescue completes (%d frames, %s)" % [done, r.exits.get(v, "")])
 	await t._frames(4)
-	t.check(int(Game.run.get("rescues", 0)) == 1 and _pickups(m) - drops0 == Balance.RESCUE_REWARD.size(), tag + "the rescue pays its reward once")
+	# count only the gift where it got out (sluice water nearby can wash ore loose elsewhere)
+	t.check(int(Game.run.get("rescues", 0)) == 1 and _pickups(m, out_at, 40.0) == Balance.RESCUE_REWARD.size(), tag + "the rescue pays its reward once")
 	t.check((Game.run.get("freed", []) as Array).size() == 1, tag + "the freed mole will visit the outpost later")
 	t.check(r.captive(v) == null and m.get_tree().get_nodes_in_group("captives").filter(func(n: Node) -> bool: return not n.is_queued_for_deletion()).is_empty(), tag + "the rescued captive is gone")
 	# Leave and come back: no new captive, no second reward, door open.
@@ -303,9 +306,10 @@ static func _empty(t: Node) -> void:
 	t.check(false, "found a survey seed with an empty jail")
 
 
-static func _pickups(m: Node) -> int:
+static func _pickups(m: Node, near := Vector2.INF, r := 0.0) -> int:
 	var n := 0
 	for c in m.entity_root.get_children():
 		if c is Entities.Pickup and not c.is_queued_for_deletion():
-			n += 1
+			if near == Vector2.INF or (c as Node2D).position.distance_to(near) <= r:
+				n += 1
 	return n

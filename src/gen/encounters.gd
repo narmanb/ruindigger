@@ -59,13 +59,22 @@ static func place(gen) -> void:
 				made = _eel_pool(gen, g, z, rng, spawn)
 			else:
 				made = _in_chamber(gen, g, z, kind, rng, spawn, relay, used_chambers, occupied)
-			if made.is_empty():
+			if made.is_empty() or not _clear_of_held(gen, made):
 				continue
 			out.append(made)
 			for e: Dictionary in made["entities"]:
 				data["entities"].append(e)
 				occupied.append(e["cell"])
 			budget -= 1
+
+
+## Every creature and prop of an encounter sits outside villages, lift rooms,
+## gates and bedrock.
+static func _clear_of_held(gen, made: Dictionary) -> bool:
+	for e: Dictionary in made["entities"]:
+		if gen.space.kind_at(e["cell"]) in HELD:
+			return false
+	return true
 
 
 static func _crawlers(data: Dictionary) -> int:
@@ -288,6 +297,8 @@ static func _eel_pool(gen, g: TerrainGrid, z: int, rng: RandomNumberGenerator, s
 	# eels in the deeper half, apart from each other
 	var deep: Array[Vector2i] = []
 	for p: Vector2i in pool:
+		if gen.space.kind_at(p) in HELD:
+			continue
 		if g.get_water(p.x, p.y - 1) >= Balance.WATER_MAX / 2 and g.get_water(p.x, p.y + 1) >= Balance.WATER_MAX / 2 or g.is_solid(p.x, p.y + 1):
 			deep.append(p)
 	_shuffle(deep, rng)
@@ -305,7 +316,7 @@ static func _eel_pool(gen, g: TerrainGrid, z: int, rng: RandomNumberGenerator, s
 	# ore on the bed: solid cells right under the water
 	var bed: Array[Vector2i] = []
 	for p: Vector2i in pool:
-		if g.is_solid(p.x, p.y + 1) and gen._ore_ok(p.x, p.y + 1):
+		if g.is_solid(p.x, p.y + 1) and gen._ore_ok(p.x, p.y + 1) and gen.space.kind_at(p + Vector2i.DOWN) not in HELD:
 			bed.append(Vector2i(p.x, p.y + 1))
 	_shuffle(bed, rng)
 	var ore := _rich_ore(z, rng)
