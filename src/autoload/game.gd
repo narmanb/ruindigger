@@ -547,6 +547,7 @@ func end_run(extracted: bool, cause: String = "") -> void:
 	if mission_best:
 		records.append("fastest mission")
 	Progress.add_credits(earned)
+	Progress.advance_visitors(run.get("freed", []))
 	Progress.tutorial_done = true
 	Progress.save_progress()
 	last_result = {

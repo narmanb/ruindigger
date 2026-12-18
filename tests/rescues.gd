@@ -166,6 +166,7 @@ static func _rescue(t: Node, seed_value: int) -> void:
 	t.check(done >= 0 and r.exits.get(v, "") == "walked", tag + "it walks out of the camp and the rescue completes (%d frames, %s)" % [done, r.exits.get(v, "")])
 	await t._frames(4)
 	t.check(int(Game.run.get("rescues", 0)) == 1 and _pickups(m) - drops0 == Balance.RESCUE_REWARD.size(), tag + "the rescue pays its reward once")
+	t.check((Game.run.get("freed", []) as Array).size() == 1, tag + "the freed mole will visit the outpost later")
 	t.check(r.captive(v) == null and m.get_tree().get_nodes_in_group("captives").filter(func(n: Node) -> bool: return not n.is_queued_for_deletion()).is_empty(), tag + "the rescued captive is gone")
 	# Leave and come back: no new captive, no second reward, door open.
 	var pause: Node = m.pause_menu

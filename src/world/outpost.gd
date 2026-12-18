@@ -40,6 +40,7 @@ var lifts: Array = []
 var relic = null
 var enemies: Array = []
 var ending := false
+var visitor: OutpostVisitor   # a freed captive come to say thanks (Progress.visitors)
 var _dust_t := 0.0
 
 
@@ -131,6 +132,7 @@ func _build() -> void:
 		{"name": "supply", "x": 38.0 * C, "label": "SUPPLY LOCKER"},
 		{"name": "lift", "x": float(lc) * C, "label": "DESCEND"},
 	]
+	_spawn_visitor()
 	player = Player.new()
 	player.mine = self
 	player.grid = grid
@@ -147,6 +149,36 @@ func _build() -> void:
 	add_child(camera)
 	_set_inside(1.0)
 	_build_ui()
+
+
+const VISITOR_X := 62.5    # cells: in the yard, just past the door clutter
+
+
+func _spawn_visitor() -> void:
+	var v := Progress.visitor_here()
+	if v.is_empty():
+		return
+	visitor = OutpostVisitor.new()
+	visitor.look = int(v["look"])
+	visitor.position = Vector2(VISITOR_X * C, GROUND * C)
+	visitor.z_index = 1
+	add_child(visitor)
+	stations.append({"name": "visitor", "x": VISITOR_X * C, "label": "TALK"})
+
+
+func _greet_visitor() -> void:
+	var gift := Progress.greet_visitor()
+	for s: Dictionary in stations:
+		if s["name"] == "visitor":
+			stations.erase(s)
+			break
+	if visitor and is_instance_valid(visitor):
+		visitor.thank()
+	if gift.has("credits"):
+		toast("A MOLE YOU FREED - they brought you %d CR" % int(gift["credits"]))
+	elif not gift.is_empty():
+		toast("A MOLE YOU FREED - they brought you %d %sS" % [int(gift["units"]), String(Balance.EXPLOSIVES[gift["kind"]]["name"])])
+	Audio.play("lift_ding", -4.0)
 
 
 ## A prop standing on the floor: p.x is its centre, the bottom sinks into the
@@ -621,6 +653,8 @@ func player_interact(pl: Player) -> void:
 			_open_panel(_missions_panel())
 		"lift":
 			_open_panel(_launch_panel())
+		"visitor":
+			_greet_visitor()
 
 
 func _open_panel(p: Control) -> void:

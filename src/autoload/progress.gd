@@ -27,6 +27,7 @@ var hints_seen: Array = []         # contextual hints already shown (once per sa
 var codex: Array = []              # unlocked codex pages, "cat:id"
 var mission_best: Dictionary = {}  # mission id -> fastest completion, seconds
 var tutorial_done: bool = false
+var visitors: Array = []          # freed captives on their way back: {look, dives}
 var path: String = PATH
 
 
@@ -37,7 +38,7 @@ func _ready() -> void:
 func default_stats() -> Dictionary:
 	return {"runs": 0, "extractions": 0, "deaths": 0, "relics": 0, "best_depth": 0, "lifetime_credits": 0,
 		"kills": 0, "terrain_kills": 0, "ore_mined": 0, "best_haul": 0, "ladders_built": 0, "explosives_used": 0,
-		"longest_run": 0, "most_kills": 0}
+		"longest_run": 0, "most_kills": 0, "visitors": 0}
 
 
 func reset() -> void:
@@ -52,6 +53,7 @@ func reset() -> void:
 	codex = []
 	mission_best = {}
 	tutorial_done = false
+	visitors = []
 
 
 func level(track: String) -> int:
@@ -269,7 +271,8 @@ func to_dict() -> Dictionary:
 		"explosives": explosives.duplicate(), "demo": demo.duplicate(), "slots": slots.duplicate(),
 		"missions_done": missions_done.duplicate(),
 		"stats": stats.duplicate(), "hints_seen": hints_seen.duplicate(), "codex": codex.duplicate(),
-		"mission_best": mission_best.duplicate(), "tutorial_done": tutorial_done}
+		"mission_best": mission_best.duplicate(), "tutorial_done": tutorial_done,
+		"visitors": visitors.duplicate(true)}
 
 
 func from_dict(d: Variant) -> void:
@@ -329,6 +332,61 @@ func from_dict(d: Variant) -> void:
 		for id in mb:
 			if typeof(id) == TYPE_STRING and not Balance.mission(id).is_empty():
 				mission_best[id] = _int(mb[id], 0, 1, 999999)
+	var vs: Variant = d.get("visitors")
+	if typeof(vs) == TYPE_ARRAY:
+		for v: Variant in vs:
+			if typeof(v) == TYPE_DICTIONARY and visitors.size() < Balance.RESCUE_RETURN_MAX:
+				visitors.append({"look": _int(v.get("look"), 0, 0, 2147483647), "dives": _int(v.get("dives"), 0, 0, 99)})
+
+
+## A dive ended: visitors already on their way get one dive closer, then the
+## captives freed on this dive (their look seeds) set off.
+func advance_visitors(freed: Array) -> void:
+	for v: Dictionary in visitors:
+		v["dives"] = maxi(0, int(v["dives"]) - 1)
+	for look: Variant in freed:
+		if visitors.size() < Balance.RESCUE_RETURN_MAX:
+			visitors.append({"look": absi(int(look)), "dives": Balance.RESCUE_RETURN_DIVES})
+
+
+## The first freed captive waiting at the outpost, or {}.
+func visitor_here() -> Dictionary:
+	for v: Dictionary in visitors:
+		if int(v["dives"]) <= 0:
+			return v
+	return {}
+
+
+## What a visitor brings, decided by its look: {credits} or {kind, units}.
+## Explosives fall back to credits when there is no room in the rack.
+func visitor_gift(v: Dictionary) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(v["look"]) ^ 0x6769
+	var cr := rng.randi_range(int(Balance.RESCUE_RETURN_CREDITS[0]), int(Balance.RESCUE_RETURN_CREDITS[1]))
+	if rng.randf() < Balance.RESCUE_RETURN_EXPLOSIVE:
+		var kinds: Array = Balance.RESCUE_RETURN_UNITS.keys()
+		var kind: String = kinds[rng.randi_range(0, kinds.size() - 1)]
+		var room := carry(kind) - stock(kind)
+		if room > 0:
+			return {"kind": kind, "units": mini(room, int(Balance.RESCUE_RETURN_UNITS[kind]))}
+	return {"credits": cr}
+
+
+## Hand over a waiting visitor's gift (once). Returns the gift, or {}.
+func greet_visitor() -> Dictionary:
+	var v := visitor_here()
+	if v.is_empty():
+		return {}
+	var gift := visitor_gift(v)
+	visitors.erase(v)
+	if gift.has("credits"):
+		add_credits(int(gift["credits"]))
+	else:
+		explosives[gift["kind"]] = stock(gift["kind"]) + int(gift["units"])
+	add_stat("visitors")
+	save_progress()
+	changed.emit()
+	return gift
 
 
 func _int(v: Variant, def: int, lo: int, hi: int) -> int:

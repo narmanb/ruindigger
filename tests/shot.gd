@@ -35,6 +35,9 @@ func _ready() -> void:
 		for k: String in Progress.slots:
 			if k != "":
 				Progress.explosives[k] = 3
+	# visitor=1: a freed captive waits in the outpost yard
+	if args.has("visitor"):
+		Progress.visitors = [{"look": int(args["visitor"]), "dives": 0}]
 	if screen == "practice":
 		Settings.path = "user://practice_shot.cfg"
 		Settings.set_value("structural_physics", int(args.get("stress", 2)))

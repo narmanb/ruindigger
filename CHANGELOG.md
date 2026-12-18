@@ -20,6 +20,10 @@
 - **The Long Fuse.** Five alloy seals shut the corridor to the lift, and only an explosion opens them. Above them runs an old fuse line of dormant mines, one over each seal. Two links are missing and one is a gas pocket in the gallery roof. You get two charges and two mines (your own explosives stay at the outpost), which is too few to blast five seals one by one. Lay your mines in the gaps (marked GAP), then light the line from its west end and watch it run. Mines don't react to you on this map. Pays 450 CR.
 - The Missions terminal lists missions in a three-column grid with short names, so all five fit.
 
+**Freed captives come back**
+- A mole you free from a raider jail now remembers you. After your next dive it is waiting in the outpost yard, waving. Talk to it (TALK) and it hands over a one-off thank-you: 120-260 CR, or a few explosives if you have room in the rack (otherwise credits). Then it walks off and never comes back.
+- Up to four freed captives can be on their way at once. They count whether or not you make it out of the dive they were freed on.
+
 **Encounter pockets**
 - New maps (generator V9) turn one or two side chambers per zone into small set pieces, each built around one creature: a brute standing over a rich vein, a den of three crawlers around a seam (Dustworks), a burrower nest with ore in its walls, a bomb-eater lurking by an explosives cache, a cluster of spore pods (Spore Veins), and eels in a flooded pocket with ore on its bed.
 - They are never on the main route, never near the start and never inside a village, so you can skip them. They add about 1,100 CR of ore to an average map.

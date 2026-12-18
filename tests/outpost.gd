@@ -72,3 +72,42 @@ static func run(t: Node) -> void:
 				floating += 1
 	t.check(floating == 0, "no prop floats above the floor (%d off)" % floating)
 	await Game.goto("title", true)
+	await _visitors(t)
+
+
+## Captives come back: a mole freed on one dive waits in the yard after the
+## next, hands over its gift once, and never returns.
+static func _visitors(t: Node) -> void:
+	t.section("Freed captives come back")
+	Progress.reset()
+	Progress.advance_visitors([12345])
+	t.check(Progress.visitors.size() == 1 and Progress.visitor_here().is_empty(), "a mole freed this dive is still on its way")
+	Progress.advance_visitors([])
+	t.check(not Progress.visitor_here().is_empty(), "after the next dive it is at the outpost")
+	var d := Progress.to_dict()
+	Progress.from_dict(d)
+	t.check(Progress.visitors.size() == 1 and int(Progress.visitors[0]["look"]) == 12345, "visitors survive a save and load")
+	for i in 8:
+		Progress.advance_visitors([i])
+	t.check(Progress.visitors.size() == Balance.RESCUE_RETURN_MAX, "at most %d visitors wait" % Balance.RESCUE_RETURN_MAX)
+	Progress.reset()
+	Progress.advance_visitors([777])
+	Progress.advance_visitors([])
+	var gift := Progress.visitor_gift(Progress.visitor_here())
+	t.check(gift == Progress.visitor_gift(Progress.visitor_here()), "a visitor's gift is the same every time you look")
+	await Game.goto("outpost", true)
+	await t._frames(6)
+	var op: Node = Game.current
+	var pl: Player = op.player
+	t.check(op.visitor != null, "the visitor stands in the yard")
+	var before_cr := Progress.credits
+	pl.global_position = Vector2(op.VISITOR_X * op.C, pl.global_position.y)
+	await t._frames(4)
+	t.check(String(op.nearest_interactable(pl).get("kind", "")) == "visitor", "you can talk to it")
+	op.player_interact(pl)
+	var got := Progress.credits > before_cr if gift.has("credits") else Progress.stock(String(gift.get("kind", ""))) > 0
+	t.check(got and Progress.visitors.is_empty() and int(Progress.stats.get("visitors", 0)) == 1, "it hands over its gift once (%s)" % str(gift))
+	await t._frames(4)
+	t.check(String(op.nearest_interactable(pl).get("kind", "")) != "visitor", "and has nothing more to give")
+	await Game.goto("title", true)
+	Progress.reset()

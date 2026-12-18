@@ -153,6 +153,10 @@ func rescued(v: int, c: Captive) -> void:
 	rec[str(v)] = "rescued"
 	Game.run["captives"] = rec
 	Game.run["rescues"] = int(Game.run.get("rescues", 0)) + 1
+	# they remember you: this one visits the outpost after a later dive
+	var freed: Array = Game.run.get("freed", [])
+	freed.append(hash([int(mine.data.get("seed", 0)), v, "visitor"]))
+	Game.run["freed"] = freed
 	exits[v] = c.exit_kind
 	for ore: int in Balance.RESCUE_REWARD:
 		mine.spawn_pickup(c.position + Vector2(0, -10), ore)

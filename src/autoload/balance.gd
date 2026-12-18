@@ -813,6 +813,13 @@ const RESCUE_WALK_SPEED := 46.0       # px/s, walking out of the camp
 const RESCUE_STUCK := 2.5             # s without progress before a freed captive burrows out instead
 const RESCUE_CALL_R := 9              # cells: a captive calls for help when you are this close
 const RESCUE_CALL_CD := 7.0
+# Captives come back: a freed mole visits the outpost yard after a later dive
+# and hands over a one-off thank-you (credits or explosives). Not a permanent bonus.
+const RESCUE_RETURN_DIVES := 1        # dives that end before it turns up (1 = after the next one)
+const RESCUE_RETURN_MAX := 4          # visitors waiting at most; older ones are kept, new ones dropped
+const RESCUE_RETURN_CREDITS := [120, 260]
+const RESCUE_RETURN_EXPLOSIVE := 0.5  # chance the gift is explosives instead of credits
+const RESCUE_RETURN_UNITS := {"charge": 3, "sticky": 2, "rocket": 2, "remote": 2, "mine": 2}
 
 const SETTLEMENT_NAMES := {
 	"": "WORKSHOP", "molefolk": "MOLEFOLK VILLAGE",
