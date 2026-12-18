@@ -102,6 +102,10 @@ func _ready() -> void:
 	pressure = Pressure.new()
 	pressure.mine = self
 	add_child(pressure)
+	zone_events = ZoneEvents.new()
+	zone_events.name = "ZoneEvents"
+	entity_root.add_child(zone_events)
+	zone_events.build(self)
 	if Game.run.get("contract", {}).get("rising", false) and stage in ["mine", "deep"]:
 		rising = RisingWater.new()
 		rising.mine = self
@@ -1326,6 +1330,8 @@ func _grow_ladders(delta: float) -> void:
 func drill_cell(c: Vector2i, amount: float, tier: int, by: Player) -> void:
 	var m := grid.get_mat(c.x, c.y)
 	var res := damage_cell(c, amount, tier, false, "drill")
+	if zone_events and not res["blocked"]:
+		zone_events.on_drill(c, amount)
 	if res["broken"] and Game.has_relic("echo"):
 		_echo_n += 1
 		if _echo_n % Balance.ECHO_EVERY == 0:
@@ -1544,6 +1550,8 @@ func noise(pos: Vector2, radius_cells: float) -> void:
 
 func explode(pos: Vector2, radius_cells: float, tile_dmg: float, ent_dmg: float, cause: String, ignite: bool = true) -> void:
 	var r := radius_cells * C
+	if zone_events:
+		zone_events.on_blast(pos)
 	fx.explosion(pos, r)
 	Audio.play_at("explode", pos, 2.0, 0.08, 0.0)
 	shake_at(pos, 0.6 * clampf(radius_cells / Balance.CHARGE_RADIUS_CELLS, 0.6, 1.4))
@@ -2181,6 +2189,7 @@ static func codex_kind(e: Node) -> String:
 var _orders_t := 0.0
 var pressure: Pressure
 var rising: RisingWater      # RISING WATER modifier (else null)
+var zone_events: ZoneEvents  # sluices (Aqueducts) and resonance (Crystal Hollows)
 var sand: SandSim
 var sand_drops: SandDrops
 var _sand_drill_n := 0

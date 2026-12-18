@@ -119,6 +119,24 @@ const MODIFIERS := [
 ]
 const MODIFIER_KEYS := ["ore", "crawlers", "gas", "water", "pressure", "loose"]
 const MODIFIER_FLAGS := ["no_lamps", "one_hit", "no_scaffold", "rising"]
+# --- Deep-zone hazard events (ZoneEvents) ---
+const SLUICES_PER_MAP := 4           # outlets beside the route in the Drowned Aqueducts
+const SLUICE_REACH := 7              # cells from a route cell to the wall it sits in
+const SLUICE_SPACING := 14.0         # cells between outlets
+const SLUICE_WAKE := 26              # cells: an outlet only cycles with you this close
+const SLUICE_IDLE := [9.0, 16.0]     # s quiet between gushes
+const SLUICE_WARN := 2.2             # s of flashing lamp before it opens
+const SLUICE_GUSH := 3.5             # s of water
+const SLUICE_RATE := 380.0           # water units per second while open
+const SLUICE_SPEED := 190.0          # px/s jet speed
+const SLUICE_CAP := 14000            # water units one outlet pours per stage at most
+const RESONANCE_DRILL := 0.06        # hum per point of drill damage in the Crystal Hollows
+const RESONANCE_BLAST := 45.0        # hum per blast there
+const RESONANCE_DECAY := 9.0         # hum lost per second
+const RESONANCE_WARN := 60.0         # hum at which you are warned
+const RESONANCE_RADIUS := 7          # cells around you the ceiling can shake loose
+const RESONANCE_CELLS := 5
+const RESONANCE_WARN_T := 1.6        # s from loosening to falling
 # RISING WATER: leaks open near the player and pour for a while
 const RISING_GRACE := 60.0          # s before the first leak
 const RISING_INTERVAL := [34.0, 14.0]   # s between leaks: at the start, and after RISING_RAMP

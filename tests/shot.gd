@@ -205,6 +205,10 @@ func _process(_d: float) -> void:
 				kn.queue_redraw()
 		if args.has("flier"):
 			mine.spawn_flier(pcell + Vector2i(int(args["flier"]), -3)).set_physics_process(false)
+	# sluice=1: the nearest Aqueduct sluice starts its cycle at once
+	if frame == 20 and mine and args.has("sluice") and mine.get("zone_events") != null:
+		for sl in mine.zone_events.sluices:
+			sl.t = 0.0
 	# cx=X cy=Y: stand on cell (X, Y) (the cell your feet are in)
 	if frame == 18 and mine and mine.get("player") != null and args.has("cx"):
 		mine.player.global_position = Vector2(int(args["cx"]) * 16 + 8, (int(args["cy"]) + 1) * 16 - Player.HALF.y - 0.5)
