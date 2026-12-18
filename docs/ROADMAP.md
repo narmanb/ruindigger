@@ -45,6 +45,10 @@ Ideas:
 Restraint: 1-2 per zone max so they feel like discoveries, not wallpaper.
 Generation must respect existing fairness rules (DigCheck, GenSpace claims).
 
+**Built in 0.36.0 (generator V9), all six:** guarded vein (brute), crawler den
+(Dustworks), burrower nest, bomb-eater by a cache, spores choking a chamber's
+tunnel, eel pool, and a gas room (gas-sac walls around an explosives cache).
+
 ---
 
 ## Economy & Upgrade Pacing

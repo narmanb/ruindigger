@@ -93,12 +93,14 @@ fields always get vent clusters, rich seams always get a hanging gallery).
 pass, on its own RNG stream, and turns up to `GEN_ENCOUNTERS[zone]` optional
 chambers per zone into set pieces: `den` (three crawlers, Dustworks only, within
 `CRAWLER_CAP`), `vein_guard` (a brute over a rich vein), `nest` (burrowers),
-`eater` (a bomb-eater by a 3-charge cache), `spores` (Spore Veins) and
-`eel_pool` (eels in a flooded pocket, ore on its bed). Each kind at most once a
-zone; nothing within `ENCOUNTER_SPAWN_DIST` of spawn or inside a village,
-anchor, gate or void claim. It only adds entities and ore through `_ore_ok`, so
-V9 keeps V8's cells, water and route exactly (the gen suite checks this). They
-are listed in `data["encounters"]`.
+`eater` (a bomb-eater by a 3-charge cache), `spores` (pods in the tunnel into a
+Spore Veins chamber, never on a `reserved` cell), `gas_room` (up to 12 wall
+cells become gas sacs around a cache) and `eel_pool` (eels in a flooded pocket,
+ore on its bed). Each kind at most once a zone; nothing within
+`ENCOUNTER_SPAWN_DIST` of spawn or inside a village, anchor, gate or void claim.
+Ore and gas go only where `_ore_ok` allows; gas also avoids `support`, `sealed`
+and the route. V9 keeps V8's solidity, water and route exactly (the gen suite
+checks this). They are listed in `data["encounters"]`.
 
 **Props.** Landmark props go first, then props chosen by context: crates or
 canisters near water, scrap in the Engine, crates in Dustworks rooms, stones
