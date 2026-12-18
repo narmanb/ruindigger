@@ -34,7 +34,7 @@
 - Up to four freed captives can be on their way at once. They count whether or not you make it out of the dive they were freed on.
 
 **Encounter pockets**
-- New maps (generator V9) turn one or two side chambers per zone into small set pieces, each built around one creature: a brute standing over a rich vein, a den of three crawlers around a seam (Dustworks), a burrower nest with ore in its walls, a bomb-eater lurking by an explosives cache, a cluster of spore pods (Spore Veins), and eels in a flooded pocket with ore on its bed.
+- New maps (generator V9) turn one or two side chambers per zone into small set pieces, each built around one creature or hazard: a brute standing over a rich vein, a den of three crawlers around a seam (Dustworks), a burrower nest with ore in its walls, a bomb-eater lurking by an explosives cache, spore pods choking the tunnel into a chamber with ore inside (Spore Veins), eels in a flooded pocket with ore on its bed, and a gas room: an explosives cache and ore in a chamber whose walls are full of gas sacs, so a careless blast takes the whole room with it.
 - They are never on the main route, never near the start and never inside a village, so you can skip them. They add about 1,100 CR of ore to an average map.
 - Runs in progress keep the map they started with.
 

@@ -5,12 +5,15 @@ extends RefCounted
 ##   vein_guard a brute standing over a rich vein
 ##   nest       burrowers dug into a chamber with ore in its walls
 ##   eater      a bomb-eater lurking by an explosives cache
-##   spores     a cluster of spore pods hanging in a side chamber
+##   spores     spore pods choking the tunnel into a side chamber, ore inside
+##   gas_room   a chamber walled with gas sacs around an explosives cache:
+##              blast in there and the walls go up with it
 ##   eel_pool   eels in a pool with ore on its bed (any flooded pocket)
 ## At most Balance.GEN_ENCOUNTERS[zone] per zone and each kind once per zone,
-## so they read as discoveries. Runs after _enemies(): it only adds creatures,
-## a cache and ore (no cell changes solidity), so routes, supports, water and
-## fairness are untouched. Its own RNG stream; older versions never call it.
+## so they read as discoveries. Runs after the settlement pass: it adds
+## creatures, a cache, ore and gas sacs (rock becomes gas, which is still solid
+## rock to dig), so routes, supports, water and fairness are untouched. Its own
+## RNG stream; older versions never call it.
 
 const SALT := 0x6b636f70
 ## GenSpace kinds an encounter never sits in (villages, lift rooms, bedrock)
@@ -22,6 +25,7 @@ const KINDS := {
 	"eater": [Balance.Z_SPORE, Balance.Z_ENGINE, Balance.Z_AQUEDUCT, Balance.Z_CRYSTAL],
 	"spores": [Balance.Z_SPORE],
 	"eel_pool": [Balance.Z_SPORE, Balance.Z_ENGINE, Balance.Z_AQUEDUCT, Balance.Z_CRYSTAL],
+	"gas_room": [Balance.Z_DUST, Balance.Z_SPORE, Balance.Z_ENGINE, Balance.Z_CRYSTAL],
 }
 
 
@@ -159,7 +163,14 @@ static func _in_chamber(gen, g: TerrainGrid, z: int, kind: String, rng: RandomNu
 		for f in floors:
 			if _far(f, spawn, relay) and not _taken(f, occupied, 4) and gen.space.kind_at(f) not in HELD:
 				spots.append(f)
-		var need := {"den": 3, "vein_guard": 1, "nest": 2, "eater": 2, "spores": 2}[kind] as int
+		var need := {"den": 3, "vein_guard": 1, "nest": 2, "eater": 2, "spores": 1, "gas_room": 2}[kind] as int
+		var mouth: Array[Vector2i] = []
+		if kind == "spores":
+			mouth = _mouth(g, r, gen, spawn, relay, occupied)
+			if mouth.size() < 2:
+				continue
+		if kind == "gas_room" and _gas_walls(gen, g, r).size() < Balance.ENCOUNTER_GAS_MIN:
+			continue
 		if spots.size() < need + 1:
 			continue
 		_shuffle(spots, rng)
@@ -186,14 +197,67 @@ static func _in_chamber(gen, g: TerrainGrid, z: int, kind: String, rng: RandomNu
 				ents.append({"type": "cache", "cell": picked[0], "charges": Balance.ENCOUNTER_CACHE_CHARGES})
 				ents.append({"type": "kin", "kind": "eater", "cell": picked[1]})
 			"spores":
-				for s in picked:
-					ents.append({"type": "kin", "kind": "spore", "cell": s + Vector2i(0, -1)})
+				for c in mouth.slice(0, Balance.ENCOUNTER_SPORES):
+					ents.append({"type": "kin", "kind": "spore", "cell": c})
+			"gas_room":
+				ents.append({"type": "cache", "cell": picked[0], "charges": Balance.ENCOUNTER_CACHE_CHARGES})
+				ents.append({"type": "sign", "cell": picked[1], "text": "GAS"})
+				var walls := _gas_walls(gen, g, r)
+				_shuffle(walls, rng)
+				for w in walls.slice(0, Balance.ENCOUNTER_GAS):
+					g.put(w.x, w.y, Cell.GAS)
+					gen.no_feature[w] = true
 		var ore_n := 0
-		if kind in ["den", "vein_guard", "nest"]:
+		if kind in ["den", "vein_guard", "nest", "spores", "gas_room"]:
 			ore_n = _vein(gen, g, r, Balance.ENCOUNTER_VEIN[kind], _rich_ore(z, rng), rng)
 		used[i] = true
 		return {"kind": kind, "zone": z, "rect": r, "cell": picked[0], "ore": ore_n, "entities": ents}
 	return {}
+
+
+## Open cells of the tunnel into a chamber: air just outside its rect that
+## touches the inside, then one or two cells further out along the tunnel.
+## Ordered mouth first. Empty when the chamber has no usable mouth.
+static func _mouth(g: TerrainGrid, r: Rect2i, gen, spawn: Vector2i, relay: Vector2i, occupied: Array[Vector2i]) -> Array[Vector2i]:
+	var ring: Array[Vector2i] = []
+	for y in range(r.position.y - 1, r.end.y + 1):
+		for x in [r.position.x - 1, r.end.x]:
+			ring.append(Vector2i(x, y))
+	for x in range(r.position.x, r.end.x):
+		for y in [r.position.y - 1, r.end.y]:
+			ring.append(Vector2i(x, y))
+	for c in ring:
+		if not _clear(g, c.x, c.y) or not _far(c, spawn, relay) or _taken(c, occupied, 4) or gen.space.kind_at(c) in HELD:
+			continue
+		if gen.reserved.has(c):
+			continue              # never block the guaranteed route
+		var out: Array[Vector2i] = [c]
+		var d := Vector2i(-1 if c.x < r.position.x else (1 if c.x >= r.end.x else 0), -1 if c.y < r.position.y else (1 if c.y >= r.end.y else 0))
+		var n := c
+		for _k in 2:
+			n += d
+			if _clear(g, n.x, n.y) and not gen.reserved.has(n):
+				out.append(n)
+		if out.size() >= 2:
+			return out
+	return []
+
+
+## Rock in the chamber walls that can turn to gas: diggable, touching the
+## chamber's air, off the route and its supports and seals.
+static func _gas_walls(gen, g: TerrainGrid, r: Rect2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var rr := r.grow(1)
+	for y in range(rr.position.y, rr.end.y):
+		for x in range(rr.position.x, rr.end.x):
+			var c := Vector2i(x, y)
+			if not g.in_bounds(x, y) or not gen._ore_ok(x, y) or gen.support.has(c) or gen.sealed.has(c) or gen._near_route(x, y, 2):
+				continue
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if _clear(g, x + d.x, y + d.y) and r.has_point(c + d):
+					out.append(c)
+					break
+	return out
 
 
 ## A flooded pocket in the zone: eels in it, ore on its bed.

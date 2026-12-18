@@ -625,8 +625,16 @@ func _generation(n: int) -> void:
 		var d9 := MineGenerator.new().generate(sv, Balance.CONTRACTS[0], MineGenerator.VERSION)
 		var g8: TerrainGrid = d8["grid"]
 		var g9: TerrainGrid = d9["grid"]
-		check(g8.mat == g9.mat and g8.water == g9.water and str(d8["route"]) == str(d9["route"]) and not d8.has("encounters"),
-			"seed %d: V9 keeps V8 terrain, water and route" % sv)
+		# gas rooms turn wall rock into gas sacs: still solid, so compare solidity
+		var same_solid := true
+		var changed := 0
+		for i in g8.mat.size():
+			if g8.mat[i] != g9.mat[i]:
+				changed += 1
+				if Cell.is_solid(g8.mat[i]) != Cell.is_solid(g9.mat[i]) or g9.mat[i] != Cell.GAS:
+					same_solid = false
+		check(same_solid and changed <= Balance.ENCOUNTER_GAS * Balance.ZONE_COUNT and g8.water == g9.water and str(d8["route"]) == str(d9["route"]) and not d8.has("encounters"),
+			"seed %d: V9 keeps V8 terrain (%d cells turned to gas), water and route" % [sv, changed])
 	check(total_water > 0, "mines contain water")
 	check(total_boulders > n, "mines contain hanging boulders (avg > 1 per seed)")
 	check(repaired == 0, "guaranteed route never needed the repair fallback")
