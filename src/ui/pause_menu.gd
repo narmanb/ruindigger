@@ -9,6 +9,7 @@ var resume_btn: Button
 var is_open := false
 var jump_btn: Button
 var perf_btn: Button
+var perf_save: Button
 var jump_panel: PanelContainer
 var jump_back: Button
 var jump_note: Label
@@ -61,6 +62,8 @@ func _ready() -> void:
 		perf_btn.text = "COPIED - PASTE IT ANYWHERE" if Perf.copy_report() else "TOO SOON - PLAY A LITTLE FIRST"
 		Audio.play("ui_confirm"))
 	v.add_child(perf_btn)
+	perf_save = Perf.save_button(self, 150.0)
+	v.add_child(perf_save)
 	_perf_visible()
 	v.add_child(UIKit.button("CODEX", _codex))
 	v.add_child(UIKit.button("SETTINGS", _settings))
@@ -197,6 +200,9 @@ func _perf_visible() -> void:
 	if perf_btn:
 		perf_btn.visible = Perf.active or Perf.has_report()
 		perf_btn.text = "COPY PERFORMANCE REPORT"
+	if perf_save:
+		perf_save.visible = perf_btn.visible if perf_btn else false
+		perf_save.text = "SAVE REPORT AS FILE"
 
 
 func close() -> void:

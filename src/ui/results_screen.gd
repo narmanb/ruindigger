@@ -100,6 +100,7 @@ func _ready() -> void:
 			pb.text = "COPIED - PASTE IT ANYWHERE"
 			Audio.play("ui_confirm"))
 		v.add_child(pb)
+		v.add_child(Perf.save_button(self))
 	var b := UIKit.button("RETURN TO OUTPOST", func() -> void: Game.goto("outpost"), 200)
 	v.add_child(b)
 	await get_tree().process_frame

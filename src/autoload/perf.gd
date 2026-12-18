@@ -3,8 +3,13 @@ extends Node
 ## running it samples every frame and keeps a compact log: one row per
 ## interval, plus every slow frame with what was going on. It only watches;
 ## it never changes how the game plays. When the run ends the report is kept
-## in memory (COPY PERFORMANCE REPORT puts it on the clipboard) and written
-## to a text file, so it can be sent from any phone and compared.
+## in memory (COPY PERFORMANCE REPORT puts it on the clipboard, SAVE REPORT
+## AS FILE opens the system's save dialog) and written to a text file, so it
+## can be sent from any phone and compared.
+
+signal exported(ok: bool, where: String)
+
+const MAX_EVENTS := 300
 
 const INTERVAL := 2.0            # seconds per row
 const MAX_ROWS := 600            # ~20 minutes; after that rows are merged in pairs
@@ -48,6 +53,11 @@ var _lights: Array = []        # every Light2D added while recording
 var _particles: Array = []     # every CPU/GPU particle emitter
 var _measuring := false
 var _bn := 0                   # frames in this row's breakdown sums
+var events: Array = []          # [t, text]: blasts, zone changes, hazards (to line up with slow frames)
+var _ticks_frame := 0           # physics ticks seen at the last frame
+var _steps_max := 0             # most physics ticks run in one frame this row (catch-up)
+var _steps_total_max := 0
+var _export_text := ""
 
 
 func _ready() -> void:
@@ -86,6 +96,10 @@ func begin(m: Node) -> void:
 	_peak_bytes = OS.get_static_memory_usage()
 	rows.clear()
 	spikes.clear()
+	events.clear()
+	_ticks_frame = 0
+	_steps_max = 0
+	_steps_total_max = 0
 	frame_ms = PackedFloat32Array()
 	_acc = 0.0
 	_n = 0
@@ -125,6 +139,8 @@ func begin(m: Node) -> void:
 		"seed": int(Game.run.get("seed", 0)),
 		"stage": String(Game.run.get("stage", "mine")),
 		"mission": String(Game.run.get("mission", "")),
+		"modifiers": ", ".join(PackedStringArray(Game.run.get("modifiers", []))),
+		"contract": String(Game.run.get("contract", {}).get("name", "")),
 	}
 
 
@@ -287,6 +303,10 @@ func _process(_delta: float) -> void:
 		return
 	var delta := (now - prior) / 1000000.0
 	var ms := delta * 1000.0
+	var steps := _ticks - _ticks_frame
+	_ticks_frame = _ticks
+	_steps_max = maxi(_steps_max, steps)
+	_steps_total_max = maxi(_steps_total_max, steps)
 	seconds += delta
 	frames += 1
 	_acc += delta
@@ -328,6 +348,22 @@ func _zone() -> String:
 	return String(Balance.STRATUM_NAMES[clampi(z, 0, Balance.STRATUM_NAMES.size() - 1)]).substr(0, 4)
 
 
+## The digger's cell, so a slow stretch can be found on the map.
+func _where() -> Array:
+	var pl = mine.get("player")
+	if pl == null or not is_instance_valid(pl):
+		return [-1, -1]
+	var c: Vector2i = mine.grid.world_to_cell(pl.global_position)
+	return [c.x, c.y]
+
+
+## Something worth lining up with slow frames (a blast, a zone change, a
+## hazard starting). Cheap and bounded; ignored when not recording.
+func note(text: String) -> void:
+	if active and events.size() < MAX_EVENTS:
+		events.append([seconds, text])
+
+
 ## [droplets, active water cells, moving sand cells, enemies, falling rocks]
 func _counts() -> Array:
 	var w = mine.get("water")
@@ -354,7 +390,11 @@ func _flush_row() -> void:
 		float(_sys["water"]) / pn / 1000.0, float(_sys["sand"]) / pn / 1000.0, float(_sys["lava"]) / pn / 1000.0,
 		c[0], c[1], c[2], c[3], c[4], int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		_proc / bn, _rcpu / bn, _rgpu / bn, _redraws_row,
-	] + _effects() + [1 if Settings.low_effects() else 0])
+	] + _effects() + [1 if Settings.low_effects() else 0] + _where() + [
+		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), OS.get_static_memory_usage() / 1048576.0, _steps_max,
+		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
+	])
+	_steps_max = 0
 	_bn = 0
 	_proc = 0.0
 	_rcpu = 0.0
@@ -382,7 +422,10 @@ func _merge_rows() -> void:
 		for k in [2, 3, 5, 6, 7, 8, 15, 16, 17]:
 			m[k] = (float(a[k]) + float(b[k])) * 0.5
 		m[4] = maxf(float(a[4]), float(b[4]))
-		for k in [9, 10, 11, 12, 13, 14, 19, 20, 21, 22, 23]:
+		for k in [27, 29]:
+			if k < m.size():
+				m[k] = maxf(float(a[k]), float(b[k]))
+		for k in [9, 10, 11, 12, 13, 14, 19, 20, 21, 22, 23, 26, 28]:
 			m[k] = maxi(int(a[k]), int(b[k]))
 		m[18] = int(a[18]) + int(b[18])
 		out.append(m)
@@ -438,6 +481,10 @@ func build_report() -> String:
 	lines.append("screen: %dx%d   refresh %.0f Hz   renderer %s" % [win.x, win.y, DisplayServer.screen_get_refresh_rate(), str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "?"))])
 	lines.append("settings: sand_physics=%d low_effects=%s fps_30=%s camera_zoom=%.2f touch=%s" % [int(Settings.get_value("sand_physics")), str(Settings.get_value("low_effects")), str(Settings.get_value("fps_30")), float(Settings.get_value("camera_zoom")), InputSetup.last_device])
 	lines.append("run: stage=%s%s seed=%d   length %.0f s   %d frames" % [_start.get("stage", ""), (" mission=" + String(_start["mission"])) if String(_start.get("mission", "")) != "" else "", int(_start.get("seed", 0)), seconds, frames])
+	lines.append("contract: %s   modifiers: %s   generator V%d" % [_start.get("contract", ""), _start.get("modifiers", "") if String(_start.get("modifiers", "")) != "" else "none", int(Game.run.get("generation_version", 0))])
+	var vp := get_viewport().get_visible_rect().size
+	lines.append("engine: max_fps %d   vsync %d   physics %d Hz   viewport %dx%d   physics steps in one frame, most %d" % [
+		Engine.max_fps, DisplayServer.window_get_vsync_mode(), Engine.physics_ticks_per_second, int(vp.x), int(vp.y), _steps_total_max])
 	if _start.has("load"):
 		var timings: Dictionary = _start.load
 		lines.append("load (ms): generation %.1f | construction %.1f | time to playable %.1f | loading frames %d" % [
@@ -474,26 +521,37 @@ func build_report() -> String:
 		lines.append("rock stress mode %d   average / worst ms %.4f / %.3f   checks %d   peak queue %d   overflow %d   warned %d   fell %d" % [
 			stress.level, _sys_total.stress / ticks / 1000.0, _sys_worst.stress / 1000.0, stress.checks,
 			stress.peak_queue, stress.overflow, stress.warned, stress.dropped])
-	lines.append("memory: %.0f MB static   objects %d   nodes %d" % [Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))])
+	lines.append("memory: %.0f MB static   video %.0f MB   textures %.0f MB   objects %d   nodes %d" % [Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
+		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0,
+		int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))])
 	lines.append("")
 	lines.append("SLOW FRAMES (over %.0f ms): %d%s" % [SPIKE_MS, spikes.size(), " (list full)" if spikes.size() >= MAX_SPIKES else ""])
 	lines.append("t_s,ms,zone,droplets,sand_moving,enemies,falling_rock,scripts_ms,physics_ms,draw_ms,gpu_ms,chunk_redraws")
 	for s: Array in spikes:
 		lines.append("%.1f,%.0f,%s,%d,%d,%d,%d,%.1f,%.1f,%.1f,%.1f,%d" % s)
 	lines.append("")
+	lines.append("EVENTS: %d%s" % [events.size(), " (list full)" if events.size() >= MAX_EVENTS else ""])
+	lines.append("t_s,event")
+	for e: Array in events:
+		lines.append("%.1f,%s" % e)
+	lines.append("")
 	lines.append("TIMELINE (one row per %.0f s)" % _row_span)
-	lines.append("t_s,zone,fps,frame_ms,worst_ms,physics_ms,water_ms,sand_ms,lava_ms,droplets,water_cells,sand_moving,enemies,falling_rock,draw_calls,scripts_ms,draw_ms,gpu_ms,chunk_redraws,lights_in_view,lights_total,particles_in_view,glows_in_view,low_effects")
+	lines.append("t_s,zone,fps,frame_ms,worst_ms,physics_ms,water_ms,sand_ms,lava_ms,droplets,water_cells,sand_moving,enemies,falling_rock,draw_calls,scripts_ms,draw_ms,gpu_ms,chunk_redraws,lights_in_view,lights_total,particles_in_view,glows_in_view,low_effects,cell_x,cell_y,nodes,static_mb,most_physics_steps,video_mb")
 	for r: Array in rows:
-		lines.append("%.0f,%s,%.0f,%.1f,%.0f,%.1f,%.2f,%.2f,%.2f,%d,%d,%d,%d,%d,%d,%.2f,%.2f,%.2f,%d,%d,%d,%d,%d,%d" % r)
+		lines.append("%.0f,%s,%.0f,%.1f,%.0f,%.1f,%.2f,%.2f,%.2f,%d,%d,%d,%d,%d,%d,%.2f,%.2f,%.2f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.0f,%d,%.0f" % r)
 	lines.append("END OF REPORT")
 	return "\n".join(lines)
 
 
 ## Save under user://perf, and also in the app's own Documents folder on
 ## the device's shared storage where the platform gives us one.
-func _save(text: String) -> String:
+func _file_name() -> String:
 	var stamp := Time.get_datetime_string_from_system().replace(":", "").replace("-", "").replace("T", "_")
-	var name := "perf_%s_%s.txt" % [str(ProjectSettings.get_setting("application/config/version")), stamp]
+	return "ruindigger_perf_%s_%s.txt" % [str(ProjectSettings.get_setting("application/config/version")), stamp]
+
+
+func _save(text: String) -> String:
+	var name := _file_name()
 	var saved := ""
 	var dirs: Array = ["user://perf"]
 	var docs := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS, false)
@@ -510,13 +568,85 @@ func _save(text: String) -> String:
 	return saved
 
 
+func current_report() -> String:
+	return build_report() if active and frames >= 60 else last_report
+
+
 ## Put the newest report on the clipboard. Returns false if there is none.
 func copy_report() -> bool:
-	var text := build_report() if active and frames >= 60 else last_report
+	var text := current_report()
 	if text == "":
 		return false
 	DisplayServer.clipboard_set(text)
 	return true
+
+
+## Save the newest report as a .txt wherever the player picks: the system's
+## own save dialog where there is one (Android: any folder, Drive, Downloads),
+## otherwise Godot's file dialog under `host`. The result comes back through
+## `exported`. Returns false if there is no report yet.
+func export_report(host: Node) -> bool:
+	_export_text = current_report()
+	if _export_text == "":
+		return false
+	var name := _file_name()
+	if DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
+		var err := DisplayServer.file_dialog_show("Save performance report", OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS), name, false,
+			DisplayServer.FILE_DIALOG_MODE_SAVE_FILE, PackedStringArray(["*.txt;Text file"]), _on_export_picked)
+		if err == OK:
+			return true
+	var fd := FileDialog.new()
+	fd.file_mode = FileDialog.FILE_MODE_SAVE_FILE
+	fd.access = FileDialog.ACCESS_FILESYSTEM
+	fd.current_dir = OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
+	fd.current_file = name
+	fd.filters = PackedStringArray(["*.txt;Text file"])
+	fd.process_mode = Node.PROCESS_MODE_ALWAYS
+	fd.file_selected.connect(func(p: String) -> void:
+		_on_export_picked(true, PackedStringArray([p]), 0)
+		fd.queue_free())
+	fd.canceled.connect(func() -> void:
+		_on_export_picked(false, PackedStringArray(), 0)
+		fd.queue_free())
+	host.add_child(fd)
+	fd.popup_centered_ratio(0.85)
+	return true
+
+
+func _on_export_picked(ok: bool, paths: PackedStringArray, _filter: int) -> void:
+	if not ok or paths.is_empty():
+		exported.emit(false, "")
+		return
+	var path := paths[0]
+	if not path.begins_with("content://") and path.get_extension() == "":
+		path += ".txt"
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		exported.emit(false, path)
+		return
+	f.store_string(_export_text)
+	f.close()
+	exported.emit(true, path)
+
+
+## A "SAVE REPORT AS FILE" button that reports how it went on itself.
+func save_button(host: Node, min_w: float = 240.0) -> Button:
+	var b := UIKit.button("SAVE REPORT AS FILE", func() -> void: pass, min_w)
+	b.pressed.connect(func() -> void:
+		if export_report(host):
+			b.text = "CHOOSE WHERE TO SAVE..."
+			Audio.play("ui_confirm")
+		else:
+			b.text = "NO REPORT YET - PLAY A LITTLE FIRST"
+			Audio.play("ui_deny"))
+	var shown := func(ok: bool, _where: String) -> void:
+		if is_instance_valid(b):
+			b.text = "SAVED" if ok else "NOT SAVED - TRY AGAIN"
+	exported.connect(shown)
+	b.tree_exited.connect(func() -> void:
+		if exported.is_connected(shown):
+			exported.disconnect(shown))
+	return b
 
 
 func has_report() -> bool:

@@ -1002,6 +1002,7 @@ func _update_presented_zone() -> void:
 	if up == s and dn == s:
 		presented_zone = s
 		_zone_reached(s)
+		Perf.note("zone %s" % Balance.STRATUM_NAMES[s])
 
 
 func _atmosphere(delta: float) -> void:
@@ -1552,6 +1553,7 @@ func explode(pos: Vector2, radius_cells: float, tile_dmg: float, ent_dmg: float,
 	var r := radius_cells * C
 	if zone_events:
 		zone_events.on_blast(pos)
+	Perf.note("blast %s r%.1f" % [cause, radius_cells])
 	fx.explosion(pos, r)
 	Audio.play_at("explode", pos, 2.0, 0.08, 0.0)
 	shake_at(pos, 0.6 * clampf(radius_cells / Balance.CHARGE_RADIUS_CELLS, 0.6, 1.4))

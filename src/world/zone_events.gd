@@ -112,6 +112,7 @@ class Sluice:
 					state = 2
 					t = Balance.SLUICE_GUSH
 					Audio.play_at("jet", global_position, -2.0, 0.1, 0.0)
+					Perf.note("sluice opens %s" % cell)
 					mine.shake_at(global_position, 0.25)
 			2:
 				var w: WaterSim = mine.water
@@ -200,5 +201,6 @@ func _shake_loose() -> bool:
 		mine.collapse.pending[c] = Balance.RESONANCE_WARN_T * rng.randf_range(0.9, 1.3)
 	Audio.play("rumble", 0.0)
 	mine.shake(0.45)
+	Perf.note("resonance %d cells" % cells.size())
 	mine.toast("RESONANCE - the crystals shake the ceiling loose!")
 	return true

@@ -88,6 +88,7 @@ func _ready() -> void:
 				perf_btn.text = "TURN ON RECORD PERFORMANCE"
 			Audio.play("ui_deny"))
 	list.add_child(perf_btn)
+	list.add_child(Perf.save_button(self))
 	var row := HBoxContainer.new()
 	row.add_child(_name("Touch controls"))
 	var ob := OptionButton.new()

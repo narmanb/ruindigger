@@ -37,6 +37,12 @@
 - Villages in the Drowned Aqueducts have a wooden flume running along the top, with a downspout turning a waterwheel in the widest alley, and puddles on the street.
 - Villages in the Crystal Hollows are lit by crystal lanterns instead of lamp posts, with crystals hanging from the ceiling and clusters growing out of the street.
 
+**Performance report: save as a file, and more in it**
+- New SAVE REPORT AS FILE button next to COPY PERFORMANCE REPORT (pause menu, Settings, results screen). It opens the system's save dialog, so on Android you can pick any folder, Downloads or Google Drive, and it saves a .txt there. The button says SAVED or NOT SAVED afterwards. The report is still also saved automatically in the app's Documents folder, as before.
+- New in the report: the contract, dive modifiers and generator version; the frame cap, vsync, physics rate and viewport size; video and texture memory; and the most physics steps run in one frame (a sign the game is falling behind and catching up).
+- Each timeline row now also has the digger's cell (to find a slow spot on the map), node count, memory and catch-up steps.
+- A new EVENTS list with timestamps: blasts, zone changes, tremors, sluices opening, resonance and Rising Water leaks, so slow frames can be lined up with what caused them.
+
 **Freed captives come back**
 - A mole you free from a raider jail now remembers you. After your next dive it is waiting in the outpost yard, waving. Talk to it (TALK) and it hands over a one-off thank-you: 120-260 CR, or a few explosives if you have room in the rack (otherwise credits). Then it walks off and never comes back.
 - Up to four freed captives can be on their way at once. They count whether or not you make it out of the dive they were freed on.

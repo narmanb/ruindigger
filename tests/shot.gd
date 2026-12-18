@@ -35,6 +35,9 @@ func _ready() -> void:
 		for k: String in Progress.slots:
 			if k != "":
 				Progress.explosives[k] = 3
+	# perf=1: record performance (the pause menu shows the report buttons)
+	if args.has("perf"):
+		Settings.set_value("perf_record", true)
 	# visitor=1: a freed captive waits in the outpost yard
 	if args.has("visitor"):
 		Progress.visitors = [{"look": int(args["visitor"]), "dives": 0}]

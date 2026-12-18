@@ -61,6 +61,7 @@ func _open_leak(at: Vector2i) -> bool:
 			continue
 		leaks.append({"cell": c, "left": Balance.RISING_POUR, "acc": 0.0})
 		opened += 1
+		Perf.note("leak %s" % c)
 		mine.fx.burst(Vector2(c.x * 16 + 8, c.y * 16), Color(0.6, 0.8, 1.0), 6)
 		Audio.play_at("hit_hard", Vector2(c.x * 16 + 8, c.y * 16), -4.0, 0.1, 0.0)
 		if opened == 1 and mine.has_method("toast"):

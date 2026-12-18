@@ -168,6 +168,7 @@ func _tremor() -> bool:
 		mine.collapse.pending[c] = Balance.PRESSURE_TREMOR_WARN * rng.randf_range(0.9, 1.3)
 	Audio.play("rumble", 0.0)
 	mine.shake(0.5)
+	Perf.note("tremor %d cells" % cells.size())
 	mine.toast("TREMOR - the ceiling is coming down!")
 	return true
 

@@ -2389,7 +2389,7 @@ static func perf(t: Node) -> void:
 	await _settle(t)
 	var rep: String = Perf.last_report
 	var ok := not Perf.active and rep.begins_with("RUIN DIGGER PERFORMANCE REPORT") and rep.ends_with("END OF REPORT")
-	for part in ["wall intervals", "p95", "p99", "sampled peak", "collision rebuilds", "enemy paths", "device:", "load (ms): generation", "construction", "time to playable", "loading frames", "SUMMARY", "fps: average", "SLOW FRAMES", "TIMELINE", "t_s,zone,fps", "frame breakdown", "draw_ms", "lights_in_view", "glows_in_view", str(ProjectSettings.get_setting("application/config/version"))]:
+	for part in ["wall intervals", "p95", "p99", "sampled peak", "collision rebuilds", "enemy paths", "device:", "load (ms): generation", "construction", "time to playable", "loading frames", "SUMMARY", "fps: average", "SLOW FRAMES", "TIMELINE", "t_s,zone,fps", "frame breakdown", "draw_ms", "lights_in_view", "glows_in_view", "EVENTS", "engine: max_fps", "contract:", "cell_x", "most_physics_steps", "video", str(ProjectSettings.get_setting("application/config/version"))]:
 		if not rep.contains(part):
 			ok = false
 	t.check(ok, "leaving the dive finishes the report: device, summary, slow frames and timeline (%d characters)" % rep.length())
@@ -2399,8 +2399,27 @@ static func perf(t: Node) -> void:
 		if line.begins_with("t_s,zone,"):
 			in_rows = true
 		elif in_rows and line != "END OF REPORT":
-			cols_ok = cols_ok and line.split(",").size() == 24
-	t.check(cols_ok, "every timeline row has the frame breakdown and effect counts (24 columns)")
+			cols_ok = cols_ok and line.split(",").size() == 30
+	t.check(cols_ok, "every timeline row has the frame breakdown, effect counts, position, nodes, memory and catch-up steps (30 columns)")
+	# SAVE REPORT AS FILE: whatever path the save dialog hands back gets the report
+	var picked := "user://perf_export_test.txt"
+	var got: Array = []
+	var on_exp := func(ok2: bool, where: String) -> void: got.append([ok2, where])
+	Perf.exported.connect(on_exp)
+	Perf._export_text = rep
+	Perf._on_export_picked(true, PackedStringArray([picked]), 0)
+	Perf._on_export_picked(false, PackedStringArray(), 0)
+	Perf.exported.disconnect(on_exp)
+	var back := FileAccess.get_file_as_string(picked)
+	t.check(back == rep and got.size() == 2 and got[0][0] == true and got[1][0] == false, "saving the report as a file writes it where you chose, and a cancel says so")
+	var host := Control.new()
+	t.add_child(host)
+	var sb := Perf.save_button(host)
+	host.add_child(sb)
+	sb.pressed.emit()
+	await t._frames(2)
+	t.check(sb.text == "CHOOSE WHERE TO SAVE..." and not host.find_children("*", "FileDialog", true, false).is_empty() or DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE), "the save button opens a save dialog")
+	host.queue_free()
 	t.check(Perf.last_path != "" and FileAccess.file_exists(Perf.last_path), "the report is also saved as a text file")
 	t.check(rep.length() < 120000, "the report is small enough to paste")
 	# 0.33.3: switched on in the middle of a dive (from pause > settings).
