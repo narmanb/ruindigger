@@ -772,7 +772,7 @@ func _contract_panel() -> Control:
 			_open_panel(_contract_panel()), 360)
 		v.add_child(b)
 		v.add_child(UIKit.label("   " + c["desc"] + "   (seed %d)" % c["seed"], 9, UIKit.MUTED))
-	v.add_child(UIKit.label("DIVE MODIFIERS - up to %d. Harder dives pay more for ore." % Balance.MODIFIER_MAX, 9, UIKit.TEAL, true))
+	v.add_child(UIKit.label("DIVE MODIFIERS - up to %d. Harder dives pay more for ore; red ones are extreme." % Balance.MODIFIER_MAX, 9, UIKit.TEAL, true))
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 4)
@@ -790,6 +790,9 @@ func _contract_panel() -> Control:
 				Audio.play("ui_deny")
 			_open_panel(_contract_panel()), 116)
 		mb.tooltip_text = String(m["desc"])
+		if m.get("extreme", false):
+			mb.add_theme_color_override("font_color", Color("ff7a66"))
+			mb.add_theme_color_override("font_hover_color", Color("ffa090"))
 		grid.add_child(mb)
 		if on:
 			picked.append("%s: %s" % [m["name"], m["desc"]])

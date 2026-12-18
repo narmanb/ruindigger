@@ -1654,11 +1654,15 @@ func _connect_secret(r: Rect2i, wall_mat: int) -> void:
 
 # ---------------------------------------------------------------------------
 func _loose_ceilings() -> void:
-	var counts: Array = Balance.GEN_LOOSE
+	var counts: Array = Balance.GEN_LOOSE.duplicate()
+	if contract.has("loose"):        # ROTTEN ROCK (older contracts never carry it)
+		for i in counts.size():
+			counts[i] = int(round(float(counts[i]) * float(contract["loose"])))
+	var max_tries := int(400 * maxf(1.0, float(contract.get("loose", 1.0))) * (2.0 if contract.has("loose") else 1.0))
 	for s in Balance.ZONE_COUNT:
 		var placed := 0
 		var tries := 0
-		while placed < int(counts[s]) and tries < 400:
+		while placed < int(counts[s]) and tries < max_tries:
 			tries += 1
 			var lc := geo.sample(self, geo.source, geo.erosion, s, 5, 2, 4, 14) if geo else _zone_cell(rng, s, 5, 2, 4, 14)
 			var x := lc.x

@@ -63,7 +63,8 @@ func _physics_process(delta: float) -> void:
 		value -= Balance.PRESSURE_RETREAT * delta
 	else:
 		value += Balance.PRESSURE_RATE[z] * _mult() * delta
-	value = clampf(value, 0.0, 100.0)
+	# RESTLESS: the mine never settles below a floor
+	value = clampf(value, float(Game.run.get("contract", {}).get("pressure_floor", 0.0)), 100.0)
 	_valve_cd = maxf(0.0, _valve_cd - delta)
 	if value >= Balance.VALVE_AT and _valve_cd <= 0.0 and Game.has_relic("valve"):
 		vent()

@@ -812,6 +812,8 @@ func use_explosive(slot: int, ay: float) -> void:
 func take_damage(amount: float, from: Vector2 = Vector2.INF, cause: String = "hazard") -> void:
 	if dead or invuln > 0.0 or amount <= 0.0:
 		return
+	if Game.run.get("contract", {}).get("one_hit", false):
+		amount = maxf(amount, hp)        # GLASS HULL
 	Game.note_damage(minf(amount, hp), cause)
 	hp -= amount
 	invuln = Balance.INVULN_TIME

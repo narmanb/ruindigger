@@ -102,6 +102,10 @@ func _ready() -> void:
 	pressure = Pressure.new()
 	pressure.mine = self
 	add_child(pressure)
+	if Game.run.get("contract", {}).get("rising", false) and stage in ["mine", "deep"]:
+		rising = RisingWater.new()
+		rising.mine = self
+		add_child(rising)
 	if not Game.run.has("orders"):
 		Game.run["orders"] = Orders.generate(data, grid, seed_value)
 	if stage == "deep":
@@ -347,6 +351,8 @@ func _spawn_entities() -> void:
 				gate.position = pos
 				entity_root.add_child(gate)
 			"lamp":
+				if Game.run.get("contract", {}).get("no_lamps", false) and stage != "mission":
+					continue          # PITCH BLACK
 				var lp := Entities.Lamp.new()
 				lp.mine = self
 				if e.has("color"):
@@ -1243,6 +1249,8 @@ func release_ore(pos: Vector2, o: int, s: int) -> void:
 
 # --- Rubble Ladder ----------------------------------------------------------
 func scaffold_cap() -> int:
+	if Game.run.get("contract", {}).get("no_scaffold", false):
+		return 0                  # NO SCAFFOLD
 	return Balance.scaffold_capacity(Progress.level("scaffold"))
 
 
@@ -2172,6 +2180,7 @@ static func codex_kind(e: Node) -> String:
 
 var _orders_t := 0.0
 var pressure: Pressure
+var rising: RisingWater      # RISING WATER modifier (else null)
 var sand: SandSim
 var sand_drops: SandDrops
 var _sand_drill_n := 0

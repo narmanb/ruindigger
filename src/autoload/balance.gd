@@ -109,8 +109,24 @@ const MODIFIERS := [
 	{"id": "gassy", "name": "GASSY", "desc": "Twice the gas pockets.", "gas": 2.0, "bonus": 0.2},
 	{"id": "blackout", "name": "BLACKOUT", "desc": "Darker caves; lamps matter.", "dark": 0.55, "bonus": 0.3},
 	{"id": "deep_veins", "name": "DEEP VEINS", "desc": "+40% ore, but the mine wakes 30% faster.", "ore": 1.4, "pressure": 1.3, "bonus": 0.0},
+	{"id": "rotten", "name": "ROTTEN ROCK", "desc": "Three times the loose ceilings. Watch your head.", "loose": 3.0, "bonus": 0.3},
+	{"id": "restless", "name": "RESTLESS", "desc": "The mine never settles: always at least RUMBLING.", "pressure_floor": 32.0, "bonus": 0.35},
+	# "extreme": big pay, drawn in red on the contract board
+	{"id": "pitch", "name": "PITCH BLACK", "desc": "No lamps in the mine and almost no light. Only your own lamp.", "dark": 0.22, "no_lamps": true, "bonus": 0.6, "extreme": true},
+	{"id": "glass", "name": "GLASS HULL", "desc": "Any hit at all wrecks the digger.", "one_hit": true, "bonus": 1.0, "extreme": true},
+	{"id": "no_scaffold", "name": "NO SCAFFOLD", "desc": "No rubble ladders: dig steps or use the mine's own ladders to climb.", "no_scaffold": true, "bonus": 0.5, "extreme": true},
+	{"id": "rising", "name": "RISING WATER", "desc": "After a minute, cracks near you start pouring water, more and more often.", "rising": true, "bonus": 0.6, "extreme": true},
 ]
-const MODIFIER_KEYS := ["ore", "crawlers", "gas", "water", "pressure"]
+const MODIFIER_KEYS := ["ore", "crawlers", "gas", "water", "pressure", "loose"]
+const MODIFIER_FLAGS := ["no_lamps", "one_hit", "no_scaffold", "rising"]
+# RISING WATER: leaks open near the player and pour for a while
+const RISING_GRACE := 60.0          # s before the first leak
+const RISING_INTERVAL := [34.0, 14.0]   # s between leaks: at the start, and after RISING_RAMP
+const RISING_RAMP := 600.0          # s for the interval to shrink to its minimum
+const RISING_POUR := 14.0           # s a leak pours
+const RISING_RATE := 96.0           # water units per second per leak (WATER_MAX is one full cell)
+const RISING_DIST := [6, 22]        # cells from the player a leak opens
+const RISING_CAP := 48000           # water units added per stage at most
 # --- Run relics: rare finds that change the current run (lost when it ends) ---
 const RUN_RELICS := [
 	{"id": "muffled", "name": "Muffled Treads", "desc": "Crawlers hear your drilling at half range.", "color": "9ad0ff"},

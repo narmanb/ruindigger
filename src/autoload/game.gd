@@ -80,6 +80,11 @@ func modded_contract(base: Dictionary, mods: Array) -> Dictionary:
 				c[k] = float(c.get(k, 1.0)) * float(m[k])
 		dark = minf(dark, float(m.get("dark", 1.0)))
 		bonus += float(m.get("bonus", 0.0))
+		for f in Balance.MODIFIER_FLAGS:
+			if m.get(f, false):
+				c[f] = true
+		if m.has("pressure_floor"):
+			c["pressure_floor"] = maxf(float(c.get("pressure_floor", 0.0)), float(m["pressure_floor"]))
 	c["dark"] = dark
 	c["mod_bonus"] = bonus
 	return c
@@ -241,7 +246,7 @@ func start_run(go: bool = true) -> void:
 		"kills": 0,
 		"time": 0.0,
 		"ore_mined": 0,
-		"scaffold": Balance.scaffold_capacity(Progress.level("scaffold")),
+		"scaffold": 0 if modded_contract(contract, modifiers).get("no_scaffold", false) else Balance.scaffold_capacity(Progress.level("scaffold")),
 		"ladders_built": 0,
 		"stage": "mine",          # "mine" (five zones) or "deep" (The First Civilization)
 		"depth_offset": 0,        # cells already descended in earlier stages

@@ -20,6 +20,15 @@
 - **The Long Fuse.** Five alloy seals shut the corridor to the lift, and only an explosion opens them. Above them runs an old fuse line of dormant mines, one over each seal. Two links are missing and one is a gas pocket in the gallery roof. You get two charges and two mines (your own explosives stay at the outpost), which is too few to blast five seals one by one. Lay your mines in the gaps (marked GAP), then light the line from its west end and watch it run. Mines don't react to you on this map. Pays 450 CR.
 - The Missions terminal lists missions in a three-column grid with short names, so all five fit.
 
+**Six new dive modifiers** (contract board; four are extreme and shown in red)
+- **Rotten Rock** (+30% ore pay): three times the loose ceilings.
+- **Restless** (+35%): the mine never settles below RUMBLING, so pressure events run all dive.
+- **Pitch Black** (extreme, +60%): no lamps anywhere and almost no light. Only your own lamp.
+- **Glass Hull** (extreme, +100%): any hit at all wrecks the digger.
+- **No Scaffold** (extreme, +50%): no rubble ladder. Climb with steps you dig or the mine's own ladders.
+- **Rising Water** (extreme, +60%): after a minute, cracks near you start pouring water, more often as the dive goes on. The water each stage can gain is capped, so the fluid sim (and your frame rate) stays in check.
+- You can still pick two modifiers per dive, and their pay stacks: Glass Hull plus Pitch Black is +160% on ore.
+
 **Freed captives come back**
 - A mole you free from a raider jail now remembers you. After your next dive it is waiting in the outpost yard, waving. Talk to it (TALK) and it hands over a one-off thank-you: 120-260 CR, or a few explosives if you have room in the rack (otherwise credits). Then it walks off and never comes back.
 - Up to four freed captives can be on their way at once. They count whether or not you make it out of the dive they were freed on.
