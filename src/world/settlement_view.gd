@@ -156,8 +156,154 @@ func _draw() -> void:
 			"forge": _raider_forge(x, w, v)
 			"jail": _raider_jail(x, w)
 	_gate(gate_x, gate_left)
-	if faction == "molefolk":
+	var zone := int(site.get("zone", -1))
+	if zone == Balance.Z_CRYSTAL:
+		_crystal_dressing(width)      # crystal lanterns stand in for lamp posts
+	elif faction == "molefolk":
 		_mole_lamps()
+	if zone == Balance.Z_AQUEDUCT:
+		_aqueduct_dressing(width, gate_left)
+
+
+# --- Deep-zone dressing (0.36.0) --------------------------------------------
+const WOOD := Color("5a4030")
+const WOOD_LT := Color("8a6446")
+const WATER := Color("4fa8d8")
+const WATER_LT := Color("9ad8f0")
+const SHARD := [Color("59d7c9"), Color("9a7ae8"), Color("7fd0ff")]
+const SHARD_LT := Color("e6fbff")
+
+
+## Drowned Aqueducts: a wooden flume runs along the top of the village and
+## pours onto a turning waterwheel at the far end from the gate. Puddles and
+## drips along the street.
+func _aqueduct_dressing(width: int, gate_left: bool) -> void:
+	var fy := 10
+	# the wheel stands in the widest alley, or high up at the far end if none fits
+	var plots: Array = site.plots
+	var best := 0
+	var wheel := Vector2(width - 18 if gate_left else 18, fy + 18)
+	var r := 11.0
+	for i in plots.size() - 1:
+		var a: int = _px(plots[i].x + plots[i].w)
+		var b: int = _px(plots[i + 1].x)
+		if b - a >= 28 and b - a > best:
+			best = b - a
+			r = minf(16.0, (b - a) / 2.0 - 2.0)
+			wheel = Vector2((a + b) / 2.0, h - r - 6.0)
+	var gate_w := Balance.SETTLEMENT_GATE_W * Balance.CELL
+	var x0 := gate_w if not gate_left else gate_w
+	var x1 := width - gate_w
+	if gate_left:
+		x1 = width - 4
+	else:
+		x0 = 4
+	# trestles under the flume
+	for x in range(x0 + 12, x1 - 4, 44):
+		_bar(x - 1, fy + 6, 3, 12, INK)
+		_bar(x, fy + 6, 1, 12, WOOD)
+	# the trough: planks with a water strip on top
+	_bar(x0, fy - 1, x1 - x0, 8, INK)
+	_bar(x0, fy, x1 - x0, 6, WOOD)
+	_bar(x0, fy + 1, x1 - x0, 2, WATER)
+	_bar(x0, fy + 1, x1 - x0, 1, WATER_LT)
+	for x in range(x0 + 4, x1, 9):
+		_bar(x, fy + 3, 1, 3, WOOD_LT)
+	# a downspout from the trough onto the top of the wheel
+	var top := wheel.y - r - 2.0
+	if top > fy + 6:
+		_bar(wheel.x - 3, fy + 6, 6, top - fy - 6, INK)
+		_bar(wheel.x - 2, fy + 6, 4, top - fy - 6, WATER)
+		_bar(wheel.x - 1, fy + 6, 1, top - fy - 6, WATER_LT)
+	# puddles on the street
+	for x in range(20, width - 20, 70):
+		_bar(x, h - 2, 14, 1, WATER)
+		_bar(x + 3, h - 2, 6, 1, WATER_LT)
+	var ww := Waterwheel.new()
+	ww.r = r
+	ww.stand = wheel.y < h - 30.0
+	ww.position = wheel
+	add_child(ww)
+
+
+## A slow wooden waterwheel: the one moving thing in a village's art.
+class Waterwheel:
+	extends Node2D
+	var a := 0.0
+	var r := 16.0
+	var stand := false       # hung high: no legs to the street
+
+	func _process(delta: float) -> void:
+		a += delta * 0.9
+		queue_redraw()
+
+	func _draw() -> void:
+		draw_arc(Vector2.ZERO, r, 0, TAU, 28, Color("161624"), 4.0)
+		draw_arc(Vector2.ZERO, r, 0, TAU, 28, Color("8a6446"), 2.0)
+		draw_arc(Vector2.ZERO, r * 0.45, 0, TAU, 16, Color("5a4030"), 2.0)
+		for k in 8:
+			var d := Vector2.from_angle(a + k * TAU / 8.0)
+			draw_line(d * 3.0, d * r, Color("5a4030"), 2.0)
+			var p := d * r
+			var t := d.orthogonal() * 3.5
+			draw_line(p - t, p + t + d * 2.0, Color("8a6446"), 3.0)
+		draw_circle(Vector2.ZERO, 3.0, Color("e7c27a"))
+		if not stand:       # legs down to the street
+			draw_line(Vector2(-r * 0.5, r + 6.0), Vector2(0, 0), Color("161624"), 3.0)
+			draw_line(Vector2(r * 0.5, r + 6.0), Vector2(0, 0), Color("161624"), 3.0)
+
+
+## Crystal Hollows: crystal lanterns in the alleys, shards hanging from the
+## ceiling and clusters growing out of the street.
+func _crystal_dressing(width: int) -> void:
+	var plots: Array = site.plots
+	var spots: Array[int] = []
+	for i in plots.size() - 1:
+		var end_x: int = _px(plots[i].x + plots[i].w)
+		var next_x: int = _px(plots[i + 1].x)
+		if next_x - end_x >= 2 * Balance.CELL:
+			spots.append((end_x + next_x) / 2)
+	if spots.is_empty():
+		spots = [width / 3, width * 2 / 3]
+	for k in spots.size():
+		_crystal_lantern(spots[k], k)
+	# hanging shards along the ceiling, seeded by position so they never shift
+	for x in range(10, width - 10, 23):
+		var n := (x * 7 + room_x * 13) % 5
+		var c: Color = SHARD[(x / 23) % SHARD.size()]
+		_shard(x, 0, 3 + n, 8 + n * 3, c, true)
+	# little clusters at the foot of walls and between buildings
+	for x in range(16, width - 16, 57):
+		var c: Color = SHARD[(x / 57 + 1) % SHARD.size()]
+		_shard(x, h, 3, 9, c, false)
+		_shard(x + 4, h, 2, 6, c, false)
+		_shard(x - 3, h, 2, 5, c, false)
+
+
+func _crystal_lantern(x: int, k: int) -> void:
+	var c: Color = SHARD[k % SHARD.size()]
+	draw_circle(Vector2(x, h - 44), 13.0, Color(c.r, c.g, c.b, 0.12))
+	draw_circle(Vector2(x, h - 44), 7.0, Color(c.r, c.g, c.b, 0.22))
+	_bar(x - 1, h - 36, 3, 36, INK)
+	_bar(x, h - 35, 1, 35, STONE_DK)
+	_bar(x - 4, h - 3, 9, 3, STONE_DK)
+	_shard(x, h - 36, 4, 14, c, false)
+	_shard(x - 3, h - 37, 2, 7, c, false)
+	_shard(x + 3, h - 37, 2, 8, c, false)
+
+
+## One crystal: a pointed column `w` wide and `ln` long from (x, y), up from a
+## floor or down from a ceiling. Ink edge, base colour, a bright face.
+func _shard(x: int, y: int, w: int, ln: int, c: Color, down: bool) -> void:
+	var dir := 1 if down else -1
+	var pts := PackedVector2Array([Vector2(x - w, y), Vector2(x + w, y), Vector2(x + w * 0.4, y + dir * ln * 0.8), Vector2(x, y + dir * ln), Vector2(x - w * 0.4, y + dir * ln * 0.8)])
+	var edge := PackedVector2Array()
+	for p in pts:
+		edge.append(p)
+	edge.append(pts[0])
+	draw_colored_polygon(pts, c)
+	draw_polyline(edge, INK, 1.0)
+	draw_line(Vector2(x - w * 0.3, y + dir * 1), Vector2(x - w * 0.1, y + dir * ln * 0.75), SHARD_LT, 1.0)
 
 
 # --- Molefolk ---------------------------------------------------------------

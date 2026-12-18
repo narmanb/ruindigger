@@ -33,6 +33,10 @@
 - **Sluices (Drowned Aqueducts):** bronze outlets set in the walls beside the main route. Each one runs on its own timer while you are nearby: quiet for 9-16 s, then its lamp flashes red for about 2 s, then water blasts out for a few seconds. Cross while it's quiet, or use the flow. Each outlet pours a capped amount per dive so it never floods the zone.
 - **Resonance (Crystal Hollows):** heavy drilling and blasts make the crystals hum. You get a warning ("The crystals are humming"), and if you keep going the hum peaks and rock in the ceiling near you shakes loose and falls a moment later (never straight overhead). Ease off and the hum fades.
 
+**Deep villages look like where they are**
+- Villages in the Drowned Aqueducts have a wooden flume running along the top, with a downspout turning a waterwheel in the widest alley, and puddles on the street.
+- Villages in the Crystal Hollows are lit by crystal lanterns instead of lamp posts, with crystals hanging from the ceiling and clusters growing out of the street.
+
 **Freed captives come back**
 - A mole you free from a raider jail now remembers you. After your next dive it is waiting in the outpost yard, waving. Talk to it (TALK) and it hands over a one-off thank-you: 120-260 CR, or a few explosives if you have room in the rack (otherwise credits). Then it walks off and never comes back.
 - Up to four freed captives can be on their way at once. They count whether or not you make it out of the dive they were freed on.

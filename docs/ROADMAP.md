@@ -507,20 +507,20 @@ Picked from a brainstorm after 0.35.2. Not designed in detail yet.
 - **Village requests.** Small optional jobs posted in a village ("our pump is
   flooded, drain it", "bring 5 copper", "clear the crawlers by the gate").
   Rewards: reputation plus a gift.
-- **Captives come back.** A mole you rescued turns up again later (at the
+- ~~**Captives come back.**~~ Built in 0.36.0 (outpost visitor). A mole you rescued turns up again later (at the
   outpost or in a later village) and hands over a one-off reward: credits or a
   few explosives. Not a permanent bonus.
 
 ### Deep zones
-- **Deep-only faction buildings.** Villages in the Drowned Aqueducts and
+- ~~**Deep-only faction buildings.**~~ Built in 0.36.0 as village dressing (flume and waterwheel, crystal lanterns and growths). Villages in the Drowned Aqueducts and
   Crystal Hollows get their own building variants (waterwheels and sluices,
   crystal lanterns and growth), so they read differently from surface villages.
-- **Zone hazard events.** Aqueducts: sluice gates that open on a timer and send
+- ~~**Zone hazard events.**~~ Built in 0.36.0 (sluice outlets, resonance). Aqueducts: sluice gates that open on a timer and send
   water through. Crystal Hollows: resonance, where heavy drilling shakes loose
   rock down nearby.
 
 ### Runs
-- **More dive modifiers, including extreme ones** (bigger pay): for example no
+- ~~**More dive modifiers, including extreme ones**~~ Built in 0.36.0 (six new, four extreme). (bigger pay): for example no
   lights, double gas, everything loose, permanent mine pressure, one-hit
   deaths, no ladders, rising water.
 - **Hidden ruin vaults.** Large sealed rooms that need a key fragment from each
